@@ -32,7 +32,7 @@ import {
   listSchedules, createSchedule, deleteSchedule,
   listMeetings, createMeeting, deleteMeeting, updateMeeting,
   listResources, createResource, deleteResource,
-  getPresignedUrl, updateUserProfile, listFeedbacks, markFeedbackRead, listKudos,
+  getPresignedUrl, uploadDocumentFile, updateUserProfile, listFeedbacks, markFeedbackRead, listKudos,
   listAllLeaves, updateLeaveStatus, listAllAttendance, listAllPayouts, createPayout, updatePayoutStatus,
   assignIntern, removeIntern, adminResetPassword,
   listAllExpenses, updateExpenseStatus, listAllSupportTickets, updateSupportTicketStatus,
@@ -3744,8 +3744,44 @@ function UserProfileDialog({ user, open, onOpenChange, doUpdateProfile, doGetUpl
     else if (isLetter) setUploadingLetter(true);
     else setUploadingCertificate(true);
     try {
-      const uploadInfo = await doGetUploadUrl({ data: { filename: file.name, contentType: file.type } });
-      await fetch(uploadInfo.uploadUrl, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
+      const safeContentType =
+        file.type ||
+        (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream");
+
+      let uploadedFileUrl = "";
+      try {
+        const uploadInfo = await doGetUploadUrl({ data: { filename: file.name, contentType: safeContentType } });
+        const putRes = await fetch(uploadInfo.uploadUrl, {
+          method: "PUT",
+          body: file,
+          headers: { "Content-Type": safeContentType },
+        });
+        if (!putRes.ok) {
+          throw new Error(`Direct upload HTTP ${putRes.status}`);
+        }
+        uploadedFileUrl = uploadInfo.fileUrl;
+      } catch (directErr) {
+        // Fallback to server-side upload (bypasses browser CORS & R2 presigned restrictions)
+        const base64Data = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const res = String(reader.result || "");
+            resolve(res.includes(",") ? res.split(",")[1] : res);
+          };
+          reader.onerror = () => reject(new Error("Failed to read file"));
+          reader.readAsDataURL(file);
+        });
+        const folder = isAvatar ? "avatars" : isLetter ? "offer_letters" : "certificates";
+        const serverRes = await uploadDocumentFile({
+          data: {
+            filename: file.name,
+            contentType: safeContentType,
+            base64Data,
+            folder,
+          },
+        });
+        uploadedFileUrl = serverRes.fileUrl;
+      }
 
       if (type === "certificate") {
         const filenameCertMatch = file.name.match(/CERT-[A-Z0-9/-]+/i);
@@ -3756,7 +3792,7 @@ function UserProfileDialog({ user, open, onOpenChange, doUpdateProfile, doGetUpl
 
         setForm((prev: any) => ({
           ...prev,
-          certificate_url: uploadInfo.fileUrl,
+          certificate_url: uploadedFileUrl,
           certificate_number: (prev.certificate_number || "").trim() || existingOrGeneratedCertNo,
         }));
 
@@ -3764,7 +3800,7 @@ function UserProfileDialog({ user, open, onOpenChange, doUpdateProfile, doGetUpl
           await doUpdateProfile({
             data: {
               id: user.id,
-              certificate_url: uploadInfo.fileUrl,
+              certificate_url: uploadedFileUrl,
               certificate_number: existingOrGeneratedCertNo,
             },
           });
@@ -3776,12 +3812,12 @@ function UserProfileDialog({ user, open, onOpenChange, doUpdateProfile, doGetUpl
       } else {
         setForm((prev: any) => ({
           ...prev,
-          [isAvatar ? "avatar_url" : "offer_letter_url"]: uploadInfo.fileUrl,
+          [isAvatar ? "avatar_url" : "offer_letter_url"]: uploadedFileUrl,
         }));
         toast.success(isAvatar ? "Avatar uploaded" : "Offer letter uploaded");
       }
     } catch (err: any) {
-      toast.error("Upload failed");
+      toast.error(`Upload failed: ${err?.message || "Unknown error"}`);
     } finally {
       if (isAvatar) setUploadingAvatar(false);
       else if (isLetter) setUploadingLetter(false);

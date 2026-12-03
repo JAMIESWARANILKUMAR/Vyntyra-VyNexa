@@ -2527,6 +2527,39 @@ export const getPresignedUrl = createServerFn({ method: "POST" })
     return await generateUploadUrl(data.filename, data.contentType);
   });
 
+export const uploadDocumentFile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({
+      filename: z.string().min(1),
+      contentType: z.string().optional().default("application/octet-stream"),
+      base64Data: z.string().min(1),
+      folder: z.string().optional().default("certificates"),
+    }).parse(d)
+  )
+  .handler(async ({ data }) => {
+    const { uploadBufferToR2 } = await import("@/lib/r2");
+    const date = new Date();
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const randomPrefix = Math.random().toString(36).substring(2, 10);
+    const safeFilename = data.filename.replace(/[^a-zA-Z0-9.-]/g, "_");
+    const safeFolder = data.folder.replace(/[^a-zA-Z0-9_-]/g, "");
+    const key = `uploads/${safeFolder}/${year}/${month}/${randomPrefix}-${safeFilename}`;
+
+    const binaryStr = atob(data.base64Data);
+    const bytes = new Uint8Array(binaryStr.length);
+    for (let i = 0; i < binaryStr.length; i++) {
+      bytes[i] = binaryStr.charCodeAt(i);
+    }
+
+    const fileUrl = await uploadBufferToR2(bytes, key, data.contentType || "application/octet-stream");
+    if (!fileUrl) {
+      throw new Error("Failed to upload file to R2 or Supabase Storage.");
+    }
+    return { fileUrl, key };
+  });
+
 export const getMyDocuments = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
