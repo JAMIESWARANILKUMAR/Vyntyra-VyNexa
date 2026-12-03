@@ -207,8 +207,8 @@ export const listTeamMembers = createServerFn({ method: "GET" })
           start_date: p.start_date || matchedApp.internship_start_date || matchedApp.joining_date || null,
           hod_name: p.hod_name || matchedApp.hod_name || null,
           noc_url: p.noc_url || matchedApp.noc_url || null,
-          certificate_url: p.certificate_url || matchedApp.certificate_url || null,
-          certificate_number: p.certificate_number || matchedApp.certificate_number || null,
+          certificate_url: p.certificate_url || matchedApp.certificate_url || authUser?.user_metadata?.certificate_url || null,
+          certificate_number: p.certificate_number || matchedApp.certificate_number || authUser?.user_metadata?.certificate_number || null,
           noc_download_enabled: isNocEnabled,
           exam_fee_paid: isPaid,
           payment_reference_no: refNo,
@@ -3249,7 +3249,6 @@ export const updateUserProfile = createServerFn({ method: "POST" })
       if (updates.avatar_url !== undefined) coreSafeUpdates.avatar_url = updates.avatar_url;
       if (updates.offer_letter_url !== undefined) coreSafeUpdates.offer_letter_url = updates.offer_letter_url;
       if (updates.certificate_url !== undefined) coreSafeUpdates.certificate_url = updates.certificate_url;
-      if (updates.certificate_number !== undefined) coreSafeUpdates.certificate_number = updates.certificate_number;
       if (updates.noc_url !== undefined) coreSafeUpdates.noc_url = updates.noc_url;
       if (updates.department !== undefined) coreSafeUpdates.department = updates.department;
       if (updates.position !== undefined) coreSafeUpdates.position = updates.position;
@@ -3258,11 +3257,13 @@ export const updateUserProfile = createServerFn({ method: "POST" })
 
       const { error: fallbackError } = await adminClient.from("profiles").update(coreSafeUpdates).eq("id", id);
       if (fallbackError) {
-        console.warn("Core profile update error:", fallbackError);
+        console.warn("Core profile update error, retrying without certificate_url:", fallbackError);
+        delete coreSafeUpdates.certificate_url;
+        await adminClient.from("profiles").update(coreSafeUpdates).eq("id", id);
       }
     }
 
-    // 2. Sync core identity to Supabase Auth user metadata
+    // 2. Sync core identity & certificate metadata to Supabase Auth user metadata
     try {
       const metaUpdates: Record<string, any> = {};
       if (updates.full_name) metaUpdates.full_name = updates.full_name;
@@ -3271,6 +3272,8 @@ export const updateUserProfile = createServerFn({ method: "POST" })
       if (updates.position) metaUpdates.position = updates.position;
       if (updates.department) metaUpdates.department = updates.department;
       if (updates.avatar_url) metaUpdates.avatar_url = updates.avatar_url;
+      if (updates.certificate_url !== undefined) metaUpdates.certificate_url = updates.certificate_url;
+      if (updates.certificate_number !== undefined) metaUpdates.certificate_number = updates.certificate_number;
 
       if (Object.keys(metaUpdates).length > 0) {
         await adminClient.auth.admin.updateUserById(id, { user_metadata: metaUpdates });
@@ -3302,7 +3305,13 @@ export const updateUserProfile = createServerFn({ method: "POST" })
         }
 
         if (Object.keys(appUpdates).length > 0) {
-          await adminClient.from("applications").update(appUpdates).eq("email", currentProfile.email.toLowerCase());
+          const { error: appErr } = await adminClient.from("applications").update(appUpdates).eq("email", currentProfile.email.toLowerCase());
+          if (appErr) {
+            delete appUpdates.certificate_number;
+            if (Object.keys(appUpdates).length > 0) {
+              await adminClient.from("applications").update(appUpdates).eq("email", currentProfile.email.toLowerCase());
+            }
+          }
         }
       }
     } catch (appSyncErr) {

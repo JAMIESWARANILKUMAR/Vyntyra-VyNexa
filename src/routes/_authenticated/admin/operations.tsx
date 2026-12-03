@@ -3759,7 +3759,20 @@ function UserProfileDialog({ user, open, onOpenChange, doUpdateProfile, doGetUpl
           certificate_url: uploadInfo.fileUrl,
           certificate_number: (prev.certificate_number || "").trim() || existingOrGeneratedCertNo,
         }));
-        toast.success(`Certificate uploaded & auto-matched to ID: ${existingOrGeneratedCertNo}`);
+
+        try {
+          await doUpdateProfile({
+            data: {
+              id: user.id,
+              certificate_url: uploadInfo.fileUrl,
+              certificate_number: existingOrGeneratedCertNo,
+            },
+          });
+          qc.invalidateQueries({ queryKey: ["team-members"] });
+          toast.success(`Certificate uploaded, matched & saved to ID: ${existingOrGeneratedCertNo}`);
+        } catch (saveErr: any) {
+          toast.success(`Certificate uploaded & matched to ID: ${existingOrGeneratedCertNo} (Click Save Changes to persist)`);
+        }
       } else {
         setForm((prev: any) => ({
           ...prev,

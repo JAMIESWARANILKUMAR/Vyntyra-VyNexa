@@ -39,14 +39,24 @@ export const verifyNocCertificate = createServerFn({ method: "POST" })
         .limit(1);
       if (byEmail && byEmail.length > 0) appRecord = byEmail[0];
     } else {
-      // Check by certificate_number or phone number in applications
-      const { data: byCertOrPhone } = await adminClient
+      // Check by certificate_number or phone number in applications (with fallback if certificate_number col missing)
+      const { data: byCertOrPhone, error: certOrPhoneErr } = await adminClient
         .from("applications")
         .select("*")
         .or(`certificate_number.ilike.${q},phone.eq.${q}`)
         .order("created_at", { ascending: false })
         .limit(1);
-      if (byCertOrPhone && byCertOrPhone.length > 0) appRecord = byCertOrPhone[0];
+      if (!certOrPhoneErr && byCertOrPhone && byCertOrPhone.length > 0) {
+        appRecord = byCertOrPhone[0];
+      } else if (certOrPhoneErr) {
+        const { data: byPhone } = await adminClient
+          .from("applications")
+          .select("*")
+          .eq("phone", q)
+          .order("created_at", { ascending: false })
+          .limit(1);
+        if (byPhone && byPhone.length > 0) appRecord = byPhone[0];
+      }
     }
 
     // 2. If not found by application table directly, try matching profiles certificate_number, intern_id, employee_id, or email
@@ -61,12 +71,25 @@ export const verifyNocCertificate = createServerFn({ method: "POST" })
       if (shortId) searchConditions.push(`intern_id.ilike.%${shortId}%`);
       else searchConditions.push(`intern_id.ilike.%${q}%`);
 
-      const { data: prof } = await adminClient
+      let { data: prof, error: profErr } = await adminClient
         .from("profiles")
         .select("*, applications(*)")
         .or(searchConditions.join(","))
         .limit(1)
         .maybeSingle();
+
+      if (profErr) {
+        const fallbackConditions = [`email.eq.${qLower}`, `intern_id.ilike.${q}`, `employee_id.ilike.${q}`];
+        if (shortId) fallbackConditions.push(`intern_id.ilike.%${shortId}%`);
+        else fallbackConditions.push(`intern_id.ilike.%${q}%`);
+        const retry = await adminClient
+          .from("profiles")
+          .select("*, applications(*)")
+          .or(fallbackConditions.join(","))
+          .limit(1)
+          .maybeSingle();
+        prof = retry.data;
+      }
 
       if (prof) {
         profileRecord = prof;
@@ -103,13 +126,38 @@ export const verifyNocCertificate = createServerFn({ method: "POST" })
     }
 
     // Fetch corresponding profile for intern_id, certificate_number & dates if present
-    const { data: profile } = profileRecord
-      ? { data: profileRecord }
-      : await adminClient
+    let profile: any = profileRecord;
+    if (!profile && appRecord.email) {
+      const { data: profData, error: profSelectErr } = await adminClient
+        .from("profiles")
+        .select("id, intern_id, employee_id, start_date, end_date, department, position, avatar_url, certificate_number, certificate_url")
+        .eq("email", appRecord.email)
+        .maybeSingle();
+      if (!profSelectErr && profData) {
+        profile = profData;
+      } else if (profSelectErr) {
+        const { data: fallbackProf } = await adminClient
           .from("profiles")
-          .select("intern_id, employee_id, start_date, end_date, department, position, avatar_url, certificate_number, certificate_url")
+          .select("*")
           .eq("email", appRecord.email)
           .maybeSingle();
+        profile = fallbackProf;
+      }
+    }
+
+    // Fallback to auth user_metadata for certificate_number / certificate_url if DB columns aren't migrated yet
+    let authMetaCertNumber: string | null = null;
+    let authMetaCertUrl: string | null = null;
+    const targetUserId = profile?.id || (profileRecord?.id) || null;
+    if (targetUserId && (!profile?.certificate_url || !profile?.certificate_number)) {
+      try {
+        const { data: authUserRes } = await adminClient.auth.admin.getUserById(targetUserId);
+        authMetaCertNumber = authUserRes?.user?.user_metadata?.certificate_number || null;
+        authMetaCertUrl = authUserRes?.user?.user_metadata?.certificate_url || null;
+      } catch (e) {
+        // non-fatal
+      }
+    }
 
     // Sign NOC PDF URL from storage bucket
     let nocPdfUrl: string | null = null;
@@ -129,6 +177,23 @@ export const verifyNocCertificate = createServerFn({ method: "POST" })
       }
     } catch (e) {
       console.warn("[verifyNocCertificate] NOC PDF fetch error:", e);
+    }
+
+    // Resolve & re-sign certificateUrl if it points to Supabase Storage
+    let resolvedCertUrl: string | null =
+      profile?.certificate_url || appRecord.certificate_url || authMetaCertUrl || null;
+    if (resolvedCertUrl && resolvedCertUrl.includes("/storage/v1/object/")) {
+      try {
+        const match = resolvedCertUrl.match(/\/storage\/v1\/object\/(sign|public)\/([^\/]+)\/(.+)/);
+        if (match) {
+          const bucket = match[2];
+          const filePath = decodeURIComponent(match[3]).split("?")[0];
+          const { data: signedCert } = await adminClient.storage.from(bucket).createSignedUrl(filePath, 60 * 60 * 24);
+          if (signedCert?.signedUrl) resolvedCertUrl = signedCert.signedUrl;
+        }
+      } catch (e) {
+        console.warn("[verifyNocCertificate] Certificate URL re-sign error:", e);
+      }
     }
 
     const refId = appRecord.id.slice(0, 8).toUpperCase();
@@ -157,8 +222,8 @@ export const verifyNocCertificate = createServerFn({ method: "POST" })
         startDate: profile?.start_date || formattedDate,
         endDate: profile?.end_date || "3 Months Duration",
         pdfUrl: nocPdfUrl,
-        certificateNumber: profile?.certificate_number || appRecord.certificate_number || null,
-        certificateUrl: profile?.certificate_url || appRecord.certificate_url || null,
+        certificateNumber: profile?.certificate_number || appRecord.certificate_number || authMetaCertNumber || null,
+        certificateUrl: resolvedCertUrl,
         udyamReg: "UDYAM-AP-10-0143100",
         corporateAddress: "Dwaraka Nagar, Visakhapatnam - 530016, AP, India",
         isoStatus: "ISO 9001:2015 Certified & Digitally Signed",
