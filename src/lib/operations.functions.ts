@@ -132,7 +132,7 @@ export const listTeamMembers = createServerFn({ method: "GET" })
       ] = await Promise.all([
         adminClient.from("user_roles").select("user_id, role"),
         adminClient.from("profiles").select("*"),
-        adminClient.from("applications").select("id, email, phone, full_name, profile_photo_url, college, domain, sub_domain, internship_start_date, joining_date, hod_name, noc_url, referral_code_used, exam_fee_paid, payment_reference_no, payment_mode, payment_status"),
+        adminClient.from("applications").select("id, email, phone, full_name, profile_photo_url, college, domain, sub_domain, internship_start_date, joining_date, hod_name, noc_url, certificate_url, certificate_number, referral_code_used, exam_fee_paid, payment_reference_no, payment_mode, payment_status"),
         adminClient.from("site_settings").select("id, enabled"),
         adminClient.auth.admin.listUsers()
       ]);
@@ -207,6 +207,8 @@ export const listTeamMembers = createServerFn({ method: "GET" })
           start_date: p.start_date || matchedApp.internship_start_date || matchedApp.joining_date || null,
           hod_name: p.hod_name || matchedApp.hod_name || null,
           noc_url: p.noc_url || matchedApp.noc_url || null,
+          certificate_url: p.certificate_url || matchedApp.certificate_url || null,
+          certificate_number: p.certificate_number || matchedApp.certificate_number || null,
           noc_download_enabled: isNocEnabled,
           exam_fee_paid: isPaid,
           payment_reference_no: refNo,
@@ -2771,6 +2773,7 @@ const profileUpdateSchema = z.object({
   domain: z.string().optional().nullable(),
   sub_domain: z.string().optional().nullable(),
   certificate_url: z.string().optional().nullable(),
+  certificate_number: z.string().optional().nullable(),
   fee_payment_scheduled: z.boolean().optional().nullable(),
   fee_payment_deadline: z.string().optional().nullable(),
   exam_fee_amount: z.number().optional().nullable(),
@@ -3246,6 +3249,7 @@ export const updateUserProfile = createServerFn({ method: "POST" })
       if (updates.avatar_url !== undefined) coreSafeUpdates.avatar_url = updates.avatar_url;
       if (updates.offer_letter_url !== undefined) coreSafeUpdates.offer_letter_url = updates.offer_letter_url;
       if (updates.certificate_url !== undefined) coreSafeUpdates.certificate_url = updates.certificate_url;
+      if (updates.certificate_number !== undefined) coreSafeUpdates.certificate_number = updates.certificate_number;
       if (updates.noc_url !== undefined) coreSafeUpdates.noc_url = updates.noc_url;
       if (updates.department !== undefined) coreSafeUpdates.department = updates.department;
       if (updates.position !== undefined) coreSafeUpdates.position = updates.position;
@@ -3286,6 +3290,7 @@ export const updateUserProfile = createServerFn({ method: "POST" })
         if (updates.offer_letter_url !== undefined) appUpdates.offer_letter_url = updates.offer_letter_url;
         if (updates.noc_url !== undefined) appUpdates.noc_url = updates.noc_url;
         if (updates.certificate_url !== undefined) appUpdates.certificate_url = updates.certificate_url;
+        if (updates.certificate_number !== undefined) appUpdates.certificate_number = updates.certificate_number;
         if (updates.avatar_url !== undefined) appUpdates.profile_photo_url = updates.avatar_url;
         if (updates.start_date !== undefined) appUpdates.internship_start_date = updates.start_date;
         if (updates.end_date !== undefined) appUpdates.internship_end_date = updates.end_date;

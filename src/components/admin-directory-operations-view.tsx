@@ -503,6 +503,21 @@ export function AdminDirectoryOperationsView({
                             Cert Missing
                           </span>
                         )}
+
+                        {member.certificate_number && (
+                          <a
+                            href={`/verify?tab=certificate&id=${encodeURIComponent(member.certificate_number)}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            title="Open Public Certificate Verification Page"
+                            className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 inline-flex items-center gap-1"
+                          >
+                            <ShieldCheck className="h-3 w-3 text-blue-700" />
+                            {member.certificate_number}
+                            <ExternalLink className="h-2.5 w-2.5" />
+                          </a>
+                        )}
                       </div>
                     )}
                   </div>
@@ -686,7 +701,18 @@ export function AdminDirectoryOperationsView({
                         </td>
 
                         <td className="px-5 py-3.5 font-mono text-xs font-semibold text-slate-800">
-                          {member.intern_id || member.employee_id || "—"}
+                          <div>{member.intern_id || member.employee_id || "—"}</div>
+                          {member.certificate_number && (
+                            <a
+                              href={`/verify?tab=certificate&id=${encodeURIComponent(member.certificate_number)}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="text-[10px] text-blue-700 hover:underline inline-flex items-center gap-1 mt-0.5"
+                            >
+                              <ShieldCheck className="h-3 w-3" /> {member.certificate_number}
+                            </a>
+                          )}
                         </td>
 
                         <td className="px-5 py-3.5">

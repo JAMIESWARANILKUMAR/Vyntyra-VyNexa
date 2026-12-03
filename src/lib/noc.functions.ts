@@ -39,20 +39,25 @@ export const verifyNocCertificate = createServerFn({ method: "POST" })
         .limit(1);
       if (byEmail && byEmail.length > 0) appRecord = byEmail[0];
     } else {
-      // It might be a phone number
-      const { data: byPhone } = await adminClient
+      // Check by certificate_number or phone number in applications
+      const { data: byCertOrPhone } = await adminClient
         .from("applications")
         .select("*")
-        .eq("phone", q)
+        .or(`certificate_number.ilike.${q},phone.eq.${q}`)
         .order("created_at", { ascending: false })
         .limit(1);
-      if (byPhone && byPhone.length > 0) appRecord = byPhone[0];
+      if (byCertOrPhone && byCertOrPhone.length > 0) appRecord = byCertOrPhone[0];
     }
 
-    // 2. If not found by application table directly, try matching profiles intern_id
+    // 2. If not found by application table directly, try matching profiles certificate_number, intern_id, employee_id, or email
     let profileRecord: any = null;
     if (!appRecord) {
-      const searchConditions = [`email.eq.${qLower}`];
+      const searchConditions = [
+        `email.eq.${qLower}`,
+        `certificate_number.ilike.${q}`,
+        `intern_id.ilike.${q}`,
+        `employee_id.ilike.${q}`,
+      ];
       if (shortId) searchConditions.push(`intern_id.ilike.%${shortId}%`);
       else searchConditions.push(`intern_id.ilike.%${q}%`);
 
@@ -60,6 +65,7 @@ export const verifyNocCertificate = createServerFn({ method: "POST" })
         .from("profiles")
         .select("*, applications(*)")
         .or(searchConditions.join(","))
+        .limit(1)
         .maybeSingle();
 
       if (prof) {
@@ -84,7 +90,8 @@ export const verifyNocCertificate = createServerFn({ method: "POST" })
         status: "hired",
         created_at: profileRecord.created_at || new Date().toISOString(),
         profile_photo_url: profileRecord.avatar_url || null,
-        certificate_url: null
+        certificate_url: profileRecord.certificate_url || null,
+        certificate_number: profileRecord.certificate_number || null,
       };
     }
 
@@ -95,12 +102,14 @@ export const verifyNocCertificate = createServerFn({ method: "POST" })
       };
     }
 
-    // Fetch corresponding profile for intern_id & dates if present
-    const { data: profile } = await adminClient
-      .from("profiles")
-      .select("intern_id, start_date, end_date, department, position, avatar_url")
-      .eq("email", appRecord.email)
-      .maybeSingle();
+    // Fetch corresponding profile for intern_id, certificate_number & dates if present
+    const { data: profile } = profileRecord
+      ? { data: profileRecord }
+      : await adminClient
+          .from("profiles")
+          .select("intern_id, employee_id, start_date, end_date, department, position, avatar_url, certificate_number, certificate_url")
+          .eq("email", appRecord.email)
+          .maybeSingle();
 
     // Sign NOC PDF URL from storage bucket
     let nocPdfUrl: string | null = null;
@@ -144,11 +153,12 @@ export const verifyNocCertificate = createServerFn({ method: "POST" })
         status: appRecord.status || "selected",
         issueDate: formattedDate,
         profilePhotoUrl: profile?.avatar_url || appRecord.profile_photo_url || null,
-        internId: profile?.intern_id || `VYNT-08/26-${refId}`,
+        internId: profile?.intern_id || profile?.employee_id || `VYNT-08/26-${refId}`,
         startDate: profile?.start_date || formattedDate,
         endDate: profile?.end_date || "3 Months Duration",
         pdfUrl: nocPdfUrl,
-        certificateUrl: appRecord.certificate_url || null,
+        certificateNumber: profile?.certificate_number || appRecord.certificate_number || null,
+        certificateUrl: profile?.certificate_url || appRecord.certificate_url || null,
         udyamReg: "UDYAM-AP-10-0143100",
         corporateAddress: "Dwaraka Nagar, Visakhapatnam - 530016, AP, India",
         isoStatus: "ISO 9001:2015 Certified & Digitally Signed",

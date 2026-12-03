@@ -3658,6 +3658,22 @@ function MemberRow({ member, team, onRevoke, onResetPassword, onClick }: { membe
   );
 }
 
+function generateCertificateNumber(baseId?: string | null, fallbackId?: string): string {
+  const cleanBase =
+    (baseId || "")
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9/-]/g, "") ||
+    `VYN-${(fallbackId || "").slice(0, 6).toUpperCase() || "USR"}`;
+  const year = new Date().getFullYear();
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let suffix = "";
+  for (let i = 0; i < 4; i++) {
+    suffix += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return `CERT-${cleanBase}-${year}-${suffix}`;
+}
+
 function UserProfileDialog({ user, open, onOpenChange, doUpdateProfile, doGetUploadUrl, qc, team, doAssignIntern, doRemoveIntern }: any) {
   const [selectedInternToAssign, setSelectedInternToAssign] = useState("");
   const [form, setForm] = useState(user || {});
@@ -3697,6 +3713,7 @@ function UserProfileDialog({ user, open, onOpenChange, doUpdateProfile, doGetUpl
         emergency_contact: cleanValue(form.emergency_contact),
         bank_details: cleanValue(form.bank_details),
         certificate_url: cleanValue(form.certificate_url),
+        certificate_number: cleanValue(form.certificate_number),
         fee_payment_scheduled: Boolean(form.fee_payment_scheduled),
         fee_payment_deadline: form.fee_payment_deadline ? localDateTimeToIso(form.fee_payment_deadline) : null,
         exam_fee_amount: form.exam_fee_amount !== undefined ? Number(form.exam_fee_amount) : 199,
@@ -3729,11 +3746,27 @@ function UserProfileDialog({ user, open, onOpenChange, doUpdateProfile, doGetUpl
     try {
       const uploadInfo = await doGetUploadUrl({ data: { filename: file.name, contentType: file.type } });
       await fetch(uploadInfo.uploadUrl, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
-      setForm((prev: any) => ({ 
-        ...prev, 
-        [isAvatar ? "avatar_url" : isLetter ? "offer_letter_url" : "certificate_url"]: uploadInfo.fileUrl 
-      }));
-      toast.success(isAvatar ? "Avatar uploaded" : isLetter ? "Offer letter uploaded" : "Certificate uploaded");
+
+      if (type === "certificate") {
+        const filenameCertMatch = file.name.match(/CERT-[A-Z0-9/-]+/i);
+        const existingOrGeneratedCertNo =
+          (form.certificate_number || "").trim() ||
+          (filenameCertMatch ? filenameCertMatch[0].toUpperCase() : "") ||
+          generateCertificateNumber(form.intern_id || form.employee_id, user.id);
+
+        setForm((prev: any) => ({
+          ...prev,
+          certificate_url: uploadInfo.fileUrl,
+          certificate_number: (prev.certificate_number || "").trim() || existingOrGeneratedCertNo,
+        }));
+        toast.success(`Certificate uploaded & auto-matched to ID: ${existingOrGeneratedCertNo}`);
+      } else {
+        setForm((prev: any) => ({
+          ...prev,
+          [isAvatar ? "avatar_url" : "offer_letter_url"]: uploadInfo.fileUrl,
+        }));
+        toast.success(isAvatar ? "Avatar uploaded" : "Offer letter uploaded");
+      }
     } catch (err: any) {
       toast.error("Upload failed");
     } finally {
@@ -4004,52 +4037,129 @@ function UserProfileDialog({ user, open, onOpenChange, doUpdateProfile, doGetUpl
 
           {/* Certificate Management Section */}
           <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/80 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="p-1.5 bg-white border border-slate-200 rounded-lg text-slate-800">
                   <Award className="h-4 w-4" />
                 </span>
                 <div>
-                  <h4 className="font-bold text-xs text-slate-900">Official Internship Certificate</h4>
-                  <p className="text-[11px] text-slate-500">Manual Super Admin Upload &middot; Interns cannot generate certificates client-side</p>
+                  <h4 className="font-bold text-xs text-slate-900">Official Certificate &amp; Verification ID</h4>
+                  <p className="text-[11px] text-slate-500">Generate Certificate Number from Intern/Employee ID &amp; auto-match on upload</p>
                 </div>
               </div>
 
               {form.certificate_url ? (
-                <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-full flex items-center gap-1">
+                <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0">
                   <CheckCircle2 className="h-3 w-3 text-emerald-700" /> Active &amp; Ready
                 </span>
               ) : (
-                <span className="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full flex items-center gap-1">
+                <span className="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0">
                   <AlertCircle className="h-3 w-3 text-amber-600" /> Not Uploaded (Shows "Contact Admin")
                 </span>
               )}
             </div>
 
-            <div className="flex gap-2">
-              <Input 
-                value={form.certificate_url || ""} 
-                onChange={e => setForm({...form, certificate_url: e.target.value})} 
-                placeholder="https://.../certificate.pdf (or click Upload)" 
-                className="text-xs bg-white font-mono"
-              />
-              <div className="relative shrink-0">
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  disabled={uploadingCertificate} 
-                  className="bg-slate-900 text-white hover:bg-black font-bold text-xs h-9 px-3 rounded-lg gap-1.5 shadow-xs"
-                >
-                  {uploadingCertificate ? <Loader2 className="h-4 w-4 animate-spin" /> : <><UploadCloud className="h-4 w-4" /> Upload File</>}
-                </Button>
-                <input 
-                  type="file" 
-                  className="absolute inset-0 opacity-0 cursor-pointer" 
-                  accept="application/pdf,image/*" 
-                  onChange={(e) => { if (e.target.files?.[0]) handleFileUpload(e.target.files[0], "certificate"); }} 
+            {/* Certificate Number / ID Generator */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label className="text-[11px] font-bold text-slate-700">Certificate Number / ID</Label>
+                {form.certificate_number && form.certificate_url && (
+                  <span className="text-[10px] font-semibold text-emerald-700 flex items-center gap-1">
+                    <ShieldCheck className="h-3 w-3" /> Auto-Matched with Document
+                  </span>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  value={form.certificate_number || ""}
+                  onChange={e => setForm({ ...form, certificate_number: e.target.value.toUpperCase() })}
+                  placeholder="e.g. CERT-VYN-INT-001-2026-K7M2"
+                  className="text-xs bg-white font-mono uppercase"
                 />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    const generated = generateCertificateNumber(form.intern_id || form.employee_id, user.id);
+                    setForm({ ...form, certificate_number: generated });
+                    toast.success(`Generated Certificate ID: ${generated}`);
+                  }}
+                  className="shrink-0 h-9 px-3 text-xs font-bold border-slate-300 bg-white hover:bg-slate-100 text-slate-900 gap-1.5"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+                  {form.certificate_number ? "Regenerate" : "Generate ID"}
+                </Button>
               </div>
             </div>
+
+            {/* Manual Certificate Upload */}
+            <div className="space-y-1.5">
+              <Label className="text-[11px] font-bold text-slate-700">Manual Certificate Document (PDF / Image)</Label>
+              <div className="flex gap-2">
+                <Input 
+                  value={form.certificate_url || ""} 
+                  onChange={e => setForm({...form, certificate_url: e.target.value})} 
+                  placeholder="https://.../certificate.pdf (or click Upload)" 
+                  className="text-xs bg-white font-mono"
+                />
+                <div className="relative shrink-0">
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    disabled={uploadingCertificate} 
+                    className="bg-slate-900 text-white hover:bg-black font-bold text-xs h-9 px-3 rounded-lg gap-1.5 shadow-xs"
+                  >
+                    {uploadingCertificate ? <Loader2 className="h-4 w-4 animate-spin" /> : <><UploadCloud className="h-4 w-4" /> Upload File</>}
+                  </Button>
+                  <input 
+                    type="file" 
+                    className="absolute inset-0 opacity-0 cursor-pointer" 
+                    accept="application/pdf,image/*" 
+                    onChange={(e) => { if (e.target.files?.[0]) handleFileUpload(e.target.files[0], "certificate"); }} 
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Verify Certificate URL */}
+            {(() => {
+              const verifyId = (form.certificate_number || form.intern_id || form.employee_id || "").trim();
+              if (!verifyId) return null;
+              const origin = typeof window !== "undefined" ? window.location.origin : "https://portal.vyntyraconsultancyservices.in";
+              const verifyUrl = `${origin}/verify?tab=certificate&id=${encodeURIComponent(verifyId)}`;
+              return (
+                <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" /> Direct Verify Certificate URL
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(verifyUrl);
+                          toast.success("Verify URL copied to clipboard!");
+                        }}
+                        className="text-[11px] font-semibold text-slate-700 hover:text-black bg-slate-100 hover:bg-slate-200 px-2 py-0.5 rounded flex items-center gap-1 cursor-pointer"
+                      >
+                        <Copy className="h-3 w-3" /> Copy
+                      </button>
+                      <a
+                        href={verifyUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded flex items-center gap-1"
+                      >
+                        <ExternalLink className="h-3 w-3" /> Open Verify
+                      </a>
+                    </div>
+                  </div>
+                  <div className="text-[11px] font-mono text-slate-500 truncate select-all bg-slate-50 px-2 py-1 rounded border border-slate-100">
+                    {verifyUrl}
+                  </div>
+                </div>
+              );
+            })()}
 
             {form.certificate_url && (
               <div className="flex items-center justify-between pt-1 text-xs">

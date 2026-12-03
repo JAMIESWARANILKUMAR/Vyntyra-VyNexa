@@ -57,7 +57,14 @@ function VerifyPage() {
   const doVerify = useServerFn(verifyNocCertificate);
 
   useEffect(() => {
+    if (searchParams.tab && ["application", "certificate", "noc"].includes(searchParams.tab)) {
+      setActiveTab(searchParams.tab);
+    }
+  }, [searchParams.tab]);
+
+  useEffect(() => {
     if (initialQuery) {
+      setQuery(initialQuery);
       handleSearch(initialQuery);
     }
   }, [initialQuery]);
@@ -139,6 +146,11 @@ function VerifyPage() {
                 </div>
                 <p className="text-xs text-muted-foreground font-mono mt-0.5">
                   Ref: {certificate.referenceId}
+                  {certificate.certificateNumber && (
+                    <span className="ml-2 px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 font-semibold">
+                      Cert ID: {certificate.certificateNumber}
+                    </span>
+                  )}
                 </p>
               </div>
             </div>
@@ -169,6 +181,11 @@ function VerifyPage() {
                 <p className="text-xs text-muted-foreground font-mono mt-0.5">
                   ID: {certificate.internId}
                 </p>
+                {certificate.certificateNumber && (
+                  <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-mono font-semibold mt-1">
+                    Cert: {certificate.certificateNumber}
+                  </p>
+                )}
               </div>
 
               {/* Details Grid */}
@@ -354,7 +371,7 @@ function VerifyPage() {
                     type="text"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Enter Certificate ID or Email address..."
+                    placeholder="Enter Certificate Number / ID (e.g. CERT-...), Intern ID, or Email..."
                     className="pl-12 pr-4 h-12 bg-background border-border focus:border-primary rounded-xl"
                   />
                 </div>
