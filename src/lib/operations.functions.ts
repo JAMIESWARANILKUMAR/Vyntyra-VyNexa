@@ -134,7 +134,7 @@ export const listTeamMembers = createServerFn({ method: "GET" })
         adminClient.from("profiles").select("*"),
         adminClient.from("applications").select("id, email, phone, full_name, profile_photo_url, college, domain, sub_domain, internship_start_date, joining_date, hod_name, noc_url, certificate_url, certificate_number, referral_code_used, exam_fee_paid, payment_reference_no, payment_mode, payment_status"),
         adminClient.from("site_settings").select("id, enabled"),
-        adminClient.auth.admin.listUsers()
+        adminClient.auth.admin.listUsers({ page: 1, perPage: 1000 })
       ]);
 
       const nocSettingsMap = new Map<string, boolean>();
@@ -3318,6 +3318,7 @@ export const updateUserProfile = createServerFn({ method: "POST" })
       console.warn("Applications sync error (non-fatal):", appSyncErr);
     }
 
+    invalidateCache("team_members");
     return { success: true };
   });
 

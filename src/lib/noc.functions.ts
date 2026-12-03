@@ -19,9 +19,11 @@ export const verifyNocCertificate = createServerFn({ method: "POST" })
     const isEmail = q.includes("@");
     const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(q);
     
-    // Extract a possible short ID (8 hex chars) for fallback searching
+    // Extract a possible short ID (8 hex chars) or base Intern/Employee ID from CERT-<BASE>-YYYY-XXXX
     const shortIdMatch = q.match(/[0-9a-fA-F]{8}/);
     const shortId = shortIdMatch ? shortIdMatch[0] : null;
+    const certBaseMatch = q.match(/^CERT-(.+?)-\d{4}-[A-Z0-9]{4}$/i);
+    const certBaseId = certBaseMatch ? certBaseMatch[1] : null;
 
     if (isUUID) {
       const { data: byId } = await adminClient
@@ -68,6 +70,10 @@ export const verifyNocCertificate = createServerFn({ method: "POST" })
         `intern_id.ilike.${q}`,
         `employee_id.ilike.${q}`,
       ];
+      if (certBaseId) {
+        searchConditions.push(`intern_id.ilike.${certBaseId}`);
+        searchConditions.push(`employee_id.ilike.${certBaseId}`);
+      }
       if (shortId) searchConditions.push(`intern_id.ilike.%${shortId}%`);
       else searchConditions.push(`intern_id.ilike.%${q}%`);
 
@@ -80,6 +86,10 @@ export const verifyNocCertificate = createServerFn({ method: "POST" })
 
       if (profErr) {
         const fallbackConditions = [`email.eq.${qLower}`, `intern_id.ilike.${q}`, `employee_id.ilike.${q}`];
+        if (certBaseId) {
+          fallbackConditions.push(`intern_id.ilike.${certBaseId}`);
+          fallbackConditions.push(`employee_id.ilike.${certBaseId}`);
+        }
         if (shortId) fallbackConditions.push(`intern_id.ilike.%${shortId}%`);
         else fallbackConditions.push(`intern_id.ilike.%${q}%`);
         const retry = await adminClient

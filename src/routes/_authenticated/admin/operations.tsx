@@ -4092,10 +4092,21 @@ function UserProfileDialog({ user, open, onOpenChange, doUpdateProfile, doGetUpl
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => {
+                  onClick={async () => {
                     const generated = generateCertificateNumber(form.intern_id || form.employee_id, user.id);
-                    setForm({ ...form, certificate_number: generated });
-                    toast.success(`Generated Certificate ID: ${generated}`);
+                    setForm((prev: any) => ({ ...prev, certificate_number: generated }));
+                    try {
+                      await doUpdateProfile({
+                        data: {
+                          id: user.id,
+                          certificate_number: generated,
+                        },
+                      });
+                      qc.invalidateQueries({ queryKey: ["team-members"] });
+                      toast.success(`Generated & saved Certificate ID: ${generated}`);
+                    } catch {
+                      toast.success(`Generated Certificate ID: ${generated} (Click Save Changes to persist)`);
+                    }
                   }}
                   className="shrink-0 h-9 px-3 text-xs font-bold border-slate-300 bg-white hover:bg-slate-100 text-slate-900 gap-1.5"
                 >
