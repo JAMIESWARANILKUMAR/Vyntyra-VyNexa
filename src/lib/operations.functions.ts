@@ -102,7 +102,7 @@ export const revokeUser = createServerFn({ method: "POST" })
 export const listTeamMembers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async () => {
-    return getOrSetCache("team_members", 10000, async () => {
+    return getOrSetCache("team_members", 30000, async () => {
       const adminClient = getAdminClient();
       async function getValidUrl(url: string | null, client: any) {
         if (!url) return null;

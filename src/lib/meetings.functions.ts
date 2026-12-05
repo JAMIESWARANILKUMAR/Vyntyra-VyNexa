@@ -557,9 +557,47 @@ export const getMeetingTokenFn = createServerFn({ method: "POST" })
       } catch (_) {}
     }
 
-    // Role assignment & RBAC Hierarchy (hr@vyntyraconsultancyservices.in is the designated Super Host)
-    const isHrSuperAdmin = effectiveEmail === 'hr@vyntyraconsultancyservices.in';
-    const isCreator = room.host_id === userId;
+    // Check if logged-in user is a Portal Admin / Super Admin (via user_roles, profiles, or designated emails)
+    let isPortalSuperAdmin =
+      effectiveEmail === 'hr@vyntyraconsultancyservices.in' ||
+      effectiveEmail === 'jamieswaranilkumar@vyntyraconsultancyservices.in';
+
+    let detectedProf: any = null;
+    try {
+      const adminClient = getAdminClient();
+      if (userId) {
+        const [{ data: uRoles }, { data: profById }] = await Promise.all([
+          adminClient.from('user_roles').select('role').eq('user_id', userId),
+          adminClient.from('profiles').select('id, intern_id, full_name, department, role, position').eq('id', userId).maybeSingle(),
+        ]);
+        if (uRoles && uRoles.some((r: any) => r.role === 'super_admin' || r.role === 'admin')) {
+          isPortalSuperAdmin = true;
+        }
+        if (profById) {
+          detectedProf = profById;
+          if (profById.role === 'super_admin' || profById.role === 'admin') {
+            isPortalSuperAdmin = true;
+          }
+        }
+      }
+      if (!detectedProf && effectiveEmail) {
+        const { data: profByEmail } = await adminClient
+          .from('profiles')
+          .select('id, intern_id, full_name, department, role, position')
+          .ilike('email', effectiveEmail)
+          .maybeSingle();
+        if (profByEmail) {
+          detectedProf = profByEmail;
+          if (profByEmail.role === 'super_admin' || profByEmail.role === 'admin') {
+            isPortalSuperAdmin = true;
+          }
+        }
+      }
+    } catch (_) {}
+
+    // Role assignment & RBAC Hierarchy (Portal Super Admins & HR are always Super Host even in external meetings)
+    const isHrSuperAdmin = isPortalSuperAdmin;
+    const isCreator = Boolean(userId && room.host_id === userId);
     const isSuperHost = isHrSuperAdmin || isCreator || (settings.superHosts && effectiveEmail && settings.superHosts.toLowerCase().includes(effectiveEmail)) || dbRole === 'super_admin';
     const isCoHost = !isSuperHost && ((settings.coHosts && Array.isArray(settings.coHosts) && settings.coHosts.some((e: string) => e.toLowerCase() === effectiveEmail)) || dbRole === 'co_host');
     const isHost = isSuperHost || isCoHost || (settings.hosts && effectiveEmail && settings.hosts.toLowerCase().includes(effectiveEmail)) || dbRole === 'host';
@@ -573,34 +611,23 @@ export const getMeetingTokenFn = createServerFn({ method: "POST" })
     let detectedInternId: string | null = null;
     let detectedUserType = isHrSuperAdmin ? 'admin' : 'guest';
 
-    if (effectiveEmail) {
-      try {
-        const adminClient = getAdminClient();
-        const { data: prof } = await adminClient
-          .from('profiles')
-          .select('id, intern_id, full_name, department, role, position')
-          .ilike('email', effectiveEmail)
-          .maybeSingle();
-
-        if (prof) {
-          if (prof.intern_id) {
-            detectedInternId = prof.intern_id;
-            detectedUserType = 'intern';
-          } else if (prof.role === 'admin' || prof.role === 'super_admin' || isHrSuperAdmin) {
-            detectedUserType = 'admin';
-          } else {
-            detectedUserType = 'employee';
-          }
-          if (!userFullName && prof.full_name) {
-            userFullName = prof.full_name;
-          }
-        } else if (isHrSuperAdmin) {
-          detectedUserType = 'admin';
-          if (!userFullName) userFullName = "HR Management";
-        } else if (effectiveEmail.endsWith('@vyntyraconsultancyservices.in')) {
-          detectedUserType = 'employee';
-        }
-      } catch (_) {}
+    if (detectedProf) {
+      if (detectedProf.intern_id && !isHrSuperAdmin) {
+        detectedInternId = detectedProf.intern_id;
+        detectedUserType = 'intern';
+      } else if (detectedProf.role === 'admin' || detectedProf.role === 'super_admin' || isHrSuperAdmin) {
+        detectedUserType = 'admin';
+      } else {
+        detectedUserType = 'employee';
+      }
+      if (!userFullName && detectedProf.full_name) {
+        userFullName = detectedProf.full_name;
+      }
+    } else if (isHrSuperAdmin) {
+      detectedUserType = 'admin';
+      if (!userFullName) userFullName = "Super Admin";
+    } else if (effectiveEmail.endsWith('@vyntyraconsultancyservices.in')) {
+      detectedUserType = 'employee';
     }
 
     const { accountId, appId, apiToken } = getRealtimeCredentials();

@@ -36,6 +36,7 @@ import {
   ShieldCheck,
   ClipboardList,
   BookOpen,
+  Check,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -45,7 +46,7 @@ import { generateNocPdf, urlToBase64 } from "@/lib/nocGenerator";
 import { saveNocPdf, saveInternshipCertificatePdf, updateNocUrl } from "@/lib/noc.functions";
 import { getApplicationsOpen, setApplicationsOpen, getBrandingSettings } from "@/lib/settings.functions";
 import { listJobPostings, createJobPosting, updateJobPosting, toggleJobPosting, deleteJobPosting } from "@/lib/job-postings.functions";
-import { listAdminNotifications, markAllNotificationsRead } from "@/lib/notifications.functions";
+import { listAdminNotifications, markNotificationRead, markAllNotificationsRead, deleteAdminNotification, deleteAllAdminNotifications } from "@/lib/notifications.functions";
 import { getVisitorCount } from "@/lib/visitor.functions";
 import { listAllLeaveRequests, listAllFeedbacks, updateLeaveStatus, deleteStoredOfferLetterAndRegenerate, deleteStoredNocAndRegenerate, deleteStoredOfferLetter, deleteStoredNoc } from "@/lib/operations.functions";
 import { PanelLeftClose, PanelLeftOpen, Menu, Sparkles, RefreshCw, GraduationCap, FolderGit2, Link2, FileSpreadsheet, Award, MessageCircle, BrainCircuit, Database } from "lucide-react";
@@ -115,7 +116,10 @@ function AdminDashboard() {
   const setOpen = useServerFn(setApplicationsOpen);
   const fetchJobs = useServerFn(listJobPostings);
   const fetchNotifications = useServerFn(listAdminNotifications);
+  const markOneRead = useServerFn(markNotificationRead);
   const markAllRead = useServerFn(markAllNotificationsRead);
+  const deleteOneNotif = useServerFn(deleteAdminNotification);
+  const deleteAllNotifs = useServerFn(deleteAllAdminNotifications);
   const fetchVisitorCount = useServerFn(getVisitorCount);
   const triggerProcessScheduled = useServerFn(processScheduledEmails);
   const doBulkSendEmails = useServerFn(sendBulkSelectionEmails);
@@ -358,6 +362,33 @@ function AdminDashboard() {
       qc.invalidateQueries({ queryKey: ["admin-notifications"] });
       toast.success("All notifications marked as read");
     },
+    onError: (e: any) => toast.error(e?.message || "Failed to mark notifications as read"),
+  });
+
+  const markOneReadMut = useMutation({
+    mutationFn: (id: string) => markOneRead({ data: { id } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-notifications"] });
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to mark notification as read"),
+  });
+
+  const deleteOneNotifMut = useMutation({
+    mutationFn: (id: string) => deleteOneNotif({ data: { id } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-notifications"] });
+      toast.success("Notification deleted");
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to delete notification"),
+  });
+
+  const deleteAllNotifsMut = useMutation({
+    mutationFn: () => deleteAllNotifs(),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-notifications"] });
+      toast.success("All notifications cleared");
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to clear notifications"),
   });
 
   const filtered = useMemo(() => {
@@ -1097,11 +1128,18 @@ function AdminDashboard() {
                 </span>
               )}
             </div>
-            {unreadCount > 0 && (
-              <Button variant="ghost" size="sm" onClick={() => markAllReadMut.mutate()} disabled={markAllReadMut.isPending} className="text-xs">
-                <BellOff className="h-3.5 w-3.5 mr-1.5" /> Mark all read
-              </Button>
-            )}
+            <div className="flex items-center gap-2">
+              {unreadCount > 0 && (
+                <Button variant="ghost" size="sm" onClick={() => markAllReadMut.mutate()} disabled={markAllReadMut.isPending} className="text-xs">
+                  <BellOff className="h-3.5 w-3.5 mr-1.5" /> Mark all read
+                </Button>
+              )}
+              {(notifsQ.data ?? []).length > 0 && (
+                <Button variant="ghost" size="sm" onClick={() => deleteAllNotifsMut.mutate()} disabled={deleteAllNotifsMut.isPending} className="text-xs text-destructive hover:text-destructive hover:bg-destructive/10">
+                  <Trash2 className="h-3.5 w-3.5 mr-1.5" /> Clear all
+                </Button>
+              )}
+            </div>
           </div>
           <div className="max-h-[280px] overflow-y-auto divide-y divide-border">
             {notifsQ.isLoading ? (
@@ -1118,7 +1156,33 @@ function AdminDashboard() {
                     <div className="font-medium text-foreground">{n.title}</div>
                     <div className="text-muted-foreground text-xs mt-0.5 leading-relaxed">{n.message}</div>
                   </div>
-                  <div className="text-[10px] text-muted-foreground shrink-0 mt-0.5 whitespace-nowrap">{timeAgo(n.created_at)}</div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="text-[10px] text-muted-foreground whitespace-nowrap mr-1">{timeAgo(n.created_at)}</span>
+                    {!n.is_read && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => markOneReadMut.mutate(n.id)}
+                        disabled={markOneReadMut.isPending}
+                        className="h-7 px-2 text-[11px] text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50"
+                        title="Mark as Read"
+                      >
+                        <Check className="h-3.5 w-3.5 mr-1" /> Read
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => deleteOneNotifMut.mutate(n.id)}
+                      disabled={deleteOneNotifMut.isPending}
+                      className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      title="Delete Notification"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
                 </div>
               ))
             )}

@@ -341,7 +341,7 @@ export function AdminInternTasksView() {
   const tasksQ = useQuery({
     queryKey: ["admin-intern-tasks"],
     queryFn: () => fetchTasks(),
-    refetchInterval: 5000, // Live poll task progress every 5 seconds as fallback
+    refetchInterval: 30000, // Poll task progress every 30s to conserve Supabase Egress
   });
 
   const tasks: any[] = tasksQ.data || [];

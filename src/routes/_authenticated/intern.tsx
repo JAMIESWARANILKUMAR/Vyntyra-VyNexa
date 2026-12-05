@@ -56,7 +56,7 @@ import {
   getOrCreateReferralCode, getMyReferralConversions, getDashboardSettings, getInternMentorDetails,
   dismissUrgentPopup, listHolidays
 } from "@/lib/operations.functions";
-import { listMyNotifications, markUserNotificationRead } from "@/lib/notifications.functions";
+import { listMyNotifications, markUserNotificationRead, markAllUserNotificationsRead, deleteUserNotification, deleteAllUserNotifications } from "@/lib/notifications.functions";
 import { generatePayuCheckout, confirmInternPayment, generateKotakCheckout, confirmKotakPayment } from "@/lib/payu.functions";
 
 export const Route = createFileRoute("/_authenticated/intern")({
@@ -362,6 +362,9 @@ function InternDashboard() {
   const [showNotifications, setShowNotifications] = useState(false);
   const fetchMyNotifications = useServerFn(listMyNotifications);
   const doMarkUserNotificationRead = useServerFn(markUserNotificationRead);
+  const doMarkAllUserNotifsRead = useServerFn(markAllUserNotificationsRead);
+  const doDeleteUserNotif = useServerFn(deleteUserNotification);
+  const doDeleteAllUserNotifs = useServerFn(deleteAllUserNotifications);
 
   // Leave requests state
   const [leaveForm, setLeaveForm] = useState({ start_date: "", end_date: "", reason: "" });
@@ -1550,21 +1553,129 @@ function InternDashboard() {
               </span>
             </div>
 
-            {/* Notification Bell */}
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setShowNotifications(!showNotifications)}
-              className="relative h-9 w-9 text-slate-700 hover:text-slate-900 rounded-xl hover:bg-slate-100 cursor-pointer border border-slate-200 bg-white shadow-xs"
-              title="Notifications"
-            >
-              <Bell className="h-4 w-4" />
-              {unreadNotificationsCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-slate-900 text-[9px] font-bold text-white leading-none">
-                  {unreadNotificationsCount}
-                </span>
+            {/* Notification Bell & Popover */}
+            <div className="relative">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setShowNotifications(!showNotifications)}
+                className="relative h-9 w-9 text-slate-700 hover:text-slate-900 rounded-xl hover:bg-slate-100 cursor-pointer border border-slate-200 bg-white shadow-xs"
+                title="Notifications"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadNotificationsCount > 0 && (
+                  <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-slate-900 text-[9px] font-bold text-white leading-none">
+                    {unreadNotificationsCount}
+                  </span>
+                )}
+              </Button>
+
+              {showNotifications && (
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 overflow-hidden">
+                  <div className="px-4 py-3 border-b border-slate-100 bg-slate-50 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Bell className="h-4 w-4 text-slate-800" />
+                      <span className="text-xs font-bold text-slate-900">Notifications</span>
+                      {unreadNotificationsCount > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-slate-900 text-white text-[10px] font-bold">
+                          {unreadNotificationsCount}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {unreadNotificationsCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await doMarkAllUserNotifsRead();
+                              queryClient.invalidateQueries({ queryKey: ["my-notifications", session?.user?.id] });
+                              toast.success("All notifications marked as read");
+                            } catch (e: any) {
+                              toast.error(e?.message || "Failed to mark all read");
+                            }
+                          }}
+                          className="text-[11px] font-semibold text-emerald-700 hover:underline px-1.5 py-0.5 cursor-pointer"
+                        >
+                          Mark all read
+                        </button>
+                      )}
+                      {notifications.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await doDeleteAllUserNotifs();
+                              queryClient.invalidateQueries({ queryKey: ["my-notifications", session?.user?.id] });
+                              toast.success("Notifications cleared");
+                            } catch (e: any) {
+                              toast.error(e?.message || "Failed to clear notifications");
+                            }
+                          }}
+                          className="text-[11px] font-semibold text-rose-600 hover:underline px-1.5 py-0.5 cursor-pointer"
+                        >
+                          Clear all
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                    {notifications.length === 0 ? (
+                      <div className="p-6 text-center text-xs text-slate-500">
+                        No notifications right now.
+                      </div>
+                    ) : (
+                      notifications.map((n: any) => (
+                        <div key={n.id} className={`p-3.5 text-xs flex items-start gap-2.5 ${n.is_read ? "opacity-60 bg-white" : "bg-slate-50/70"}`}>
+                          <div className="flex-1 min-w-0">
+                            <div className="font-bold text-slate-900 truncate">{n.title}</div>
+                            <p className="text-slate-600 text-[11px] mt-0.5 leading-relaxed">{n.message}</p>
+                            <div className="text-[10px] text-slate-400 mt-1">
+                              {new Date(n.created_at).toLocaleString()}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {!n.is_read && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await doMarkUserNotificationRead({ data: { id: n.id } });
+                                    queryClient.invalidateQueries({ queryKey: ["my-notifications", session?.user?.id] });
+                                  } catch (e: any) {
+                                    toast.error(e?.message || "Failed to mark as read");
+                                  }
+                                }}
+                                title="Mark as Read"
+                                className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 cursor-pointer"
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await doDeleteUserNotif({ data: { id: n.id } });
+                                  queryClient.invalidateQueries({ queryKey: ["my-notifications", session?.user?.id] });
+                                  toast.success("Notification deleted");
+                                } catch (e: any) {
+                                  toast.error(e?.message || "Failed to delete notification");
+                                }
+                              }}
+                              title="Delete Notification"
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
               )}
-            </Button>
+            </div>
 
             {/* Profile Avatar */}
             <button

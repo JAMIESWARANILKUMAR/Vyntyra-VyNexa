@@ -76,7 +76,7 @@ export function InternChatView({
   const internsQuery = useQuery({
     queryKey: ["chat-interns"],
     queryFn: () => fetchInterns(),
-    refetchInterval: 30000
+    refetchInterval: 60000
   });
   const interns: SafeInternProfile[] = internsQuery.data || [];
 
@@ -97,7 +97,7 @@ export function InternChatView({
   const messagesQuery = useQuery({
     queryKey: ["chat-messages", activeRoomId],
     queryFn: () => fetchMessages({ data: { roomId: activeRoomId, limit: 100 } }),
-    refetchInterval: 2500,
+    refetchInterval: 10000,
     enabled: Boolean(activeRoomId)
   });
   const messages: ChatMessage[] = messagesQuery.data || [];

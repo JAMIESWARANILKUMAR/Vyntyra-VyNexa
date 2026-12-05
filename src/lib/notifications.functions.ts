@@ -5,12 +5,29 @@ import { getAdminClient } from "@/integrations/supabase/admin";
 const supabase = new Proxy({} as any, { get: (_, prop) => (getAdminClient() as any)[prop] });
 
 async function checkIsAdmin(userId: string) {
-    const { data, error } = await supabase
-        .from('user_roles')
-        .select('*')
-        .eq('user_id', userId)
-        .eq('role', 'admin');
-    return !error && data && data.length > 0;
+    if (!userId) return false;
+    try {
+      const adminClient = getAdminClient();
+      const { data, error } = await adminClient
+          .from('user_roles')
+          .select('role')
+          .eq('user_id', userId);
+      if (!error && data && data.some((r: any) => r.role === 'admin' || r.role === 'super_admin')) {
+        return true;
+      }
+      const { data: prof } = await adminClient
+          .from('profiles')
+          .select('role, email')
+          .eq('id', userId)
+          .maybeSingle();
+      if (prof?.role === 'admin' || prof?.role === 'super_admin') return true;
+      if (prof?.email?.toLowerCase() === 'hr@vyntyraconsultancyservices.in') return true;
+      const { data: authRes } = await adminClient.auth.admin.getUserById(userId);
+      const metaRole = authRes?.user?.user_metadata?.role;
+      if (metaRole === 'admin' || metaRole === 'super_admin') return true;
+      if (authRes?.user?.email?.toLowerCase() === 'hr@vyntyraconsultancyservices.in') return true;
+    } catch {}
+    return false;
 }
 
 // ---------- Admin ----------
@@ -51,11 +68,41 @@ export const markAllNotificationsRead = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     if (!await checkIsAdmin(context.userId)) throw new Error("Forbidden");
 
-    await supabase
+    const { error } = await supabase
         .from("admin_notifications")
         .update({ is_read: true })
         .eq("is_read", false);
+    if (error) throw new Error(error.message);
         
+    return { ok: true };
+  });
+
+export const deleteAdminNotification = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => markReadSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    if (!await checkIsAdmin(context.userId)) throw new Error("Forbidden");
+
+    const { error } = await supabase
+        .from("admin_notifications")
+        .delete()
+        .eq("id", data.id);
+    if (error) throw new Error(error.message);
+
+    return { ok: true };
+  });
+
+export const deleteAllAdminNotifications = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    if (!await checkIsAdmin(context.userId)) throw new Error("Forbidden");
+
+    const { error } = await supabase
+        .from("admin_notifications")
+        .delete()
+        .neq("id", "00000000-0000-0000-0000-000000000000");
+    if (error) throw new Error(error.message);
+
     return { ok: true };
   });
 
@@ -98,12 +145,48 @@ export const listMyNotifications = createServerFn({ method: "GET" })
 
 export const markUserNotificationRead = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ id: z.string().min(1) }).parse(d))
   .handler(async ({ data, context }) => {
     const { error } = await supabase
       .from("user_notifications")
       .update({ is_read: true })
       .eq("id", data.id)
+      .eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { success: true };
+  });
+
+export const markAllUserNotificationsRead = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { error } = await supabase
+      .from("user_notifications")
+      .update({ is_read: true })
+      .eq("user_id", context.userId)
+      .eq("is_read", false);
+    if (error) throw new Error(error.message);
+    return { success: true };
+  });
+
+export const deleteUserNotification = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().min(1) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await supabase
+      .from("user_notifications")
+      .delete()
+      .eq("id", data.id)
+      .eq("user_id", context.userId);
+    if (error) throw new Error(error.message);
+    return { success: true };
+  });
+
+export const deleteAllUserNotifications = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { error } = await supabase
+      .from("user_notifications")
+      .delete()
       .eq("user_id", context.userId);
     if (error) throw new Error(error.message);
     return { success: true };

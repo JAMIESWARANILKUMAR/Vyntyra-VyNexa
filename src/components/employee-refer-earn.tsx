@@ -27,7 +27,7 @@ export function EmployeeReferEarn() {
   const referralConversionsQ = useQuery({
     queryKey: ["my-referrals", sessionQ.data?.user?.id || "current"],
     queryFn: () => fetchReferralConversions(),
-    refetchInterval: 5000,
+    refetchInterval: 30000,
   });
 
   const referralData: any = referralConversionsQ.data || {};

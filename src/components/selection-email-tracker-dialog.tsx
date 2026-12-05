@@ -24,7 +24,7 @@ export function SelectionEmailTrackerDialog({ open, onClose }: { open: boolean; 
     queryKey: ["selection-email-tracker"],
     queryFn: () => fetchTracker(),
     enabled: open,
-    refetchInterval: 5000,
+    refetchInterval: 15000,
   });
 
   const list: any[] = trackerQ.data || [];

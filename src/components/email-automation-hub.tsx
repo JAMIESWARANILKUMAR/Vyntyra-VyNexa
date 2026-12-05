@@ -24,7 +24,7 @@ function EmailAutomationHub({ emailLogsQ, doSendPromotionalEmail, doDeleteAutoma
     queryKey: ["email-quota-stats"],
     queryFn: () => getEmailQuotaStats(),
     staleTime: 0,
-    refetchInterval: 3000,
+    refetchInterval: 30000,
   });
 
   const quota = quotaQ.data || {
@@ -232,7 +232,7 @@ function EmailAutomationHub({ emailLogsQ, doSendPromotionalEmail, doDeleteAutoma
     queryKey: ["promotional-email-conversion-stats"],
     queryFn: () => getPromotionalEmailConversionStats(),
     staleTime: 0,
-    refetchInterval: 3000,
+    refetchInterval: 30000,
   });
 
   const conv = conversionQ.data || {
