@@ -108,13 +108,49 @@ const changeSchema = z.object({
   jobLocation: z.string().optional().nullable(),
 });
 
+const DEFAULT_STATUS_TEMPLATES: Record<string, { subject: string; html_body: string }> = {
+  reviewing: {
+    subject: "Application Under Review — {{role_applied}} | Vyntyra Consultancy Services",
+    html_body: `<p>Dear <strong>{{full_name}}</strong>,</p><p>Your application for <strong>{{role_applied}}</strong> is currently <strong>under review</strong> by our recruitment panel.</p><p>You can track live updates on your applicant portal: <a href="{{portal_link}}">{{portal_link}}</a></p>`,
+  },
+  interview_scheduled: {
+    subject: "Interview Scheduled — {{role_applied}} | Vyntyra Consultancy Services",
+    html_body: `<p>Dear <strong>{{full_name}}</strong>,</p><p>Your interview for <strong>{{role_applied}}</strong> has been scheduled.</p><p><strong>Meeting Time:</strong> {{meeting_time}}<br/><strong>Interviewer:</strong> {{interviewer}}<br/><strong>Meeting Link:</strong> <a href="{{meet_link}}">{{meet_link}}</a></p><p>Track your application anytime: <a href="{{portal_link}}">{{portal_link}}</a></p>`,
+  },
+  shortlisted: {
+    subject: "Congratulations! Shortlisted for {{role_applied}} — Vyntyra Consultancy Services",
+    html_body: `<p>Dear <strong>{{full_name}}</strong>,</p><p>We are pleased to inform you that your profile has been <strong>shortlisted</strong> for <strong>{{role_applied}}</strong>.</p><p>View your status portal for next steps: <a href="{{portal_link}}">{{portal_link}}</a></p>`,
+  },
+  finalised: {
+    subject: "Application Finalised — {{role_applied}} | Vyntyra Consultancy Services",
+    html_body: `<p>Dear <strong>{{full_name}}</strong>,</p><p>Your application for <strong>{{role_applied}}</strong> has reached the <strong>finalised</strong> stage.</p><p>Check your portal for details: <a href="{{portal_link}}">{{portal_link}}</a></p>`,
+  },
+  selected: {
+    subject: "Selection Confirmed — {{role_applied}} | Vyntyra Consultancy Services",
+    html_body: `<p>Dear <strong>{{full_name}}</strong>,</p><p>Congratulations! You have been <strong>selected</strong> for <strong>{{role_applied}}</strong> at Vyntyra Consultancy Services.</p><p>Access your portal here: <a href="{{portal_link}}">{{portal_link}}</a></p>`,
+  },
+  approved: {
+    subject: "Selection Approved — {{role_applied}} | Vyntyra Consultancy Services",
+    html_body: `<p>Dear <strong>{{full_name}}</strong>,</p><p>Congratulations! Your selection for <strong>{{role_applied}}</strong> has been <strong>approved</strong>.</p><p>Access your portal here: <a href="{{portal_link}}">{{portal_link}}</a></p>`,
+  },
+  hired: {
+    subject: "Welcome Aboard! Onboarding & Hired Confirmation — {{role_applied}}",
+    html_body: `<p>Dear <strong>{{full_name}}</strong>,</p><p>Welcome to Vyntyra Consultancy Services! Your onboarding for <strong>{{role_applied}}</strong> is now confirmed.</p><p>View your status & onboarding portal: <a href="{{portal_link}}">{{portal_link}}</a></p>`,
+  },
+  rejected: {
+    subject: "Application Status Update — {{role_applied}} | Vyntyra Consultancy Services",
+    html_body: `<p>Dear <strong>{{full_name}}</strong>,</p><p>Thank you for applying for <strong>{{role_applied}}</strong> at Vyntyra Consultancy Services. After careful review, we are unable to move forward with your application at this time.</p><p>We appreciate your interest and encourage you to apply for future openings.</p>`,
+  },
+};
+
 export const changeApplicationStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => changeSchema.parse(d))
   .handler(async ({ data, context }) => {
     await ensureAdmin(context);
+    const adminClient = getAdminClient();
 
-    const { data: app, error: appError } = await supabase
+    const { data: app, error: appError } = await adminClient
         .from("applications")
         .select("*")
         .eq('id', data.id)
@@ -130,7 +166,6 @@ export const changeApplicationStatus = createServerFn({ method: "POST" })
     }
 
     if (from !== to) {
-      const adminClient = getAdminClient();
       const updateData: any = { status: to === "approved" ? "selected" : to };
       if (to === "interview_scheduled") {
         updateData.meet_link = safeDecodeUrl(data.meetLink) || null;
@@ -170,7 +205,7 @@ export const changeApplicationStatus = createServerFn({ method: "POST" })
 
 
 
-      await supabase.from("application_status_events").insert([{
+      await adminClient.from("application_status_events").insert([{
           application_id: data.id,
           from_status: from,
           to_status: to,
@@ -191,25 +226,50 @@ export const changeApplicationStatus = createServerFn({ method: "POST" })
         console.warn("[workflow] notification insert skipped:", (e as Error).message);
       }
 
-      // Issue a fresh magic-link token for this notification
+      // Issue a fresh magic-link token and dispatch status email
       try {
         const token = randomToken();
         const tokenHash = await sha256Hex(token);
         const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
-        await supabase.from("applicant_access_tokens").insert([{
-          application_id: data.id,
-          token_hash: tokenHash,
-          expires_at: expiresAt,
-        }]);
+        try {
+          await adminClient.from("applicant_access_tokens").insert([{
+            application_id: data.id,
+            token_hash: tokenHash,
+            expires_at: expiresAt,
+          }]);
+        } catch (tokenErr) {
+          console.warn("[workflow] token insert non-fatal:", (tokenErr as Error).message);
+        }
 
         const origin = originFromRequest();
-        const portalLink = origin ? `${origin}/status/${token}` : `/status/${token}`;
+        const portalLink = origin ? `${origin}/status/${token}` : `https://portal.vyntyraconsultancyservices.in/status/${token}`;
 
-        const { data: tpl } = await supabase
+        const lookupKey = to === "approved" ? "selected" : to;
+        let tpl: any = null;
+        try {
+          const { data: tplById } = await adminClient
             .from("status_email_templates")
             .select("*")
-            .eq("id", to)
-            .single();        if (tpl?.enabled && to !== "hired") {
+            .or(`id.eq.${lookupKey},status.eq.${lookupKey}`)
+            .limit(1)
+            .maybeSingle();
+          tpl = tplById;
+        } catch {
+          const { data: tplFallback } = await adminClient
+            .from("status_email_templates")
+            .select("*")
+            .eq("id", lookupKey)
+            .maybeSingle();
+          tpl = tplFallback;
+        }
+
+        const isTemplateEnabled = tpl ? tpl.enabled !== false : true;
+        const resolvedTemplate = {
+          subject: tpl?.subject || DEFAULT_STATUS_TEMPLATES[lookupKey]?.subject || `Application Status Update: ${lookupKey.toUpperCase()} — {{role_applied}}`,
+          html_body: tpl?.html_body || DEFAULT_STATUS_TEMPLATES[lookupKey]?.html_body || `<p>Dear <strong>{{full_name}}</strong>,</p><p>Your application status for <strong>{{role_applied}}</strong> has been updated to <strong>{{status}}</strong>.</p><p>Track your status: <a href="{{portal_link}}">{{portal_link}}</a></p>`,
+        };
+
+        if (isTemplateEnabled) {
           try {
             let attachmentUrl = null;
    
@@ -221,7 +281,7 @@ export const changeApplicationStatus = createServerFn({ method: "POST" })
               status: to,
               applicationId: data.id,
               portalLink,
-              template: { subject: tpl.subject, html_body: tpl.html_body },
+              template: resolvedTemplate,
               idempotencyKey: `status-${data.id}-${to}-${Date.now()}`,
               attachmentUrl,
               ccEmail: data.ccEmail || null,
@@ -346,8 +406,9 @@ export const listStatusTemplates = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await ensureAdmin(context);
+    const adminClient = getAdminClient();
     
-    const { data: templates, error } = await supabase
+    const { data: templates, error } = await adminClient
         .from("status_email_templates")
         .select("*");
         
@@ -356,7 +417,7 @@ export const listStatusTemplates = createServerFn({ method: "GET" })
   });
 
 const updateTplSchema = z.object({
-  status: z.enum(["new", "reviewing", "interview_scheduled", "shortlisted", "finalised", "selected", "rejected", "hired", "promotional"]),
+  status: z.enum(["new", "reviewing", "interview_scheduled", "shortlisted", "finalised", "selected", "approved", "rejected", "hired", "promotional"]),
   subject: z.string().trim().min(3).max(200),
   html_body: z.string().trim().min(10).max(20000),
   enabled: z.boolean(),
@@ -367,17 +428,31 @@ export const updateStatusTemplate = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => updateTplSchema.parse(d))
   .handler(async ({ data, context }) => {
     await ensureAdmin(context);
+    const adminClient = getAdminClient();
     
-    await supabase
+    const { error } = await adminClient
         .from("status_email_templates")
         .upsert({
             id: data.status,
+            status: data.status,
             subject: data.subject,
             html_body: data.html_body,
             enabled: data.enabled,
             updated_by: context.userId,
             updated_at: new Date().toISOString()
         });
+    if (error) {
+      await adminClient
+        .from("status_email_templates")
+        .upsert({
+          id: data.status,
+          subject: data.subject,
+          html_body: data.html_body,
+          enabled: data.enabled,
+          updated_by: context.userId,
+          updated_at: new Date().toISOString()
+        });
+    }
     
     return { ok: true };
   });

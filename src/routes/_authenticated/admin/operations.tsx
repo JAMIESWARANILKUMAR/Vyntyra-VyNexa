@@ -17,6 +17,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { EnterpriseDatasetVaultView } from "@/components/enterprise-dataset-vault";
 import { AdminB2bPlaybook } from "@/components/admin-b2b-playbook";
 import { EmailCampaignsPage } from "@/routes/_authenticated/admin/email-campaigns";
+import { TemplatesPage } from "@/routes/_authenticated/templates";
 import { AdminSecurityPage } from "@/routes/_authenticated/admin/security";
 import { AdminSettingsPage } from "@/routes/_authenticated/admin/settings";
 import { Button } from "@/components/ui/button";
@@ -1066,6 +1067,7 @@ function OperationsDashboard() {
       items: [
         { id: "b2b-playbook", label: "B2B Sales Playbook", icon: BookOpen, count: null },
         { id: "email-campaigns", label: "Email Campaigns", icon: Mail, count: null },
+        { id: "email-templates", label: "Application Email Templates", icon: FileText, count: null },
         { id: "security", label: "Security & SOC2 Audit", icon: Shield, count: null },
         { id: "settings", label: "Admin Settings", icon: Settings2, count: null },
       ]
@@ -1627,6 +1629,7 @@ function OperationsDashboard() {
                   { id: "dataset-vault", title: "Dataset Vault & CSV Extraction Hub", desc: "Extract CSV files, select what to store, manage master records across Companies, Colleges, Students, Interns & Employees with password-protected exports.", icon: Database, color: "text-slate-900 bg-slate-100 border-slate-200", badge: "Master Hub" },
                   { id: "b2b-playbook", title: "B2B Sales Playbook", desc: "Access high-converting outreach scripts, business pitch decks, target industry playbooks, and pipeline collateral.", icon: BookOpen, color: "text-slate-900 bg-slate-100 border-slate-200", badge: "Enterprise" },
                   { id: "email-campaigns", title: "Email Campaigns & Automation Hub", desc: "Execute automated promotional email outreach, bulk campaigns, audience tracking, and conversion analytics.", icon: Mail, color: "text-slate-900 bg-slate-100 border-slate-200", badge: "Outreach" },
+                  { id: "email-templates", title: "Application Email Templates", desc: "Edit & customize automated email templates for Internship & Full-Time role application stages (Reviewing, Shortlisted, Interview, Selected, Hired, Rejected).", icon: FileText, color: "text-slate-900 bg-slate-100 border-slate-200", badge: "Templates" },
                   { id: "security", title: "Security & SOC-2 Audit Controls", desc: "Manage administrative account credentials, enforce two-factor authentication (2FA/TOTP), and review access integrity.", icon: Shield, color: "text-slate-900 bg-slate-100 border-slate-200", badge: "Security" },
                   { id: "settings", title: "Admin Settings & Platform Policies", desc: "Configure referral pricing engines, module switches, branding logos, signatures, and career domain catalogs.", icon: Settings2, color: "text-slate-900 bg-slate-100 border-slate-200", badge: "Config" },
                 ].map((item) => {
@@ -3235,6 +3238,13 @@ function OperationsDashboard() {
         {activeTab === "email-campaigns" && (
           <section id="email-campaigns-section" className="space-y-4">
             <EmailCampaignsPage embedded={true} />
+          </section>
+        )}
+
+        {/* ─── TAB: APPLICATION EMAIL TEMPLATES ─── */}
+        {activeTab === "email-templates" && (
+          <section id="email-templates-section" className="space-y-4">
+            <TemplatesPage embedded={true} />
           </section>
         )}
 

@@ -475,6 +475,137 @@ export const listTasks = createServerFn({ method: "GET" })
     return deduplicatedList;
   });
 
+async function notifyTaskAssignedEmails(
+  admin: any,
+  internIds: string[],
+  taskInfo: { title: string; description?: string | null; dueDate?: string | null; priority?: string; credits?: number }
+) {
+  if (!internIds || internIds.length === 0) return;
+  try {
+    const { getEnv } = await import("@/lib/env");
+    const { Resend } = await import("resend");
+    const apiKey = getEnv("RESEND_API_KEY");
+    const brevoKey = getEnv("BREVO_API_KEY");
+    if (!apiKey && !brevoKey) return;
+
+    const uniqueInternIds = Array.from(new Set(internIds.filter(Boolean)));
+    const { data: internProfiles } = await admin
+      .from("profiles")
+      .select("id, full_name, email, intern_id, mentor_id")
+      .in("id", uniqueInternIds);
+
+    const mentorIds = Array.from(
+      new Set((internProfiles || []).map((p: any) => p.mentor_id).filter(Boolean))
+    ) as string[];
+
+    const mentorMap = new Map<string, any>();
+    if (mentorIds.length > 0) {
+      const { data: mentorProfiles } = await admin
+        .from("profiles")
+        .select("id, full_name, email")
+        .in("id", mentorIds);
+      (mentorProfiles || []).forEach((m: any) => mentorMap.set(m.id, m));
+    }
+
+    const resend = apiKey ? new Resend(apiKey) : null;
+    const fromAddr = getEnv("RESEND_FROM") || "VyNexa Connect <noreply@vyntyraconsultancyservices.in>";
+    const dueStr = taskInfo.dueDate ? new Date(taskInfo.dueDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "As scheduled";
+    const descPreview = (taskInfo.description || "Please review the task instructions in your workspace.").slice(0, 300);
+
+    const dispatchEmail = async (to: string, subject: string, html: string) => {
+      if (!to || !to.includes("@")) return;
+      if (resend) {
+        try {
+          const r = await resend.emails.send({ from: fromAddr, to, subject, html });
+          if (!r.error) return;
+        } catch {}
+      }
+      if (brevoKey) {
+        try {
+          await fetch("https://api.brevo.com/v3/smtp/email", {
+            method: "POST",
+            headers: { "accept": "application/json", "content-type": "application/json", "api-key": brevoKey },
+            body: JSON.stringify({
+              sender: { name: "VyNexa Connect", email: "noreply@vyntyraconsultancyservices.in" },
+              to: [{ email: to }],
+              subject,
+              htmlContent: html,
+            }),
+          });
+        } catch {}
+      }
+    };
+
+    // Group interns per mentor to notify each mentor cleanly
+    const mentorToInterns = new Map<string, Array<{ name: string; internId: string }>>();
+
+    for (const p of internProfiles || []) {
+      let internEmail = p.email;
+      if (!internEmail) {
+        try {
+          const { data: uRes } = await admin.auth.admin.getUserById(p.id);
+          internEmail = uRes?.user?.email;
+        } catch {}
+      }
+      if (internEmail) {
+        const candidateHtml = `
+          <div style="font-family:Segoe UI,Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;background:#ffffff;color:#1e293b;">
+            <h2 style="margin:0 0 12px;color:#0f172a;font-size:18px;">New Task Assigned: ${taskInfo.title}</h2>
+            <p style="margin:0 0 12px;font-size:14px;">Hello <strong>${p.full_name || "Associate"}</strong>,</p>
+            <p style="margin:0 0 16px;font-size:14px;">A new task has been assigned to your VyNexa Connect workspace.</p>
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:14px;margin-bottom:16px;font-size:13px;">
+              <div><strong>Task:</strong> ${taskInfo.title}</div>
+              <div><strong>Priority:</strong> ${(taskInfo.priority || "medium").toUpperCase()} &middot; <strong>Credits:</strong> ${taskInfo.credits ?? 10}</div>
+              <div><strong>Due Date:</strong> ${dueStr}</div>
+              <div style="margin-top:8px;color:#475569;">${descPreview}</div>
+            </div>
+            <a href="https://portal.vyntyraconsultancyservices.in/intern" style="display:inline-block;padding:10px 18px;background:#0f172a;color:#ffffff;text-decoration:none;border-radius:6px;font-size:13px;font-weight:600;">Open Intern Portal &rarr;</a>
+          </div>
+        `;
+        await dispatchEmail(internEmail, `New Task Assigned: ${taskInfo.title} | VyNexa Connect`, candidateHtml);
+      }
+
+      if (p.mentor_id) {
+        const list = mentorToInterns.get(p.mentor_id) || [];
+        list.push({ name: p.full_name || internEmail || p.id, internId: p.intern_id || "—" });
+        mentorToInterns.set(p.mentor_id, list);
+      }
+    }
+
+    for (const [mId, mentees] of mentorToInterns.entries()) {
+      let mentor = mentorMap.get(mId);
+      let mentorEmail = mentor?.email;
+      if (!mentorEmail) {
+        try {
+          const { data: mRes } = await admin.auth.admin.getUserById(mId);
+          mentorEmail = mRes?.user?.email;
+          if (!mentor) mentor = { full_name: mRes?.user?.user_metadata?.full_name || "Mentor" };
+        } catch {}
+      }
+      if (mentorEmail) {
+        const menteeListHtml = mentees.map(m => `<li><strong>${m.name}</strong> (${m.internId})</li>`).join("");
+        const mentorHtml = `
+          <div style="font-family:Segoe UI,Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;background:#ffffff;color:#1e293b;">
+            <h2 style="margin:0 0 12px;color:#0f172a;font-size:18px;">Mentor Notice: Task Assigned to Your Mentee(s)</h2>
+            <p style="margin:0 0 12px;font-size:14px;">Hello <strong>${mentor?.full_name || "Mentor"}</strong>,</p>
+            <p style="margin:0 0 12px;font-size:14px;">The following task has been assigned to your supervised candidate(s):</p>
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:14px;margin-bottom:14px;font-size:13px;">
+              <div><strong>Task:</strong> ${taskInfo.title}</div>
+              <div><strong>Priority:</strong> ${(taskInfo.priority || "medium").toUpperCase()} &middot; <strong>Due Date:</strong> ${dueStr}</div>
+              <div style="margin-top:8px;"><strong>Assigned Candidate(s):</strong></div>
+              <ul style="margin:4px 0 0 18px;padding:0;">${menteeListHtml}</ul>
+            </div>
+            <a href="https://portal.vyntyraconsultancyservices.in/employee" style="display:inline-block;padding:10px 18px;background:#0f172a;color:#ffffff;text-decoration:none;border-radius:6px;font-size:13px;font-weight:600;">Open Mentor Portal &rarr;</a>
+          </div>
+        `;
+        await dispatchEmail(mentorEmail, `Mentor Alert — Task Assigned: ${taskInfo.title}`, mentorHtml);
+      }
+    }
+  } catch (err) {
+    console.warn("[notifyTaskAssignedEmails] non-fatal error:", err);
+  }
+}
+
 export const createTask = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => taskSchema.parse(d))
@@ -500,6 +631,17 @@ export const createTask = createServerFn({ method: "POST" })
       if (err2) throw new Error(err2.message);
     } else if (error) {
       throw new Error(error.message);
+    }
+
+    const assignedRecipient = data.target_user_id || data.assigned_to;
+    if (assignedRecipient) {
+      await notifyTaskAssignedEmails(getAdminClient(), [assignedRecipient], {
+        title: data.title,
+        description: data.description,
+        dueDate: data.due_date,
+        priority: data.priority,
+        credits: data.credits,
+      });
     }
     return { success: true };
   });
@@ -1386,6 +1528,14 @@ export const assignManualTaskToInterns = createServerFn({ method: "POST" })
         console.warn("[assignManualTaskToInterns] template save skipped:", tmplErr);
       }
     }
+
+    await notifyTaskAssignedEmails(admin, data.target_intern_ids, {
+      title: data.title,
+      description: data.description,
+      dueDate: data.due_date,
+      priority: data.priority,
+      credits: data.credits,
+    });
 
     return { success: true, count: taskPayloads.length };
   });
@@ -7387,6 +7537,15 @@ export const assignStoredTasksToInterns = createServerFn({ method: "POST" })
         } catch (notifErr) {
           console.warn("[assignStoredTasksToInterns] notification skipped:", notifErr);
         }
+      }
+      for (const st of sourceTasks) {
+        await notifyTaskAssignedEmails(admin, data.targetInternIds, {
+          title: st.title,
+          description: data.customInstructions ? `${st.description || ""}\n\n${data.customInstructions}` : st.description,
+          dueDate: data.dueDate || st.due_date,
+          priority: data.priority || st.priority,
+          credits: st.credits,
+        });
       }
     }
 

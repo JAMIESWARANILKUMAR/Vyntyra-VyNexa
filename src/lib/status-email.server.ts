@@ -5,7 +5,7 @@ import { getEnv } from '@/lib/env';
 import { Resend } from "resend";
 
 const SENDER_DOMAIN = "notify.vyntyraconsultancyservices.in";
-const FROM_ADDR = `Vyntyra Careers <careers@vyntyraconsultancyservices.in>`;
+const FROM_ADDR = `Vyntyra Careers <noreply@vyntyraconsultancyservices.in>`;
 
 interface StatusEmailInput {
   toEmail: string;

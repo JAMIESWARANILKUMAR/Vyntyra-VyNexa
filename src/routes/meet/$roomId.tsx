@@ -425,18 +425,89 @@ function MeetingRoom() {
     };
   }, [meeting, hasJoinedMeeting, roomId, data]);
 
-  // Listen for room exit to smoothly display stylish post-meeting animation
+  const [isReconnecting, setIsReconnecting] = useState(false);
+  const intentionalLeaveRef = useRef(false);
+  const reconnectAttemptRef = useRef(0);
+
+  // Keep mobile screen awake during active call to prevent WebRTC drops
+  useEffect(() => {
+    if (!hasJoinedMeeting || hasLeftMeeting) return;
+    let wakeLock: any = null;
+    const requestWakeLock = async () => {
+      try {
+        if (typeof navigator !== 'undefined' && 'wakeLock' in navigator) {
+          wakeLock = await (navigator as any).wakeLock.request('screen');
+        }
+      } catch {}
+    };
+    requestWakeLock();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') requestWakeLock();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      try { wakeLock?.release(); } catch {}
+    };
+  }, [hasJoinedMeeting, hasLeftMeeting]);
+
+  // Listen for room exit & auto-recover from unexpected mobile network drops
   useEffect(() => {
     if (!meeting?.self) return;
 
-    const handleRoomLeft = () => {
-      const duration = Math.max(1, Math.round((Date.now() - sessionStartTimeRef.current) / 60000));
-      setSessionDurationMinutes(duration);
-      setHasLeftMeeting(true);
+    const attemptReconnect = async () => {
+      if (intentionalLeaveRef.current || hasLeftMeeting) return;
+      if (reconnectAttemptRef.current >= 5) return;
+      reconnectAttemptRef.current += 1;
+      setIsReconnecting(true);
+      try {
+        await meeting.join();
+        reconnectAttemptRef.current = 0;
+        setIsReconnecting(false);
+        toast.success("Reconnected to meeting");
+      } catch {
+        setTimeout(() => {
+          if (!intentionalLeaveRef.current && !hasLeftMeeting) {
+            attemptReconnect();
+          }
+        }, Math.min(8000, 1500 * reconnectAttemptRef.current));
+      }
+    };
+
+    const handleRoomLeft = (payload?: any) => {
+      const reason = String(payload?.reason || '').toLowerCase();
+      // Only exit if user intentionally left or was kicked/ended; otherwise auto-reconnect
+      if (
+        intentionalLeaveRef.current ||
+        reason === 'left' ||
+        reason === 'kicked' ||
+        reason === 'ended' ||
+        reason === 'room_ended'
+      ) {
+        const duration = Math.max(1, Math.round((Date.now() - sessionStartTimeRef.current) / 60000));
+        setSessionDurationMinutes(duration);
+        setHasLeftMeeting(true);
+      } else {
+        attemptReconnect();
+      }
+    };
+
+    const handleDisconnected = () => {
+      if (!intentionalLeaveRef.current && !hasLeftMeeting) {
+        attemptReconnect();
+      }
+    };
+
+    const handleOnline = () => {
+      if (!intentionalLeaveRef.current && !hasLeftMeeting && meeting.self?.roomJoined === false) {
+        attemptReconnect();
+      }
     };
 
     try {
       meeting.self.on('roomLeft', handleRoomLeft);
+      meeting.meta?.on?.('disconnected', handleDisconnected);
+      window.addEventListener('online', handleOnline);
     } catch (_) {}
 
     return () => {
@@ -444,9 +515,11 @@ function MeetingRoom() {
         if (typeof meeting.self.removeListener === 'function') {
           meeting.self.removeListener('roomLeft', handleRoomLeft);
         }
+        meeting.meta?.removeListener?.('disconnected', handleDisconnected);
+        window.removeEventListener('online', handleOnline);
       } catch (_) {}
     };
-  }, [meeting]);
+  }, [meeting, hasLeftMeeting]);
 
   // Monitor RealtimeKit Live Recording Status
   useEffect(() => {
@@ -1163,15 +1236,15 @@ function MeetingRoom() {
             box-sizing: border-box !important;
           }
 
-          /* Video tile fills vertical height nicely instead of tiny 16:9 letterbox */
+          /* Video tile adapts cleanly to 1 or multiple participants on smartphone screens */
           rtk-participant-tile,
           .rtk-participant-tile,
           .rtk-video-tile {
             width: 100% !important;
-            height: 100% !important;
-            min-height: 55vh !important;
-            max-height: calc(100vh - 135px) !important;
-            border-radius: 24px !important;
+            flex: 1 1 0 !important;
+            min-height: 160px !important;
+            max-height: calc(100vh - 140px) !important;
+            border-radius: 16px !important;
             overflow: hidden !important;
             background: #11141c !important;
             border: 1px solid rgba(255, 255, 255, 0.08) !important;
@@ -1406,17 +1479,39 @@ function MeetingRoom() {
 
           </div>
 
-          {/* Mobile Tools Trigger */}
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => setIsMobileToolsOpen(true)}
-            className="sm:hidden h-8 px-3 bg-[#0a0d14]/80 hover:bg-black/90 backdrop-blur-xl border border-white/10 text-gray-200 rounded-full text-xs flex items-center gap-1.5 shadow-md"
-            title="Meeting Settings, Plugins & Tools"
-          >
-            <Sliders className="h-3.5 w-3.5 text-blue-400" />
-            <span className="text-[11px] font-semibold">Tools</span>
-          </Button>
+          {/* Mobile Quick CC & Tools Trigger */}
+          <div className="sm:hidden flex items-center gap-1.5">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                const nextState = !isCaptionsEnabled;
+                setIsCaptionsEnabled(nextState);
+                setTranslationEnabled(nextState);
+                toast.info(nextState ? "Live Captions active" : "Live Captions hidden");
+              }}
+              className={`h-8 px-2.5 rounded-full text-xs font-semibold flex items-center gap-1 shadow-md border ${
+                isCaptionsEnabled
+                  ? 'bg-blue-600/35 text-blue-200 border-blue-500/50'
+                  : 'bg-[#0a0d14]/80 text-gray-200 border-white/10'
+              }`}
+              title="Toggle Live Captions"
+            >
+              <Subtitles className="h-3.5 w-3.5 text-blue-400" />
+              <span className="text-[11px]">CC</span>
+            </Button>
+
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setIsMobileToolsOpen(true)}
+              className="h-8 px-3 bg-[#0a0d14]/80 hover:bg-black/90 backdrop-blur-xl border border-white/10 text-gray-200 rounded-full text-xs flex items-center gap-1.5 shadow-md"
+              title="Meeting Settings, Plugins & Tools"
+            >
+              <Sliders className="h-3.5 w-3.5 text-blue-400" />
+              <span className="text-[11px] font-semibold">Tools</span>
+            </Button>
+          </div>
         </div>
       </header>
 
@@ -1461,6 +1556,13 @@ function MeetingRoom() {
             )}
           </div>
         </div>
+
+        {isReconnecting && (
+          <div className="fixed top-16 left-1/2 -translate-x-1/2 z-[65] flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/90 text-black text-xs font-bold shadow-xl backdrop-blur-md">
+            <RotateCw className="h-3.5 w-3.5 animate-spin" />
+            Reconnecting to meeting...
+          </div>
+        )}
 
         <RtkUiProvider meeting={meeting}>
           <RtkMeeting meeting={meeting} config={rtkConfig} showSetupScreen={false} />

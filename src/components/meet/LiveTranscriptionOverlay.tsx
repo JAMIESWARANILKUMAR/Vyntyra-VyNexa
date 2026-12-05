@@ -85,15 +85,18 @@ export function LiveTranscriptionOverlay({
   }, []);
 
   // Broadcast spoken transcript to all participants in the meeting room
+  const captionChannelRef = useRef<any>(null);
   const broadcastTranscript = useCallback(async (item: LiveTranscriptItem) => {
     try {
-      const channel = supabase.channel(`meet-controls-${roomId}`);
-      await channel.send({
+      if (!captionChannelRef.current) {
+        captionChannelRef.current = supabase.channel(`meet-captions-${roomId}`);
+        await captionChannelRef.current.subscribe();
+      }
+      await captionChannelRef.current.send({
         type: 'broadcast',
         event: 'live_transcript',
         payload: item,
       });
-      supabase.removeChannel(channel);
     } catch (_) {}
   }, [roomId]);
 
@@ -193,7 +196,7 @@ export function LiveTranscriptionOverlay({
 
   // Listen for broadcasted transcripts from other participants
   useEffect(() => {
-    const channel = supabase.channel(`meet-controls-${roomId}`)
+    const channel = supabase.channel(`meet-captions-${roomId}`)
       .on('broadcast', { event: 'live_transcript' }, ({ payload }: any) => {
         if (!isCaptionsEnabledRef.current) return;
         if (payload?.text && payload?.speakerId !== currentUserId) {
@@ -228,8 +231,8 @@ export function LiveTranscriptionOverlay({
     <>
       {/* Floating Subtitle Banner - Sleek Minimalist Stage Overlay */}
       {activeTranscript && (
-        <div className="fixed bottom-24 sm:bottom-28 left-1/2 transform -translate-x-1/2 z-40 w-11/12 max-w-2xl pointer-events-auto transition-all animate-in fade-in slide-in-from-bottom-2 duration-200">
-          <div className="bg-[#0b0e14]/92 backdrop-blur-2xl border border-white/10 rounded-2xl p-3.5 shadow-2xl text-white">
+        <div className="fixed bottom-[76px] sm:bottom-24 left-1/2 transform -translate-x-1/2 z-[55] w-[94vw] sm:w-11/12 max-w-2xl pointer-events-auto transition-all animate-in fade-in slide-in-from-bottom-2 duration-200">
+          <div className="bg-[#0b0e14]/94 backdrop-blur-2xl border border-white/10 rounded-2xl p-2.5 sm:p-3.5 shadow-2xl text-white">
             <div className="flex items-center justify-between pb-1.5 border-b border-white/5 mb-2">
               <div className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />

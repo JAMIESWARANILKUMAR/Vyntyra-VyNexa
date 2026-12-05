@@ -30,7 +30,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { submitApplication } from "@/lib/applications.functions";
+import { submitApplication, checkExistingApplication } from "@/lib/applications.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -211,12 +211,16 @@ type ProjectEntry = {
 
 function ApplicationPage() {
   const submit = useServerFn(submitApplication);
+  const checkExisting = useServerFn(checkExistingApplication);
   const fetchOpen = useServerFn(getApplicationsOpen);
   const fetchJobs = useServerFn(listActiveJobPostings);
   const incrementVisit = useServerFn(incrementVisitorCount);
   const fetchDomains = useServerFn(listCareerDomains);
   const [careerDomains, setCareerDomains] = useState<DomainItem[]>(DEFAULT_CAREER_DOMAINS);
   const [submitting, setSubmitting] = useState(false);
+  const [wasModified, setWasModified] = useState(false);
+  const [duplicateApp, setDuplicateApp] = useState<any | null>(null);
+  const [modifyExistingId, setModifyExistingId] = useState<string | null>(null);
   const [agreementOpen, setAgreementOpen] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [hasReferral, setHasReferral] = useState(false);
@@ -416,7 +420,16 @@ function ApplicationPage() {
         })),
         agreement_accepted: true as const,
         turnstile_token: turnstileToken,
+        modify_existing_id: modifyExistingId,
       } });
+      if ((res as any).duplicate && (res as any).existingApplication) {
+        setDuplicateApp((res as any).existingApplication);
+        toast.warning("Your application is already received previously. Click 'Modify Here' if you want to update it.");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      setWasModified(Boolean((res as any).modified));
+      setDuplicateApp(null);
       setSuccess(res.id);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err: any) {
@@ -440,7 +453,9 @@ function ApplicationPage() {
                 <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-secondary/10">
                   <CheckCircle2 className="h-7 w-7 text-secondary" strokeWidth={2} />
                 </div>
-                <h1 className="text-3xl font-semibold text-primary tracking-tight">Application Received</h1>
+                <h1 className="text-3xl font-semibold text-primary tracking-tight">
+                  {wasModified ? "Application Updated" : "Application Received"}
+                </h1>
                 <p className="mt-3 text-muted-foreground max-w-lg mx-auto">
                   Thank you for applying to <span className="font-medium text-foreground">Vyntyra Consultancy Services</span>.
                   A confirmation has been dispatched to <span className="font-medium text-foreground">{form.email}</span>.
@@ -575,15 +590,114 @@ function ApplicationPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="px-4 sm:px-8 py-6 sm:py-8 space-y-8 sm:space-y-10">
+              {duplicateApp && !modifyExistingId && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 p-5 text-amber-950 shadow-sm space-y-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-amber-950">
+                      Your application is already received previously
+                    </h3>
+                    <p className="text-xs text-amber-900 mt-1 leading-relaxed">
+                      We found an existing application for <strong>{duplicateApp.email}</strong> (Ref:{" "}
+                      <span className="font-mono font-bold">{String(duplicateApp.id).slice(0, 8).toUpperCase()}</span>, Role:{" "}
+                      <strong>{duplicateApp.role_applied}</strong>). If you would like to modify your application, click{" "}
+                      <strong>Modify Here</strong>; otherwise please register after some time.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="bg-amber-900 hover:bg-amber-950 text-white font-semibold"
+                      onClick={() => {
+                        setModifyExistingId(duplicateApp.id);
+                        setForm((prev) => ({
+                          ...prev,
+                          full_name: duplicateApp.full_name || prev.full_name,
+                          email: duplicateApp.email || prev.email,
+                          phone: duplicateApp.phone || prev.phone,
+                          opportunity_type: duplicateApp.opportunity_type || prev.opportunity_type,
+                          domain: duplicateApp.domain || prev.domain,
+                          sub_domain: duplicateApp.sub_domain || prev.sub_domain,
+                          role_applied: duplicateApp.role_applied || prev.role_applied,
+                          company: duplicateApp.company || prev.company,
+                          position: duplicateApp.position || prev.position,
+                          linkedin_url: duplicateApp.linkedin_url || prev.linkedin_url,
+                          years_experience: duplicateApp.years_experience || prev.years_experience,
+                          portfolio_url: duplicateApp.portfolio_url || prev.portfolio_url,
+                          availability: duplicateApp.availability || prev.availability,
+                          state: duplicateApp.state || prev.state,
+                          college: duplicateApp.college || prev.college,
+                          graduation_year: duplicateApp.graduation_year ? String(duplicateApp.graduation_year) : prev.graduation_year,
+                          hod_name: duplicateApp.hod_name || prev.hod_name,
+                          hod_contact: duplicateApp.hod_contact || prev.hod_contact,
+                          hod_email: duplicateApp.hod_email || prev.hod_email,
+                          tp_officer_name: duplicateApp.tp_officer_name || prev.tp_officer_name,
+                          tp_officer_contact: duplicateApp.tp_officer_contact || prev.tp_officer_contact,
+                          tp_officer_email: duplicateApp.tp_officer_email || prev.tp_officer_email,
+                          message: duplicateApp.message || prev.message,
+                          profile_photo_url: duplicateApp.profile_photo_url || prev.profile_photo_url,
+                          referral_code_used: duplicateApp.referral_code_used || prev.referral_code_used,
+                        }));
+                        toast.info("Loaded your previous application. Edit your details and submit to update.");
+                      }}
+                    >
+                      Modify Here
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="border-amber-300 text-amber-900 hover:bg-amber-100"
+                      onClick={() => setDuplicateApp(null)}
+                    >
+                      Dismiss
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {modifyExistingId && (
+                <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-900 flex items-center justify-between gap-2">
+                  <span>
+                    <strong>Modify Mode Active:</strong> Updating existing application (Ref:{" "}
+                    <span className="font-mono font-bold">{modifyExistingId.slice(0, 8).toUpperCase()}</span>).
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setModifyExistingId(null);
+                      setDuplicateApp(null);
+                    }}
+                    className="font-semibold underline hover:text-blue-950"
+                  >
+                    Cancel Modify
+                  </button>
+                </div>
+              )}
               <Section title="Personal Information & Role Choice" step="01">
                 <div className="grid md:grid-cols-2 gap-5">
                   <Field label="Full name" required>
                     <Input value={form.full_name} onChange={(e) => update("full_name")(e.target.value)} placeholder="John Doe" />
                   </Field>
                   <Field label="Email address" required>
-                    <Input type="email" value={form.email} onChange={(e) => update("email")(e.target.value)} placeholder="you@example.com" />
+                    <Input
+                      type="email"
+                      value={form.email}
+                      onChange={(e) => update("email")(e.target.value)}
+                      onBlur={async () => {
+                        const em = form.email.trim();
+                        if (!em || !em.includes("@") || modifyExistingId) return;
+                        try {
+                          const res = await checkExisting({ data: { email: em, phone: form.phone.trim() || undefined } });
+                          if (res.exists && res.application) {
+                            setDuplicateApp(res.application);
+                          }
+                        } catch {}
+                      }}
+                      placeholder="you@example.com"
+                    />
                   </Field>
-                  <Field label="Phone number" required>
+<Field label="Phone number" required>
                     <Input value={form.phone} onChange={(e) => update("phone")(e.target.value)} placeholder="+91 98765 43210" />
                   </Field>
 

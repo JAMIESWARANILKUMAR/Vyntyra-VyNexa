@@ -46,7 +46,35 @@ const submitSchema = z.object({
   agreement_accepted: z.literal(true),
   turnstile_token: z.string().optional(),
   referral_code_used: z.string().trim().max(20).optional().or(z.literal("")),
+  modify_existing_id: z.string().optional().nullable(),
 });
+
+export const checkExistingApplication = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z.object({
+      email: z.string().trim().email().max(255),
+      phone: z.string().trim().max(30).optional(),
+    }).parse(d)
+  )
+  .handler(async ({ data }) => {
+    const adminClient = getAdminClient();
+    const emailLower = data.email.toLowerCase();
+    const orFilter = data.phone?.trim()
+      ? `email.eq.${emailLower},phone.eq.${data.phone.trim()}`
+      : `email.eq.${emailLower}`;
+
+    const { data: existing } = await adminClient
+      .from("applications")
+      .select("*")
+      .or(orFilter)
+      .neq("status", "deleted")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (!existing) return { exists: false, application: null };
+    return { exists: true, application: existing };
+  });
 
 async function checkIsAdmin(userId: string) {
   if (!userId) return false;
@@ -105,6 +133,96 @@ export const submitApplication = createServerFn({ method: "POST" })
       if (sErr.message?.includes("closed")) throw sErr;
     }
     
+    const adminClient = getAdminClient();
+    const emailLower = data.email.toLowerCase();
+    const phoneTrimmed = data.phone.trim();
+
+    // If modifying an existing application
+    if (data.modify_existing_id) {
+      const { data: existingToModify } = await adminClient
+        .from("applications")
+        .select("*")
+        .eq("id", data.modify_existing_id)
+        .neq("status", "deleted")
+        .maybeSingle();
+
+      if (!existingToModify) {
+        throw new Error("The previous application could not be found. Please submit as a new application.");
+      }
+      if (
+        existingToModify.email?.toLowerCase() !== emailLower &&
+        existingToModify.phone?.trim() !== phoneTrimmed
+      ) {
+        throw new Error("Email or phone number must match the existing application to modify it.");
+      }
+
+      let resolvedPhotoUrl = data.profile_photo_url || existingToModify.profile_photo_url || null;
+      if (resolvedPhotoUrl && resolvedPhotoUrl !== existingToModify.profile_photo_url) {
+        try {
+          resolvedPhotoUrl = await resolveGooglePhotosUrl(resolvedPhotoUrl);
+        } catch {}
+      }
+
+      const updatePayload: Record<string, any> = {
+        full_name: data.full_name,
+        email: emailLower,
+        phone: phoneTrimmed,
+        role_applied: data.role_applied,
+        message: data.message || null,
+        company: data.company || null,
+        position: data.position || null,
+        linkedin_url: data.linkedin_url || null,
+        years_experience: data.years_experience || null,
+        portfolio_url: data.portfolio_url || null,
+        availability: data.availability || null,
+        resume_path: data.resume_path || existingToModify.resume_path || null,
+        job_posting_id: data.job_posting_id || null,
+        state: data.state || null,
+        college: data.college || null,
+        graduation_year: data.graduation_year ?? null,
+        hod_name: data.hod_name || null,
+        hod_contact: data.hod_contact || null,
+        hod_email: data.hod_email ? data.hod_email.toLowerCase() : null,
+        tp_officer_name: data.tp_officer_name || null,
+        tp_officer_contact: data.tp_officer_contact || null,
+        tp_officer_email: data.tp_officer_email ? data.tp_officer_email.toLowerCase() : null,
+        opportunity_type: data.opportunity_type || null,
+        domain: data.domain || null,
+        sub_domain: data.sub_domain || null,
+        profile_photo_url: resolvedPhotoUrl,
+        referral_code_used: data.referral_code_used || null,
+      };
+
+      const { error: updErr } = await adminClient
+        .from("applications")
+        .update(updatePayload)
+        .eq("id", existingToModify.id);
+
+      if (updErr) {
+        throw new Error(`Failed to update application: ${updErr.message}`);
+      }
+
+      return { id: existingToModify.id, modified: true, duplicate: false };
+    }
+
+    // Check for duplicate application by email or phone
+    const { data: duplicateApp } = await adminClient
+      .from("applications")
+      .select("*")
+      .or(`email.eq.${emailLower},phone.eq.${phoneTrimmed}`)
+      .neq("status", "deleted")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (duplicateApp) {
+      return {
+        id: duplicateApp.id,
+        duplicate: true,
+        existingApplication: duplicateApp,
+      };
+    }
+
     const appId = crypto.randomUUID();
     let resolvedPhotoUrl = data.profile_photo_url || null;
     if (resolvedPhotoUrl) {
@@ -265,26 +383,21 @@ export const deleteApplication = createServerFn({ method: "POST" })
     if (!await checkIsAdmin(context.userId)) throw new Error("Forbidden");
     const adminClient = getAdminClient();
 
-    // Delete any dependent child project records first
-    try {
-      await adminClient.from("application_projects").delete().eq("application_id", data.id);
-    } catch (e) {
-      console.warn("[deleteApplication] Child projects cleanup skipped:", (e as Error)?.message);
+    // Delete dependent child records first so FK constraints never block hard delete
+    for (const childTable of ["application_projects", "application_status_events", "applicant_access_tokens"]) {
+      try {
+        await adminClient.from(childTable).delete().eq("application_id", data.id);
+      } catch (e) {
+        console.warn(`[deleteApplication] ${childTable} cleanup skipped:`, (e as Error)?.message);
+      }
     }
 
-    // Try soft-delete first
-    const { error: softErr } = await adminClient
+    // Hard delete directly from applications table
+    const { error: hardErr } = await adminClient
       .from("applications")
-      .update({ status: "deleted" })
+      .delete()
       .eq("id", data.id);
-
-    if (softErr) {
-      const { error: hardErr } = await adminClient
-        .from("applications")
-        .delete()
-        .eq("id", data.id);
-      if (hardErr) throw new Error(hardErr.message);
-    }
+    if (hardErr) throw new Error(hardErr.message);
 
     return { success: true };
   });
@@ -331,7 +444,11 @@ export const listApplications = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     if (!await checkIsAdmin(context.userId)) throw new Error("Forbidden");
 
-    const res = await supabase.from("applications").select("*").order("created_at", { ascending: false });
+    const res = await supabase
+      .from("applications")
+      .select("*")
+      .neq("status", "deleted")
+      .order("created_at", { ascending: false });
     if (res.error) {
       console.warn("[listApplications] Error fetching applications:", res.error.message);
       return [];

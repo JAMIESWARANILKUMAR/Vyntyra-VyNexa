@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   Languages, Sparkles, Volume2, VolumeX, Mic, MicOff, 
   Settings2, Check, ChevronDown, Bot, Type, Radio, Sliders, Cpu, Loader2 
@@ -443,17 +444,17 @@ export function IndianLanguageTranslator({
         )}
       </div>
 
-      {/* Floating Bilingual Subtitle Canvas (Placed directly above control bar) */}
-      {isEnabled && (
-        <div className="fixed bottom-24 left-1/2 transform -translate-x-1/2 z-40 pointer-events-none w-11/12 max-w-3xl animate-in fade-in slide-in-from-bottom-4 duration-300">
-          <div className="bg-[#0b0d13]/95 backdrop-blur-2xl border border-blue-500/30 rounded-2xl p-4 shadow-2xl flex items-start gap-3.5">
-            <div className="h-9 w-9 rounded-xl bg-blue-500/20 border border-blue-500/40 flex items-center justify-center shrink-0">
-              <Bot className="h-5 w-5 text-blue-400" />
+      {/* Floating Bilingual Subtitle Canvas (Portaled to document.body so it always renders at bottom of meeting screen, never inside settings drawer) */}
+      {isEnabled && typeof document !== 'undefined' && createPortal(
+        <div className="fixed bottom-[76px] sm:bottom-24 left-1/2 transform -translate-x-1/2 z-[60] pointer-events-none w-[94vw] sm:w-11/12 max-w-3xl animate-in fade-in slide-in-from-bottom-4 duration-300">
+          <div className="bg-[#0b0d13]/95 backdrop-blur-2xl border border-blue-500/30 rounded-2xl p-3 sm:p-4 shadow-2xl flex items-start gap-2.5 sm:gap-3.5">
+            <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl bg-blue-500/20 border border-blue-500/40 flex items-center justify-center shrink-0">
+              <Bot className="h-4 w-4 sm:h-5 sm:w-5 text-blue-400" />
             </div>
 
             <div className="flex-1 min-w-0">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                <span className="text-[11px] font-semibold text-blue-400 tracking-wide uppercase flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <span className="text-[10px] sm:text-[11px] font-semibold text-blue-400 tracking-wide uppercase flex flex-wrap items-center gap-1.5">
                   <span>{selectedLanguage.flag}</span>
                   <span>{selectedLanguage.name} ({selectedLanguage.nativeName})</span>
                   {isListening && (
@@ -465,10 +466,10 @@ export function IndianLanguageTranslator({
                   {isTranslating ? (
                     <span className="inline-flex items-center gap-1 text-[10px] text-cyan-300 animate-pulse">
                       <Loader2 className="h-3 w-3 animate-spin text-cyan-400" />
-                      Translating with OpenRouter...
+                      Translating...
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-[9px] font-mono text-cyan-400/90 bg-cyan-950/40 border border-cyan-800/40 px-2 py-0.2 rounded-full">
+                    <span className="hidden sm:inline-flex items-center gap-1 text-[9px] font-mono text-cyan-400/90 bg-cyan-950/40 border border-cyan-800/40 px-2 py-0.2 rounded-full">
                       <Sparkles className="h-2.5 w-2.5 text-cyan-400" />
                       {activeModelLabel}
                     </span>
@@ -487,18 +488,19 @@ export function IndianLanguageTranslator({
 
               {/* Original Spoken Text (if enabled) */}
               {showOriginal && currentCaption.original && (
-                <p className="text-xs text-gray-400 font-medium truncate mb-1">
+                <p className="text-[11px] sm:text-xs text-gray-400 font-medium truncate mb-1">
                   "{currentCaption.original}"
                 </p>
               )}
 
               {/* High-Contrast Genuine Translated Script */}
-              <p className={`font-semibold text-white leading-relaxed tracking-wide ${fontSize === 'large' ? 'text-2xl' : 'text-lg'}`}>
+              <p className={`font-semibold text-white leading-relaxed tracking-wide ${fontSize === 'large' ? 'text-lg sm:text-2xl' : 'text-sm sm:text-lg'}`}>
                 {currentCaption.translated || currentCaption.original}
               </p>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

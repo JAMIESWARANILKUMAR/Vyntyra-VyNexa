@@ -185,7 +185,7 @@ const STAGE_PRESETS: Record<string, { subject: string; body: string }> = {
   },
 };
 
-function TemplatesPage() {
+export function TemplatesPage({ embedded = false }: { embedded?: boolean }) {
   const list = useServerFn(listStatusTemplates);
   const { data: tpls = [], isLoading, error } = useQuery({
     queryKey: ["status-templates"],
@@ -193,8 +193,9 @@ function TemplatesPage() {
   });
 
   return (
-    <div className="min-h-screen bg-[#f8fafc]">
+    <div className={embedded ? "bg-[#f8fafc] rounded-2xl" : "min-h-screen bg-[#f8fafc]"}>
       {/* Corporate Header */}
+      {!embedded && (
       <header className="border-b border-slate-200 bg-white/80 backdrop-blur-xl sticky top-0 z-40 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.05)]">
         <div className="mx-auto max-w-6xl px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-4">
@@ -217,8 +218,9 @@ function TemplatesPage() {
           </div>
         </div>
       </header>
+      )}
 
-      <main className="mx-auto max-w-6xl px-6 py-8">
+      <main className={embedded ? "py-2" : "mx-auto max-w-6xl px-6 py-8"}>
         {/* Dynamic Variable Reference Ribbon */}
         <div className="mb-6 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-5 text-sm text-indigo-900 shadow-sm">
           <div className="flex items-start gap-3">

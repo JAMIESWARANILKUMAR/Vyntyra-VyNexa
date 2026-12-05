@@ -2189,7 +2189,10 @@ function ApplicationDialog({ app, onClose }: { app: any; onClose: () => void }) 
   const delMut = useMutation({
     mutationFn: () => deleteApp({ data: { id: app.id } }),
     onSuccess: () => {
-      toast.success("Application deleted");
+      qc.setQueryData(["applications"], (old: any) =>
+        Array.isArray(old) ? old.filter((a: any) => a.id !== app.id) : old
+      );
+      toast.success("Application permanently deleted");
       qc.invalidateQueries({ queryKey: ["applications"] });
       onClose();
     },
@@ -2317,6 +2320,10 @@ function ApplicationDialog({ app, onClose }: { app: any; onClose: () => void }) 
             <InfoRow icon={Briefcase} label="Position" value={app.position || "—"} />
             <InfoRow label="Experience" value={app.years_experience || "—"} />
             <InfoRow label="Availability" value={app.availability || "—"} />
+            <InfoRow label="Role Applied" value={app.role_applied || "—"} />
+            <InfoRow label="Referral Code Used" value={app.referral_code_used ? <span className="font-mono font-semibold text-emerald-700">{app.referral_code_used}</span> : "—"} />
+            <InfoRow label="Agreement Accepted" value={app.agreement_accepted ? "Yes (Signed)" : "No"} />
+            <InfoRow label="Application ID" value={<span className="font-mono text-xs">{app.id}</span>} />
             {app.profile_photo_url && (
               <div className="col-span-2 flex items-center gap-3 p-3 bg-secondary/5 border border-secondary/20 rounded-md">
                 <img src={app.profile_photo_url} alt={app.full_name} className="h-12 w-12 rounded-full object-cover border border-border shadow-sm" />
@@ -2377,24 +2384,22 @@ function ApplicationDialog({ app, onClose }: { app: any; onClose: () => void }) 
             </div>
           )}
 
-          {(app.state || app.college || app.graduation_year || app.hod_name || app.tp_officer_name) && (
-            <div className="rounded-md border border-border bg-surface p-4">
-              <div className="text-sm font-semibold text-primary mb-3 flex items-center gap-2">
-                <GraduationCap className="h-4 w-4" /> Education & Department Contacts
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
-                <InfoRow label="State" value={app.state || "—"} />
-                <InfoRow label="College" value={app.college || "—"} />
-                <InfoRow label="Graduation" value={app.graduation_year ?? "—"} />
-                <InfoRow label="HOD" value={app.hod_name || "—"} />
-                <InfoRow label="HOD contact" value={app.hod_contact || "—"} />
-                <InfoRow label="HOD email" value={app.hod_email || "—"} />
-                <InfoRow label="T&P officer" value={app.tp_officer_name || "—"} />
-                <InfoRow label="T&P contact" value={app.tp_officer_contact || "—"} />
-                <InfoRow label="T&P email" value={app.tp_officer_email || "—"} />
-              </div>
+          <div className="rounded-md border border-border bg-surface p-4">
+            <div className="text-sm font-semibold text-primary mb-3 flex items-center gap-2">
+              <GraduationCap className="h-4 w-4" /> Education &amp; Department Contacts
             </div>
-          )}
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
+              <InfoRow label="State" value={app.state || "—"} />
+              <InfoRow label="College" value={app.college || "—"} />
+              <InfoRow label="Graduation Year" value={app.graduation_year ?? "—"} />
+              <InfoRow label="HOD Name" value={app.hod_name || "—"} />
+              <InfoRow label="HOD Contact" value={app.hod_contact || "—"} />
+              <InfoRow label="HOD Email" value={app.hod_email || "—"} />
+              <InfoRow label="T&P Officer" value={app.tp_officer_name || "—"} />
+              <InfoRow label="T&P Contact" value={app.tp_officer_contact || "—"} />
+              <InfoRow label="T&P Email" value={app.tp_officer_email || "—"} />
+            </div>
+          </div>
 
           {(projects.data?.length ?? 0) > 0 && (
             <div className="rounded-md border border-border bg-surface">
