@@ -33,6 +33,7 @@ import { FirstLoginWelcomeModal } from "@/components/first-login-welcome-modal";
 import { GoogleDocViewerModal } from "@/components/google-doc-viewer-modal";
 import { listInternSubmissionsFn, listInternAvailableExamsFn } from "@/lib/cbt.functions";
 import { TechDomainWorkspace } from "@/components/tech-domain-workspace";
+import { InternSchedulesPlanner } from "@/components/intern-schedules-planner";
 import { NonTechDomainWorkspace } from "@/components/non-tech-domain-workspace";
 import { ManagementDomainWorkspace } from "@/components/management-domain-workspace";
 import { IntegratedChromeBrowser } from "@/components/integrated-chrome-browser";
@@ -263,7 +264,7 @@ function CbtResultsSection() {
 function InternDashboard() {
   const qc = useQueryClient();
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"overview" | "onboarding" | "lms" | "browser" | "kanban" | "standups" | "deliverables" | "ppo" | "tasks" | "meetings" | "resources" | "notes" | "feedback" | "attendance" | "announcements" | "leaves" | "support" | "refer" | "cbt" | "mock_interview" | "ambassador" | "chat">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "onboarding" | "lms" | "browser" | "kanban" | "standups" | "deliverables" | "ppo" | "tasks" | "schedules" | "meetings" | "resources" | "notes" | "feedback" | "attendance" | "announcements" | "leaves" | "support" | "refer" | "cbt" | "mock_interview" | "ambassador" | "chat">("overview");
   const [newNote, setNewNote] = useState("");
   const [feedback, setFeedback] = useState("");
   const [copiedCode, setCopiedCode] = useState(false);
@@ -627,6 +628,14 @@ function InternDashboard() {
   
   const profile = profileQ.data;
   const displayName = profile?.full_name || email.split("@")[0] || "Intern";
+
+  // Automatically switch to Employee Dashboard when promoted by Super Admin
+  useEffect(() => {
+    if (profile?.role === "employee") {
+      toast.success("Congratulations! You have been promoted to Full-Time Employee. Switching to Employee Dashboard...");
+      navigate({ to: "/employee" });
+    }
+  }, [profile?.role, navigate]);
   const isFeePaymentPending = Boolean(profile?.fee_payment_scheduled && !profile?.exam_fee_paid && !profile?.is_fee_exempted);
   const doDismissUrgentPopup = useServerFn(dismissUrgentPopup);
   const [isDismissingPopup, setIsDismissingPopup] = useState(false);
@@ -1092,6 +1101,7 @@ function InternDashboard() {
       enabled: isModuleEnabled("tasks") 
     },
     { id: "deliverables",   label: `Deliverables (${deliverables.length})`, shortLabel: "Deliverables", icon: Send, category: "Core Work", enabled: isModuleEnabled("deliverables") },
+    { id: "schedules",      label: "Schedules & Planner", shortLabel: "Schedules", icon: CalendarDays, category: "Core Work", enabled: true, isNew: true },
     { id: "kanban",         label: "Sprint Board", shortLabel: "Sprint", icon: Layers, category: "Core Work", enabled: isModuleEnabled("kanban") },
     { id: "lms",            label: "LMS & Skills", shortLabel: "LMS", icon: BookOpen, category: "Core Work", enabled: isModuleEnabled("lms") },
     
@@ -3840,6 +3850,18 @@ function InternDashboard() {
               )}
             </div>
           </div>
+        )}
+
+        {/* ─── SCHEDULES & TASKS PLANNER (DAY-TO-DAY / WEEKLY / MONTHLY) ─── */}
+        {activeTab === "schedules" && (
+          <InternSchedulesPlanner
+            tasks={tasks}
+            schedules={schedules}
+            meetings={meetings}
+            internId={profile?.intern_id || session?.user?.id}
+            fullName={displayName}
+            onOpenTasksTab={() => setActiveTab("tasks")}
+          />
         )}
 
         {/* ─── MEETINGS ─── */}

@@ -9287,3 +9287,197 @@ export const adminAssignOrUpdateTaskCredits = createServerFn({ method: "POST" })
 
     return { success: true, message: "Task credits updated and synchronized with intern dashboard!" };
   });
+
+export const promoteInternToEmployee = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    z.object({
+      userId: z.string().min(1),
+      position: z.string().optional(),
+      department: z.string().optional(),
+      compensation: z.string().optional(),
+      sendEmail: z.boolean().optional(),
+    })
+  )
+  .handler(async ({ data }) => {
+    const admin = getAdminClient();
+    const { data: profile, error: fetchErr } = await admin
+      .from("profiles")
+      .select("*")
+      .eq("id", data.userId)
+      .single();
+
+    if (fetchErr || !profile) {
+      throw new Error("Intern profile not found");
+    }
+
+    const year = new Date().getFullYear();
+    const suffix = data.userId.replace(/[^a-zA-Z0-9]/g, "").slice(0, 4).toUpperCase() || "0001";
+    const newEmployeeId = `EMP-VYN-${year}-${suffix}`;
+    const rawName = String(profile.full_name || profile.email?.split("@")[0] || "employee");
+    const cleanUsername = rawName.toLowerCase().replace(/[^a-z0-9]/g, "") || "employee";
+    const corporateEmail = `${cleanUsername}@vyntyraconsultancyservices.in`;
+
+    const updatePayload: Record<string, any> = {
+      role: "employee",
+      employee_id: newEmployeeId,
+      intern_id: null,
+      position: data.position?.trim() || "Full-Time Employee",
+      department: data.department?.trim() || profile.department || "Engineering & Operations",
+      updated_at: new Date().toISOString(),
+    };
+    if (data.compensation?.trim()) {
+      updatePayload.stipend = data.compensation.trim();
+    }
+
+    const { error: updErr } = await admin
+      .from("profiles")
+      .update(updatePayload)
+      .eq("id", data.userId);
+    if (updErr) throw new Error(updErr.message);
+
+    try {
+      await admin
+        .from("user_roles")
+        .upsert({ user_id: data.userId, role: "employee" }, { onConflict: "user_id" });
+    } catch {}
+
+    try {
+      await admin.auth.admin.updateUserById(data.userId, {
+        user_metadata: {
+          role: "employee",
+          employee_id: newEmployeeId,
+          corporate_email: corporateEmail,
+        },
+      });
+    } catch {}
+
+    try {
+      await admin.from("notifications").insert({
+        user_id: data.userId,
+        title: "Promoted to Full-Time Employee!",
+        message: `Congratulations ${rawName}! You have been promoted to Full-Time Employee (${newEmployeeId}). Your dedicated corporate mail identity is ${corporateEmail}.`,
+        type: "promotion",
+        is_read: false,
+      });
+    } catch {}
+
+    if (data.sendEmail !== false && profile.email) {
+      try {
+        const apiKey = getEnv("RESEND_API_KEY");
+        if (apiKey) {
+          const resend = new Resend(apiKey);
+          await resend.emails.send({
+            from: "Vyntyra HR Directorate <hr@vyntyraconsultancyservices.in>",
+            to: [profile.email],
+            subject: `Congratulations ${rawName}! Promoted to Full-Time Employee (${newEmployeeId})`,
+            html: `<div style="font-family:'Segoe UI',Arial,sans-serif;max-width:620px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;background:#ffffff;color:#0f172a;">
+              <div style="background:#0f172a;color:#ffffff;padding:18px 24px;border-radius:8px;margin-bottom:20px;">
+                <div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#94a3b8;font-weight:700;">Vyntyra Consultancy Services · HR Promotion Notice</div>
+                <h2 style="margin:6px 0 0 0;font-size:20px;">Welcome to Full-Time Employment!</h2>
+              </div>
+              <p>Dear <strong>${rawName}</strong>,</p>
+              <p>We are delighted to inform you that your internship has been officially upgraded to a <strong>Full-Time Employee</strong> position at <strong>Vyntyra Consultancy Services</strong>.</p>
+              <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #059669;border-radius:8px;padding:14px 18px;margin:18px 0;">
+                <div><strong>Employee ID:</strong> ${newEmployeeId}</div>
+                <div><strong>Position:</strong> ${updatePayload.position}</div>
+                <div><strong>Department:</strong> ${updatePayload.department}</div>
+                <div><strong>Dedicated Corporate Mail:</strong> ${corporateEmail}</div>
+              </div>
+              <p>Your portal has been switched automatically to the <strong>Employee Dashboard</strong>, where you can manage tasks, mentor interns, and send official emails using <strong>${corporateEmail}</strong>.</p>
+              <p style="margin:22px 0;">
+                <a href="https://portal.vyntyraconsultancyservices.in/employee" style="display:inline-block;background:#0f172a;color:#ffffff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:700;font-size:14px;">Open Employee Dashboard &rarr;</a>
+              </p>
+            </div>`,
+          });
+        }
+      } catch {}
+    }
+
+    invalidateCache("team_members");
+    return {
+      success: true,
+      employee_id: newEmployeeId,
+      corporate_email: corporateEmail,
+      full_name: rawName,
+    };
+  });
+
+export const sendEmployeeDirectEmail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    z.object({
+      senderUsername: z.string().min(1),
+      senderName: z.string().min(1),
+      recipientType: z.enum(["intern", "candidate", "client", "custom"]).default("custom"),
+      toEmail: z.string().email(),
+      toName: z.string().optional(),
+      subject: z.string().min(1),
+      messageBody: z.string().min(1),
+    })
+  )
+  .handler(async ({ data }) => {
+    const apiKey = getEnv("RESEND_API_KEY");
+    if (!apiKey) {
+      throw new Error("RESEND_API_KEY is not configured on the server.");
+    }
+
+    const cleanUsername = data.senderUsername
+      .trim()
+      .toLowerCase()
+      .replace(/@.*$/, "")
+      .replace(/[^a-z0-9._-]/g, "");
+
+    if (!cleanUsername) {
+      throw new Error("Please enter a valid employee email username.");
+    }
+
+    const fromEmail = `${cleanUsername}@vyntyraconsultancyservices.in`;
+    const resend = new Resend(apiKey);
+    const escapedBody = data.messageBody
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/\n/g, "<br/>");
+
+    const { error } = await resend.emails.send({
+      from: `${data.senderName.trim()} <${fromEmail}>`,
+      replyTo: fromEmail,
+      to: [data.toEmail.trim()],
+      subject: data.subject.trim(),
+      html: `<div style="font-family:'Segoe UI',Arial,sans-serif;max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;color:#0f172a;">
+        <div style="background:#0f172a;color:#ffffff;padding:18px 24px;">
+          <div style="font-size:11px;letter-spacing:0.8px;text-transform:uppercase;color:#94a3b8;font-weight:700;">Vyntyra Consultancy Services · Corporate Mail</div>
+          <div style="font-size:16px;font-weight:700;margin-top:4px;">${data.subject.trim()}</div>
+        </div>
+        <div style="padding:24px;font-size:14px;line-height:1.65;color:#1e293b;">
+          ${data.toName?.trim() ? `<p style="margin-top:0;">Dear <strong>${data.toName.trim()}</strong>,</p>` : ""}
+          <div>${escapedBody}</div>
+          <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0 16px 0;" />
+          <div style="font-size:12px;color:#475569;">
+            <strong>${data.senderName.trim()}</strong><br/>
+            Vyntyra Consultancy Services · Project VyNexa<br/>
+            <span style="color:#0f172a;font-family:monospace;">${fromEmail}</span>
+          </div>
+        </div>
+      </div>`,
+    });
+
+    if (error) {
+      throw new Error(error.message || "Failed to send email via Resend");
+    }
+
+    try {
+      const admin = getAdminClient();
+      await admin.from("automated_emails_log").insert({
+        recipient_email: data.toEmail.trim(),
+        recipient_name: data.toName?.trim() || data.toEmail.trim(),
+        email_type: `employee_direct_${data.recipientType}`,
+        subject: data.subject.trim(),
+        status: "sent",
+        provider: "resend",
+      });
+    } catch {}
+
+    return { ok: true, fromEmail };
+  });

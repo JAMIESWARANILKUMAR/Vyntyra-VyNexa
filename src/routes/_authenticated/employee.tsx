@@ -41,6 +41,7 @@ import { FeedbackPopupModal } from "@/components/feedback-popup-modal";
 import { ProfileChangeRequestModal } from "@/components/profile-change-request-modal";
 import { EmployeeMockInterviewsView } from "@/components/employee-mock-interviews-view";
 import EmailAutomationHub from "@/components/email-automation-hub";
+import { EmployeeMailDesk } from "@/components/employee-mail-desk";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -1363,6 +1364,7 @@ function EmployeeDashboard() {
     { id: "interviews", label: "AI Mock & Interviews", badge: assignedInterviews.length, enabled: isModuleEnabled("interviews") },
     { id: "my_interns", label: "My Interns & Mentorship", badge: myInterns.length, enabled: isModuleEnabled("my_interns") },
     { id: "campaigns", label: "Email Campaigns", enabled: isModuleEnabled("campaigns") },
+    { id: "corporate_mail", label: "Corporate Mail (@vyntyra)", enabled: true },
     { id: "dataset-vault", label: "Enterprise Datasets", enabled: isModuleEnabled("dataset-vault") },
     { id: "announcements", label: `News`, badge: announcements.length, enabled: isModuleEnabled("announcements") },
     { id: "team", label: "Team & Kudos", enabled: isModuleEnabled("team") },
@@ -3338,6 +3340,15 @@ function EmployeeDashboard() {
           {activeTab === "dataset-vault" && (
             <motion.div key="dataset-vault" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="w-full">
               <EnterpriseDatasetVaultView isSuperAdmin={false} />
+            </motion.div>
+          )}
+
+          {activeTab === "corporate_mail" && (
+            <motion.div key="corporate_mail" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="w-full">
+              <EmployeeMailDesk
+                employeeName={displayName}
+                employeeId={profile?.employee_id || profile?.intern_id}
+              />
             </motion.div>
           )}
 

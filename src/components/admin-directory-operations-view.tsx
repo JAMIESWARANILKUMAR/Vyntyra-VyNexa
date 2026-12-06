@@ -4,7 +4,7 @@ import {
   Filter, Key, Mail, UserX, Shield, ShieldCheck, Check,
   AlertTriangle, Clock, ChevronRight, FileText, Download,
   Trash2, Building2, LayoutGrid, List, Sparkles, ExternalLink,
-  ShieldAlert, MoreHorizontal, AlertCircle
+  ShieldAlert, MoreHorizontal, AlertCircle, TrendingUp, Loader2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +23,8 @@ import {
 import { sendPaymentReminderEmail } from "@/lib/notifications-omni.functions";
 import {
   bulkDeleteOfferLetters, bulkRegenerateOfferLetters,
-  bulkDeleteNocs, bulkRegenerateNocs
+  bulkDeleteNocs, bulkRegenerateNocs,
+  promoteInternToEmployee
 } from "@/lib/operations.functions";
 import { toast } from "sonner";
 
@@ -54,6 +55,33 @@ export function AdminDirectoryOperationsView({
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
   const [isDocGovernanceOpen, setIsDocGovernanceOpen] = useState(false);
+  const [promoteTargetId, setPromoteTargetId] = useState<string>("");
+  const [promotingId, setPromotingId] = useState<string | null>(null);
+
+  const handlePromoteIntern = async (userId: string, fullName?: string) => {
+    if (!userId) {
+      toast.error("Please select an intern to promote");
+      return;
+    }
+    setPromotingId(userId);
+    const tId = toast.loading(`Promoting ${fullName || "intern"} to Full-Time Employee...`);
+    try {
+      const res = await promoteInternToEmployee({
+        data: { userId, sendEmail: true },
+      });
+      toast.dismiss(tId);
+      toast.success(
+        `${res.full_name} promoted to Full-Time Employee (${res.employee_id}) · Mail: ${res.corporate_email}`
+      );
+      setPromoteTargetId("");
+      onRefresh();
+    } catch (err: any) {
+      toast.dismiss(tId);
+      toast.error(err?.message || "Failed to promote intern");
+    } finally {
+      setPromotingId(null);
+    }
+  };
 
   // Split roles
   const employees = useMemo(() => team.filter((m) => m.role === "employee"), [team]);
@@ -238,6 +266,56 @@ export function AdminDirectoryOperationsView({
           </div>
         </div>
       </div>
+
+      {/* ─── 1-Click Intern → Full-Time Employee Promotion Bar ─── */}
+      {interns.length > 0 && (
+        <div className="rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50/90 via-white to-slate-50 p-4 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <TrendingUp className="h-4 w-4" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-slate-900">
+                1-Click Intern → Full-Time Employee Promotion
+              </div>
+              <p className="text-[11px] text-slate-600">
+                Select an intern to upgrade their database role, switch their portal to the Employee Dashboard, and provision their <span className="font-mono">@vyntyraconsultancyservices.in</span> mail.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={promoteTargetId} onValueChange={setPromoteTargetId}>
+              <SelectTrigger className="w-[240px] h-9 text-xs bg-white">
+                <SelectValue placeholder="Select an intern to promote..." />
+              </SelectTrigger>
+              <SelectContent>
+                {interns.map((i) => (
+                  <SelectItem key={i.id} value={i.id}>
+                    {i.full_name} ({i.intern_id || i.email})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button
+              type="button"
+              size="sm"
+              disabled={!promoteTargetId || promotingId !== null}
+              onClick={() => {
+                const chosen = interns.find((i) => i.id === promoteTargetId);
+                handlePromoteIntern(promoteTargetId, chosen?.full_name);
+              }}
+              className="h-9 px-4 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg gap-1.5"
+            >
+              {promotingId === promoteTargetId ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <TrendingUp className="h-3.5 w-3.5" />
+              )}
+              Promote to Employee
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* ─── Filter & Command Rail ─── */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
@@ -548,6 +626,25 @@ export function AdminDirectoryOperationsView({
                         <Key className="h-3.5 w-3.5 text-slate-600" />
                         <span className="hidden sm:inline">Pass</span>
                       </Button>
+
+                      {member.role === "intern" && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={promotingId === member.id}
+                          onClick={() => handlePromoteIntern(member.id, member.full_name)}
+                          title="Promote Intern to Full-Time Employee (1-Click)"
+                          className="h-8 px-2 text-xs font-semibold border-emerald-200 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded-lg gap-1"
+                        >
+                          {promotingId === member.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <TrendingUp className="h-3.5 w-3.5" />
+                          )}
+                          <span className="hidden sm:inline">Promote</span>
+                        </Button>
+                      )}
 
                       {member.role === "intern" && (
                         <Button
