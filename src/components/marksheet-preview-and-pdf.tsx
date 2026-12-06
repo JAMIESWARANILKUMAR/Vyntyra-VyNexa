@@ -2,32 +2,46 @@ import React from "react";
 import { Download, ShieldCheck, Award } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { MarksheetRecord } from "@/lib/marksheets.functions";
+import { loadImageAsDataUrl } from "@/lib/pdf-image-helper";
 
-export function downloadMarksheetPdf(marksheet: MarksheetRecord) {
-  import("jspdf").then(({ default: jsPDF }) => {
-    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-    const pageW = doc.internal.pageSize.getWidth();
+export async function downloadMarksheetPdf(marksheet: MarksheetRecord) {
+  const [{ default: jsPDF }, logoDataUrl, sigDataUrl] = await Promise.all([
+    import("jspdf"),
+    loadImageAsDataUrl("/icon-512.png").then((d) => d || loadImageAsDataUrl("/vyntyra-logo.png")),
+    loadImageAsDataUrl("/signature.png"),
+  ]);
 
-    // Header border & branding
-    doc.setDrawColor(15, 23, 42);
-    doc.setLineWidth(0.8);
-    doc.rect(10, 10, pageW - 20, 277);
-    doc.setLineWidth(0.3);
-    doc.rect(12, 12, pageW - 24, 273);
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const pageW = doc.internal.pageSize.getWidth();
 
-    doc.setFillColor(15, 23, 42);
-    doc.rect(12, 12, pageW - 24, 28, "F");
+  // Header border & branding
+  doc.setDrawColor(15, 23, 42);
+  doc.setLineWidth(0.8);
+  doc.rect(10, 10, pageW - 20, 277);
+  doc.setLineWidth(0.3);
+  doc.rect(12, 12, pageW - 24, 273);
 
-    doc.setTextColor(255, 255, 255);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(16);
-    doc.text("VYNTYRA CONSULTANCY SERVICES", pageW / 2, 23, { align: "center" });
+  doc.setFillColor(15, 23, 42);
+  doc.rect(12, 12, pageW - 24, 28, "F");
 
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
-    doc.text("PROJECT VYNEXA · OFFICIAL INTERNSHIP PERFORMANCE MARKSHEET & TRANSCRIPT", pageW / 2, 30, { align: "center" });
-    doc.setFontSize(7.5);
-    doc.text("ISO 9001:2015 Certified · MSME Reg: UDYAM-AP-10-0143100 · Visakhapatnam, India", pageW / 2, 36, { align: "center" });
+  if (logoDataUrl) {
+    try {
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(17, 16, 20, 20, 2, 2, "F");
+      doc.addImage(logoDataUrl, "PNG", 18, 17, 18, 18);
+    } catch {}
+  }
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(16);
+  doc.text("VYNTYRA CONSULTANCY SERVICES", pageW / 2 + 6, 23, { align: "center" });
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.text("PROJECT VYNEXA · OFFICIAL INTERNSHIP PERFORMANCE MARKSHEET & TRANSCRIPT", pageW / 2 + 6, 30, { align: "center" });
+  doc.setFontSize(7.5);
+  doc.text("ISO 9001:2015 Certified · MSME Reg: UDYAM-AP-10-0143100 · Visakhapatnam, India", pageW / 2 + 6, 36, { align: "center" });
 
     // Marksheet ID & Verification row
     doc.setTextColor(15, 23, 42);
@@ -139,7 +153,12 @@ export function downloadMarksheetPdf(marksheet: MarksheetRecord) {
     doc.text(splitRemarks, 18, y + 5);
 
     // Signature & Verification Footer
-    const sigY = 250;
+    const sigY = 252;
+    if (sigDataUrl) {
+      try {
+        doc.addImage(sigDataUrl, "PNG", pageW - 58, sigY - 22, 36, 18);
+      } catch {}
+    }
     doc.setFont("helvetica", "bold");
     doc.setFontSize(9.5);
     doc.text("Jami Eswar Anil Kumar", pageW - 22, sigY, { align: "right" });
@@ -157,7 +176,6 @@ export function downloadMarksheetPdf(marksheet: MarksheetRecord) {
     );
 
     doc.save(`${marksheet.marksheet_id || "Marksheet"}.pdf`);
-  });
 }
 
 export function MarksheetPreviewCard({

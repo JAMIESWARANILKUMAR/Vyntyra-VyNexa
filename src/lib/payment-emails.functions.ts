@@ -20,22 +20,72 @@ export const DEFAULT_PAYMENT_TEMPLATES: PaymentEmailTemplateItem[] = [
     id: "payment_request",
     title: "Payment Request & Gateway Link",
     transaction_type: "payment_request",
-    subject: "Action Required: Complete Assessment & Certification Fee (₹{{amount}}) — {{intern_id}}",
+    subject: "Action Required: Assessment & Certification Fee (₹{{amount}}) — {{intern_id}}",
     sender_email: "payments@vyntyraconsultancyservices.in",
     sender_name: "Vyntyra Finance & Billing",
     enabled: true,
-    html_body: `<p>Dear <strong>{{full_name}}</strong>,</p>
-<p>To activate your final CBT assessment, task verification, and official ISO-certified internship credentials under <strong>Project VyNexa</strong>, please complete the fee payment below.</p>
-<div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #0f172a;border-radius:8px;padding:16px;margin:18px 0;">
-  <div><strong>Candidate ID:</strong> {{intern_id}}</div>
-  <div><strong>Amount Payable:</strong> ₹{{amount}}</div>
-  <div><strong>Payment Gateway:</strong> {{gateway_name}}</div>
-  <div><strong>Due Date:</strong> {{due_date}}</div>
-</div>
-<p style="margin:22px 0;">
-  <a href="{{payment_link}}" style="display:inline-block;background:#0f172a;color:#ffffff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:700;font-size:14px;">Pay ₹{{amount}} Online Now &rarr;</a>
-</p>
-<p style="font-size:12px;color:#64748b;">Once payment is completed, your dashboard and certificate processing will be activated automatically.</p>`,
+    html_body: `<div style="font-family:'Segoe UI',Arial,sans-serif;color:#0f172a;line-height:1.6;">
+  <div style="display:inline-block;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;border-radius:999px;padding:4px 12px;font-size:11px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;margin-bottom:14px;">
+    Payment Request &middot; Project VyNexa
+  </div>
+  <p style="margin:0 0 12px 0;font-size:15px;">Dear <strong>{{full_name}}</strong>,</p>
+  <p style="margin:0 0 18px 0;font-size:14px;color:#334155;">
+    To activate your final CBT assessment, task evaluation, and official ISO-certified internship credentials under <strong>Project VyNexa</strong> (Vyntyra Consultancy Services), please complete the fee settlement using the verified payment gateway below.
+  </p>
+
+  <table style="width:100%;border-collapse:separate;border-spacing:0;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;margin:18px 0;">
+    <tr>
+      <td colspan="2" style="background:#0f172a;color:#ffffff;padding:12px 16px;font-size:12px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;">
+        Transaction Summary &amp; Candidate Details
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:12px 16px;border-bottom:1px solid #e2e8f0;width:50%;vertical-align:top;">
+        <div style="font-size:11px;color:#64748b;text-transform:uppercase;font-weight:700;">Candidate ID</div>
+        <div style="font-size:14px;font-weight:700;color:#0f172a;font-family:monospace;">{{intern_id}}</div>
+      </td>
+      <td style="padding:12px 16px;border-bottom:1px solid #e2e8f0;width:50%;vertical-align:top;">
+        <div style="font-size:11px;color:#64748b;text-transform:uppercase;font-weight:700;">Invoice Reference</div>
+        <div style="font-size:14px;font-weight:700;color:#0f172a;font-family:monospace;">{{invoice_number}}</div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:12px 16px;border-bottom:1px solid #e2e8f0;vertical-align:top;">
+        <div style="font-size:11px;color:#64748b;text-transform:uppercase;font-weight:700;">Amount Payable</div>
+        <div style="font-size:18px;font-weight:800;color:#1d4ed8;">₹{{amount}} INR</div>
+      </td>
+      <td style="padding:12px 16px;border-bottom:1px solid #e2e8f0;vertical-align:top;">
+        <div style="font-size:11px;color:#64748b;text-transform:uppercase;font-weight:700;">Due Date</div>
+        <div style="font-size:14px;font-weight:700;color:#b45309;">{{due_date}}</div>
+      </td>
+    </tr>
+    <tr>
+      <td colspan="2" style="padding:12px 16px;vertical-align:top;">
+        <div style="font-size:11px;color:#64748b;text-transform:uppercase;font-weight:700;">Authorized Payment Gateway</div>
+        <div style="font-size:13px;font-weight:600;color:#0f172a;">{{gateway_name}} (UPI, Cards, NetBanking &amp; Wallets Supported)</div>
+      </td>
+    </tr>
+  </table>
+
+  <div style="text-align:center;margin:24px 0;">
+    <a href="{{payment_link}}" style="display:inline-block;background:#0f172a;color:#ffffff;padding:14px 28px;border-radius:8px;text-decoration:none;font-weight:700;font-size:14px;letter-spacing:0.3px;">
+      Proceed to Pay ₹{{amount}} Securely &rarr;
+    </a>
+  </div>
+
+  <div style="background:#f1f5f9;border-left:4px solid #1d4ed8;border-radius:6px;padding:14px 16px;margin:18px 0;">
+    <div style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:6px;">What Happens Next?</div>
+    <ul style="margin:0;padding-left:18px;font-size:13px;color:#334155;">
+      <li>Instant payment verification via {{gateway_name}} gateway callback.</li>
+      <li>Automatic unlocking of your Intern Assessment &amp; Marksheet portal.</li>
+      <li>Official Tax Invoice &amp; Receipt issued immediately to your registered email.</li>
+    </ul>
+  </div>
+
+  <p style="font-size:12px;color:#64748b;margin-top:16px;">
+    Need assistance or paying via manual NEFT/UPI? Reply to this email with your Transaction Reference / UTR number and Candidate ID (<strong>{{intern_id}}</strong>).
+  </p>
+</div>`,
   },
   {
     id: "payment_scheduled",
@@ -45,17 +95,54 @@ export const DEFAULT_PAYMENT_TEMPLATES: PaymentEmailTemplateItem[] = [
     sender_email: "payments@vyntyraconsultancyservices.in",
     sender_name: "Vyntyra Finance & Billing",
     enabled: true,
-    html_body: `<p>Dear <strong>{{full_name}}</strong>,</p>
-<p>This is a scheduled reminder regarding your upcoming assessment &amp; certification fee payment for <strong>{{intern_id}}</strong>.</p>
-<div style="background:#fffbeb;border:1px solid #fde68a;border-left:4px solid #d97706;border-radius:8px;padding:16px;margin:18px 0;">
-  <div><strong>Scheduled Due Date:</strong> {{due_date}}</div>
-  <div><strong>Amount Due:</strong> ₹{{amount}}</div>
-  <div><strong>Accepted Gateway:</strong> {{gateway_name}}</div>
-</div>
-<p style="margin:22px 0;">
-  <a href="{{payment_link}}" style="display:inline-block;background:#0f172a;color:#ffffff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:700;font-size:14px;">Complete Scheduled Payment &rarr;</a>
-</p>
-<p style="font-size:12px;color:#64748b;">If you have already completed this transaction, please reply with your UTR / Reference ID.</p>`,
+    html_body: `<div style="font-family:'Segoe UI',Arial,sans-serif;color:#0f172a;line-height:1.6;">
+  <div style="display:inline-block;background:#fffbeb;color:#b45309;border:1px solid #fde68a;border-radius:999px;padding:4px 12px;font-size:11px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;margin-bottom:14px;">
+    Scheduled Payment Notice &middot; Action Required
+  </div>
+  <p style="margin:0 0 12px 0;font-size:15px;">Dear <strong>{{full_name}}</strong>,</p>
+  <p style="margin:0 0 18px 0;font-size:14px;color:#334155;">
+    This is an official scheduled payment reminder from <strong>Vyntyra Finance &amp; Billing</strong> regarding your upcoming Project VyNexa assessment &amp; certification fee settlement.
+  </p>
+
+  <table style="width:100%;border-collapse:separate;border-spacing:0;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;overflow:hidden;margin:18px 0;">
+    <tr>
+      <td colspan="2" style="background:#92400e;color:#ffffff;padding:12px 16px;font-size:12px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;">
+        Scheduled Settlement Details
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:12px 16px;border-bottom:1px solid #fde68a;width:50%;">
+        <div style="font-size:11px;color:#92400e;text-transform:uppercase;font-weight:700;">Candidate / Intern ID</div>
+        <div style="font-size:14px;font-weight:700;color:#0f172a;font-family:monospace;">{{intern_id}}</div>
+      </td>
+      <td style="padding:12px 16px;border-bottom:1px solid #fde68a;width:50%;">
+        <div style="font-size:11px;color:#92400e;text-transform:uppercase;font-weight:700;">Scheduled Due Date</div>
+        <div style="font-size:14px;font-weight:700;color:#b45309;">{{due_date}}</div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:12px 16px;width:50%;">
+        <div style="font-size:11px;color:#92400e;text-transform:uppercase;font-weight:700;">Amount Due</div>
+        <div style="font-size:18px;font-weight:800;color:#0f172a;">₹{{amount}} INR</div>
+      </td>
+      <td style="padding:12px 16px;width:50%;">
+        <div style="font-size:11px;color:#92400e;text-transform:uppercase;font-weight:700;">Payment Gateway</div>
+        <div style="font-size:13px;font-weight:700;color:#0f172a;">{{gateway_name}}</div>
+      </td>
+    </tr>
+  </table>
+
+  <div style="text-align:center;margin:24px 0;">
+    <a href="{{payment_link}}" style="display:inline-block;background:#b45309;color:#ffffff;padding:14px 28px;border-radius:8px;text-decoration:none;font-weight:700;font-size:14px;">
+      Complete Scheduled Payment (₹{{amount}}) &rarr;
+    </a>
+  </div>
+
+  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:14px 16px;font-size:13px;color:#475569;">
+    <strong>Already completed this transaction?</strong><br/>
+    If you have already paid via {{gateway_name}} or UPI, please reply to this message with your UTR / Transaction Reference so our billing desk can reconcile your account immediately.
+  </div>
+</div>`,
   },
   {
     id: "payment_invoice",
@@ -65,29 +152,66 @@ export const DEFAULT_PAYMENT_TEMPLATES: PaymentEmailTemplateItem[] = [
     sender_email: "payments@vyntyraconsultancyservices.in",
     sender_name: "Vyntyra Finance & Billing",
     enabled: true,
-    html_body: `<p>Dear <strong>{{full_name}}</strong>,</p>
-<p>Thank you. Please find your official transaction invoice from <strong>Vyntyra Consultancy Services</strong> below.</p>
-<table style="width:100%;border-collapse:collapse;margin:18px 0;font-size:13px;border:1px solid #e2e8f0;">
-  <thead>
-    <tr style="background:#0f172a;color:#ffffff;">
-      <th style="padding:10px 12px;text-align:left;">Invoice #</th>
-      <th style="padding:10px 12px;text-align:left;">Description</th>
-      <th style="padding:10px 12px;text-align:right;">Amount</th>
-    </tr>
-  </thead>
-  <tbody>
+    html_body: `<div style="font-family:'Segoe UI',Arial,sans-serif;color:#0f172a;line-height:1.6;">
+  <div style="display:inline-block;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;border-radius:999px;padding:4px 12px;font-size:11px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;margin-bottom:14px;">
+    Official Tax Invoice &amp; Payment Receipt
+  </div>
+  <p style="margin:0 0 12px 0;font-size:15px;">Dear <strong>{{full_name}}</strong>,</p>
+  <p style="margin:0 0 18px 0;font-size:14px;color:#334155;">
+    Thank you for your payment. Please find your official itemized transaction invoice issued by <strong>Vyntyra Consultancy Services</strong> below.
+  </p>
+
+  <table style="width:100%;border-collapse:separate;border-spacing:0;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin:16px 0;font-size:13px;">
     <tr>
-      <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;font-family:monospace;">{{invoice_number}}</td>
-      <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;">Project VyNexa Assessment &amp; Certification Fee ({{intern_id}})</td>
-      <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">₹{{amount}}</td>
+      <td style="padding:12px 16px;width:50%;border-right:1px solid #e2e8f0;">
+        <div style="font-size:11px;color:#64748b;text-transform:uppercase;font-weight:700;">Billed To</div>
+        <div style="font-weight:700;color:#0f172a;font-size:14px;">{{full_name}}</div>
+        <div style="color:#475569;font-family:monospace;font-size:12px;">Candidate ID: {{intern_id}}</div>
+      </td>
+      <td style="padding:12px 16px;width:50%;">
+        <div style="font-size:11px;color:#64748b;text-transform:uppercase;font-weight:700;">Invoice Details</div>
+        <div style="font-weight:700;color:#0f172a;font-family:monospace;">{{invoice_number}}</div>
+        <div style="color:#475569;font-size:12px;">Ref / UTR: {{payment_reference}}</div>
+      </td>
     </tr>
-    <tr style="background:#f8fafc;">
-      <td colspan="2" style="padding:10px 12px;font-weight:700;">Payment Mode: {{payment_mode}} &middot; Ref: {{payment_reference}}</td>
-      <td style="padding:10px 12px;text-align:right;font-weight:700;color:#059669;">Total: ₹{{amount}}</td>
-    </tr>
-  </tbody>
-</table>
-<p style="font-size:12px;color:#64748b;">MSME Reg: UDYAM-AP-10-0143100 &middot; Dwaraka Nagar, Visakhapatnam - 530016, AP, India.</p>`,
+  </table>
+
+  <table style="width:100%;border-collapse:collapse;margin:18px 0;font-size:13px;border:1px solid #cbd5e1;">
+    <thead>
+      <tr style="background:#0f172a;color:#ffffff;">
+        <th style="padding:11px 14px;text-align:left;">Invoice #</th>
+        <th style="padding:11px 14px;text-align:left;">Service Description</th>
+        <th style="padding:11px 14px;text-align:right;">Amount (INR)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td style="padding:12px 14px;border-bottom:1px solid #e2e8f0;font-family:monospace;font-weight:600;">{{invoice_number}}</td>
+        <td style="padding:12px 14px;border-bottom:1px solid #e2e8f0;">Project VyNexa Assessment, Verification &amp; Official Certification Fee ({{intern_id}})</td>
+        <td style="padding:12px 14px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">₹{{amount}}.00</td>
+      </tr>
+      <tr style="background:#f8fafc;">
+        <td colspan="2" style="padding:12px 14px;font-weight:700;color:#334155;">
+          Payment Mode: {{payment_mode}} &middot; Gateway: {{gateway_name}}
+        </td>
+        <td style="padding:12px 14px;text-align:right;font-weight:800;font-size:15px;color:#059669;">
+          Total Paid: ₹{{amount}}.00
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div style="text-align:center;margin:22px 0;">
+    <a href="https://portal.vyntyraconsultancyservices.in/intern" style="display:inline-block;background:#0f172a;color:#ffffff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:700;font-size:13px;">
+      View &amp; Download Credentials in Portal &rarr;
+    </a>
+  </div>
+
+  <p style="font-size:11px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:12px;margin-top:18px;">
+    <strong>Vyntyra Consultancy Services</strong> &middot; MSME Reg: UDYAM-AP-10-0143100 &middot; Dwaraka Nagar, Visakhapatnam - 530016, Andhra Pradesh, India.<br/>
+    This is a system-generated electronic invoice and requires no physical signature.
+  </p>
+</div>`,
   },
   {
     id: "payment_confirmed",
@@ -97,16 +221,57 @@ export const DEFAULT_PAYMENT_TEMPLATES: PaymentEmailTemplateItem[] = [
     sender_email: "payments@vyntyraconsultancyservices.in",
     sender_name: "Vyntyra Finance & Billing",
     enabled: true,
-    html_body: `<p>Dear <strong>{{full_name}}</strong>,</p>
-<p>Your payment of <strong>₹{{amount}}</strong> has been verified and recorded under Invoice <strong>{{invoice_number}}</strong>.</p>
-<div style="background:#ecfdf5;border:1px solid #a7f3d0;border-left:4px solid #059669;border-radius:8px;padding:16px;margin:18px 0;">
-  <div><strong>Transaction Reference:</strong> {{payment_reference}}</div>
-  <div><strong>Payment Mode:</strong> {{payment_mode}}</div>
-  <div><strong>Status:</strong> Verified &amp; Settled</div>
-</div>
-<p style="margin:22px 0;">
-  <a href="https://portal.vyntyraconsultancyservices.in/intern" style="display:inline-block;background:#059669;color:#ffffff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:700;font-size:14px;">Access Intern Dashboard &rarr;</a>
-</p>`,
+    html_body: `<div style="font-family:'Segoe UI',Arial,sans-serif;color:#0f172a;line-height:1.6;">
+  <div style="display:inline-block;background:#ecfdf5;color:#059669;border:1px solid #a7f3d0;border-radius:999px;padding:4px 12px;font-size:11px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;margin-bottom:14px;">
+    Payment Verified &amp; Settled
+  </div>
+  <p style="margin:0 0 12px 0;font-size:15px;">Dear <strong>{{full_name}}</strong>,</p>
+  <p style="margin:0 0 18px 0;font-size:14px;color:#334155;">
+    Congratulations! Your payment of <strong>₹{{amount}}</strong> has been successfully verified by <strong>Vyntyra Finance &amp; Billing</strong> and recorded under Invoice <strong>{{invoice_number}}</strong>. Your Project VyNexa Intern Dashboard is now fully unlocked.
+  </p>
+
+  <table style="width:100%;border-collapse:separate;border-spacing:0;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;overflow:hidden;margin:18px 0;">
+    <tr>
+      <td colspan="2" style="background:#059669;color:#ffffff;padding:12px 16px;font-size:12px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;">
+        Verified Settlement Receipt
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:12px 16px;border-bottom:1px solid #a7f3d0;width:50%;">
+        <div style="font-size:11px;color:#065f46;text-transform:uppercase;font-weight:700;">Transaction / UTR Reference</div>
+        <div style="font-size:14px;font-weight:700;color:#0f172a;font-family:monospace;">{{payment_reference}}</div>
+      </td>
+      <td style="padding:12px 16px;border-bottom:1px solid #a7f3d0;width:50%;">
+        <div style="font-size:11px;color:#065f46;text-transform:uppercase;font-weight:700;">Invoice Number</div>
+        <div style="font-size:14px;font-weight:700;color:#0f172a;font-family:monospace;">{{invoice_number}}</div>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:12px 16px;width:50%;">
+        <div style="font-size:11px;color:#065f46;text-transform:uppercase;font-weight:700;">Amount Settled</div>
+        <div style="font-size:16px;font-weight:800;color:#059669;">₹{{amount}} INR</div>
+      </td>
+      <td style="padding:12px 16px;width:50%;">
+        <div style="font-size:11px;color:#065f46;text-transform:uppercase;font-weight:700;">Payment Mode &amp; Status</div>
+        <div style="font-size:13px;font-weight:700;color:#0f172a;">{{payment_mode}} &middot; Verified</div>
+      </td>
+    </tr>
+  </table>
+
+  <div style="text-align:center;margin:24px 0;">
+    <a href="https://portal.vyntyraconsultancyservices.in/intern" style="display:inline-block;background:#059669;color:#ffffff;padding:14px 28px;border-radius:8px;text-decoration:none;font-weight:700;font-size:14px;">
+      Access Unlocked Intern Dashboard &rarr;
+    </a>
+  </div>
+
+  <div style="background:#f8fafc;border-left:4px solid #059669;border-radius:6px;padding:14px 16px;font-size:13px;color:#334155;">
+    <strong>Next Steps Unlocked:</strong>
+    <ul style="margin:6px 0 0 0;padding-left:18px;">
+      <li>Attempt your Final CBT Assessment directly from your dashboard.</li>
+      <li>Download your verified Official Marksheet &amp; Internship Certificate upon completion.</li>
+    </ul>
+  </div>
+</div>`,
   },
 ];
 
@@ -231,4 +396,121 @@ export const sendPaymentTransactionEmail = createServerFn({ method: "POST" })
     } catch {}
 
     return { ok: true, invoiceNumber: invNo, provider: res?.provider || "resend" };
+  });
+
+export interface PaymentGatewayTransaction {
+  id: string;
+  source: "profile" | "application";
+  user_id?: string | null;
+  full_name: string;
+  email: string;
+  phone: string;
+  intern_id: string;
+  address: string;
+  amount: number;
+  payment_reference_no: string;
+  payment_mode: string;
+  payment_status: string;
+  paid_at: string;
+  invoice_number: string;
+  gateway_name: string;
+}
+
+export const listPaymentGatewayTransactions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const admin = getAdminClient();
+    const results: PaymentGatewayTransaction[] = [];
+    const seenRefs = new Set<string>();
+
+    // Fetch active gateway name if configured
+    let defaultGateway = "PayU / UPI Gateway";
+    try {
+      const { data: gw } = await admin
+        .from("payment_gateways")
+        .select("name, provider, is_active")
+        .eq("is_active", true)
+        .limit(1);
+      if (gw && gw[0]) {
+        defaultGateway = String(gw[0].name || gw[0].provider || defaultGateway);
+      }
+    } catch {}
+
+    try {
+      const { data: profs } = await admin
+        .from("profiles")
+        .select("id, full_name, email, phone, intern_id, address, exam_fee_amount, exam_fee_paid, payment_reference_no, payment_mode, payment_status, paid_at, updated_at")
+        .or("exam_fee_paid.eq.true,payment_reference_no.not.is.null")
+        .order("updated_at", { ascending: false })
+        .limit(150);
+
+      for (const p of profs || []) {
+        const ref = String(p.payment_reference_no || p.id || "");
+        if (ref) seenRefs.add(ref);
+        const ts = p.paid_at || p.updated_at || new Date().toISOString();
+        const year = new Date(ts).getFullYear() || new Date().getFullYear();
+        const suffix = (p.payment_reference_no || p.intern_id || p.id || "0001")
+          .toString()
+          .replace(/[^A-Z0-9]/gi, "")
+          .slice(-6)
+          .toUpperCase();
+        results.push({
+          id: String(p.id),
+          source: "profile",
+          user_id: String(p.id),
+          full_name: String(p.full_name || "Candidate"),
+          email: String(p.email || ""),
+          phone: String(p.phone || ""),
+          intern_id: String(p.intern_id || "VYNT-INTERN"),
+          address: String(p.address || ""),
+          amount: Number(p.exam_fee_amount || 0),
+          payment_reference_no: String(p.payment_reference_no || ""),
+          payment_mode: String(p.payment_mode || "PayU Online"),
+          payment_status: p.exam_fee_paid ? "PAID" : String(p.payment_status || "PENDING"),
+          paid_at: String(ts),
+          invoice_number: `INV-VYN-${year}-${suffix || "0001"}`,
+          gateway_name: defaultGateway,
+        });
+      }
+    } catch {}
+
+    try {
+      const { data: apps } = await admin
+        .from("applications")
+        .select("id, full_name, email, phone, application_id, exam_fee_amount, exam_fee_paid, payment_reference_no, payment_mode, payment_status, paid_at, created_at")
+        .or("exam_fee_paid.eq.true,payment_reference_no.not.is.null")
+        .order("created_at", { ascending: false })
+        .limit(150);
+
+      for (const a of apps || []) {
+        const ref = String(a.payment_reference_no || "");
+        if (ref && seenRefs.has(ref)) continue;
+        const ts = a.paid_at || a.created_at || new Date().toISOString();
+        const year = new Date(ts).getFullYear() || new Date().getFullYear();
+        const suffix = (a.payment_reference_no || a.application_id || a.id || "0001")
+          .toString()
+          .replace(/[^A-Z0-9]/gi, "")
+          .slice(-6)
+          .toUpperCase();
+        results.push({
+          id: String(a.id),
+          source: "application",
+          user_id: null,
+          full_name: String(a.full_name || "Applicant"),
+          email: String(a.email || ""),
+          phone: String(a.phone || ""),
+          intern_id: String(a.application_id || "VYNT-APP"),
+          address: "",
+          amount: Number(a.exam_fee_amount || 0),
+          payment_reference_no: ref,
+          payment_mode: String(a.payment_mode || "PayU Online"),
+          payment_status: a.exam_fee_paid ? "PAID" : String(a.payment_status || "PENDING"),
+          paid_at: String(ts),
+          invoice_number: `INV-VYN-${year}-${suffix || "0001"}`,
+          gateway_name: defaultGateway,
+        });
+      }
+    } catch {}
+
+    return results;
   });

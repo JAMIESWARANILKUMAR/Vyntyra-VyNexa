@@ -19,6 +19,7 @@ import {
   type PaymentEmailTemplateItem,
 } from "@/lib/payment-emails.functions";
 import { listTeamMembers } from "@/lib/operations.functions";
+import { InvoiceStudio } from "@/components/invoice-studio";
 
 const PAYMENT_SENDER_PRESETS = [
   { email: "payments@vyntyraconsultancyservices.in", name: "Vyntyra Finance & Billing" },
@@ -207,7 +208,7 @@ export function AdminPaymentEmailsView({ embedded = false }: { embedded?: boolea
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid grid-cols-2 lg:grid-cols-4 gap-2 bg-slate-100 p-1.5 rounded-xl h-auto">
+        <TabsList className="grid grid-cols-2 lg:grid-cols-5 gap-2 bg-slate-100 p-1.5 rounded-xl h-auto">
           <TabsTrigger value="payment_request" className="text-xs font-semibold py-2.5 rounded-lg gap-1.5">
             <Link2 className="h-3.5 w-3.5" /> Payment Request
           </TabsTrigger>
@@ -220,8 +221,14 @@ export function AdminPaymentEmailsView({ embedded = false }: { embedded?: boolea
           <TabsTrigger value="payment_confirmed" className="text-xs font-semibold py-2.5 rounded-lg gap-1.5">
             <CheckCircle2 className="h-3.5 w-3.5" /> Payment Confirmed
           </TabsTrigger>
+          <TabsTrigger value="invoice_studio" className="text-xs font-semibold py-2.5 rounded-lg gap-1.5">
+            <Sparkles className="h-3.5 w-3.5" /> Canva Invoice Studio
+          </TabsTrigger>
         </TabsList>
 
+        {activeTab === "invoice_studio" ? (
+          <InvoiceStudio />
+        ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left: Template Editor + Sender Identity */}
           <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-5">
@@ -414,6 +421,7 @@ export function AdminPaymentEmailsView({ embedded = false }: { embedded?: boolea
             </div>
           </div>
         </div>
+        )}
       </Tabs>
     </div>
   );
