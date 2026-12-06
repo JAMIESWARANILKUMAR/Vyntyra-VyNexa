@@ -28,7 +28,8 @@ import {
   Copy
 } from "lucide-react";
 import { toast } from "sonner";
-import { listStatusTemplates, updateStatusTemplate, sendTestStatusTemplateEmail } from "@/lib/workflow.functions";
+import { listStatusTemplates, updateStatusTemplate, sendTestStatusTemplateEmail, sendTemplateToApplicants } from "@/lib/workflow.functions";
+import { listApplications } from "@/lib/applications.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -41,6 +42,7 @@ export const Route = createFileRoute("/_authenticated/templates")({
 });
 
 const STATUSES = [
+  "application_received",
   "new", 
   "reviewing", 
   "interview_scheduled", 
@@ -52,15 +54,41 @@ const STATUSES = [
   "promotional"
 ] as const;
 
+const SENDER_PRESETS = [
+  { email: "noreply@vyntyraconsultancyservices.in", name: "Vyntyra Careers" },
+  { email: "internships@vyntyraconsultancyservices.in", name: "Vyntyra Internships" },
+  { email: "careers@vyntyraconsultancyservices.in", name: "Vyntyra Talent Acquisition" },
+  { email: "sales@vyntyraconsultancyservices.in", name: "Vyntyra Sales & Growth" },
+  { email: "payments@vyntyraconsultancyservices.in", name: "Vyntyra Finance & Billing" },
+  { email: "hr@vyntyraconsultancyservices.in", name: "Vyntyra HR Directorate" },
+];
+
 const TEMPLATE_VARIABLES = [
   { key: "{{full_name}}", label: "Candidate Name", sample: "Priya Sharma", desc: "Full name of candidate" },
   { key: "{{role_applied}}", label: "Role Applied", sample: "Software Engineer Intern", desc: "Designated role or domain" },
+  { key: "{{domain}}", label: "Domain", sample: "Engineering & Technology", desc: "Selected internship/job domain" },
+  { key: "{{sub_domain}}", label: "Sub-Domain", sample: "Full-Stack Development", desc: "Selected specialization track" },
+  { key: "{{college}}", label: "College", sample: "IIT Visakhapatnam", desc: "Candidate college / university" },
+  { key: "{{phone}}", label: "Phone", sample: "+91 98765 43210", desc: "Candidate phone number" },
   { key: "{{status}}", label: "Status Stage", sample: "shortlisted", desc: "Current application stage" },
   { key: "{{portal_link}}", label: "Tracking Link", sample: "https://portal.vyntyraconsultancyservices.in/track", desc: "One-time encrypted applicant status link" },
   { key: "{{application_id}}", label: "Application ID", sample: "APP-2026-9481", desc: "Official reference tracking code" },
 ];
 
 const STAGE_PRESETS: Record<string, { subject: string; body: string }> = {
+  application_received: {
+    subject: "Application Confirmed: {{role_applied}} — Vyntyra Consultancy Services",
+    body: `<p>Dear <strong>{{full_name}}</strong>,</p>
+<p>Thank you for registering for <strong>{{role_applied}}</strong> ({{domain}} · {{sub_domain}}) at <strong>Vyntyra Consultancy Services</strong>.</p>
+<p>Your application from <strong>{{college}}</strong> has been received and logged in our Talent Acquisition System.</p>
+<div style="background-color:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #0284c7;border-radius:6px;padding:14px 18px;margin:20px 0;">
+  <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Application Reference</div>
+  <div style="font-size:14px;color:#0f172a;font-weight:600;">ID: {{application_id}} &middot; Phone: {{phone}}</div>
+</div>
+<p style="margin:24px 0;">
+  <a href="{{portal_link}}" style="display:inline-block;background-color:#0f172a;color:#ffffff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;">Track Application Status &rarr;</a>
+</p>`,
+  },
   new: {
     subject: "Application Received: {{role_applied}} — Vyntyra Consultancy Services",
     body: `<p>Dear <strong>{{full_name}}</strong>,</p>
@@ -286,16 +314,18 @@ export function TemplatesPage({ embedded = false }: { embedded?: boolean }) {
               
               <div className="p-6 sm:p-8 bg-white">
                 {STATUSES.map((s) => {
-                  const tpl = tpls.find((t: any) => t.id === s);
+                  const foundTpl = tpls.find((t: any) => t.id === s || t.status === s);
+                  const tpl = foundTpl || {
+                    id: s,
+                    subject: STAGE_PRESETS[s]?.subject || `Application Update: ${s.replace("_", " ")}`,
+                    html_body: STAGE_PRESETS[s]?.body || `<p>Dear <strong>{{full_name}}</strong>,</p><p>Your application for <strong>{{role_applied}}</strong> is now in stage: <strong>${s}</strong>.</p>`,
+                    enabled: true,
+                    sender_email: "noreply@vyntyraconsultancyservices.in",
+                    sender_name: "Vyntyra Careers",
+                  };
                   return (
                     <TabsContent key={s} value={s} className="mt-0 outline-none">
-                      {tpl ? (
-                        <TemplateEditor tpl={tpl} statusKey={s} />
-                      ) : (
-                        <div className="text-sm text-slate-500 italic p-12 text-center bg-slate-50 rounded-xl border border-slate-100">
-                          Template configuration not found for {s}. Please check your database.
-                        </div>
-                      )}
+                      <TemplateEditor tpl={tpl} statusKey={s} />
                     </TabsContent>
                   );
                 })}
@@ -312,13 +342,30 @@ function TemplateEditor({ tpl, statusKey }: { tpl: any; statusKey: string }) {
   const qc = useQueryClient();
   const update = useServerFn(updateStatusTemplate);
   const sendTest = useServerFn(sendTestStatusTemplateEmail);
+  const fetchApps = useServerFn(listApplications);
+  const dispatchToApps = useServerFn(sendTemplateToApplicants);
 
   const [subject, setSubject] = useState(tpl.subject);
   const [body, setBody] = useState(tpl.html_body);
   const [enabled, setEnabled] = useState(tpl.enabled);
+  const [senderEmail, setSenderEmail] = useState(tpl.sender_email || "noreply@vyntyraconsultancyservices.in");
+  const [senderName, setSenderName] = useState(tpl.sender_name || "Vyntyra Careers");
   const [editorMode, setEditorMode] = useState<"visual" | "html">("visual");
   const [testEmail, setTestEmail] = useState("");
   const [isSendingTest, setIsSendingTest] = useState(false);
+
+  // Instant Dispatch / Unlimited Re-send state
+  const [showDispatchPanel, setShowDispatchPanel] = useState(false);
+  const [appSearch, setAppSearch] = useState("");
+  const [appStatusFilter, setAppStatusFilter] = useState("all");
+  const [selectedAppIds, setSelectedAppIds] = useState<string[]>([]);
+  const [isDispatching, setIsDispatching] = useState(false);
+
+  const appsQ = useQuery({
+    queryKey: ["applications-for-templates"],
+    queryFn: () => fetchApps(),
+    enabled: showDispatchPanel,
+  });
 
   const visualEditorRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -327,6 +374,8 @@ function TemplateEditor({ tpl, statusKey }: { tpl: any; statusKey: string }) {
     setSubject(tpl.subject);
     setBody(tpl.html_body);
     setEnabled(tpl.enabled);
+    setSenderEmail(tpl.sender_email || "noreply@vyntyraconsultancyservices.in");
+    setSenderName(tpl.sender_name || "Vyntyra Careers");
     if (visualEditorRef.current) {
       visualEditorRef.current.innerHTML = tpl.html_body;
     }
@@ -447,7 +496,14 @@ function TemplateEditor({ tpl, statusKey }: { tpl: any; statusKey: string }) {
   const mut = useMutation({
     mutationFn: () =>
       update({
-        data: { status: tpl.id, subject, html_body: body, enabled },
+        data: {
+          status: tpl.id,
+          subject,
+          html_body: body,
+          enabled,
+          sender_email: senderEmail,
+          sender_name: senderName,
+        },
       }),
     onSuccess: () => {
       toast.success("Template Configuration Saved Successfully!");
@@ -455,6 +511,31 @@ function TemplateEditor({ tpl, statusKey }: { tpl: any; statusKey: string }) {
     },
     onError: (e) => toast.error((e as Error).message),
   });
+
+  const handleDispatchSelected = async () => {
+    if (selectedAppIds.length === 0) {
+      toast.error("Select at least one applicant to send emails.");
+      return;
+    }
+    setIsDispatching(true);
+    try {
+      const res = await dispatchToApps({
+        data: {
+          status: statusKey,
+          applicationIds: selectedAppIds,
+          subject,
+          html_body: body,
+          sender_email: senderEmail,
+          sender_name: senderName,
+        },
+      });
+      toast.success(`Dispatched ${res.sentCount} email(s)${res.failedCount ? ` (${res.failedCount} failed)` : ""}!`);
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to dispatch emails");
+    } finally {
+      setIsDispatching(false);
+    }
+  };
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
@@ -487,6 +568,55 @@ function TemplateEditor({ tpl, statusKey }: { tpl: any; statusKey: string }) {
             <span className="text-xs font-bold text-slate-700">Dispatch Automatically</span>
             <Switch checked={enabled} onCheckedChange={setEnabled} className="data-[state=checked]:bg-emerald-500" />
           </label>
+        </div>
+      </div>
+
+      {/* Sender Email & Name Manager */}
+      <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-bold text-slate-900">Sender Identity (From Address)</div>
+            <div className="text-[11px] text-slate-500">Choose or customize the sender email address for this template</div>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {SENDER_PRESETS.map((sp) => (
+              <button
+                key={sp.email}
+                type="button"
+                onClick={() => {
+                  setSenderEmail(sp.email);
+                  setSenderName(sp.name);
+                }}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-mono border transition-all cursor-pointer ${
+                  senderEmail === sp.email
+                    ? "bg-slate-900 text-white border-slate-900 font-bold"
+                    : "bg-white text-slate-700 border-slate-200 hover:border-slate-400"
+                }`}
+              >
+                {sp.email.split("@")[0]}@
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="text-[11px] font-semibold text-slate-600 block mb-1">Sender Display Name</label>
+            <Input
+              value={senderName}
+              onChange={(e) => setSenderName(e.target.value)}
+              placeholder="e.g. Vyntyra Internships"
+              className="h-9 text-xs bg-white"
+            />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-slate-600 block mb-1">Sender Email Address</label>
+            <Input
+              value={senderEmail}
+              onChange={(e) => setSenderEmail(e.target.value)}
+              placeholder="e.g. internships@vyntyraconsultancyservices.in"
+              className="h-9 text-xs bg-white font-mono"
+            />
+          </div>
         </div>
       </div>
 
@@ -843,18 +973,144 @@ function TemplateEditor({ tpl, statusKey }: { tpl: any; statusKey: string }) {
         </div>
 
         {/* Primary Save Button */}
-        <Button 
-          onClick={() => mut.mutate()} 
-          disabled={mut.isPending} 
-          className="w-full sm:w-auto h-11 px-8 bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-500/20 rounded-xl font-bold transition-all"
-        >
-          {mut.isPending ? (
-            <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving Changes...</>
-          ) : (
-            <><Save className="mr-2 h-4 w-4" /> Save Configuration</>
-          )}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setShowDispatchPanel(!showDispatchPanel)}
+            className="h-11 px-4 border-slate-300 text-slate-900 hover:bg-slate-100 rounded-xl font-bold text-xs"
+          >
+            <Send className="mr-1.5 h-3.5 w-3.5" />
+            {showDispatchPanel ? "Hide Applicant Dispatch" : "Send / Re-send to Applicants"}
+          </Button>
+          <Button 
+            onClick={() => mut.mutate()} 
+            disabled={mut.isPending} 
+            className="flex-1 sm:flex-initial h-11 px-8 bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-500/20 rounded-xl font-bold transition-all"
+          >
+            {mut.isPending ? (
+              <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving Changes...</>
+            ) : (
+              <><Save className="mr-2 h-4 w-4" /> Save Configuration</>
+            )}
+          </Button>
+        </div>
       </div>
+
+      {/* Unlimited Instant Dispatch / Re-send to Recent & Registered Applicants */}
+      {showDispatchPanel && (
+        <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h4 className="text-sm font-bold text-slate-900">
+                Send or Re-send "{statusKey.replace("_", " ")}" Email to Applicants
+              </h4>
+              <p className="text-xs text-slate-500">
+                Send to newly registered applicants, unsent candidates, or re-send as many times as needed using <strong>{senderEmail}</strong>.
+              </p>
+            </div>
+            <Button
+              type="button"
+              onClick={handleDispatchSelected}
+              disabled={isDispatching || selectedAppIds.length === 0}
+              className="bg-slate-900 hover:bg-black text-white text-xs font-bold h-9 px-4"
+            >
+              {isDispatching ? (
+                <><Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> Sending...</>
+              ) : (
+                <><Send className="h-3.5 w-3.5 mr-1.5" /> Send to {selectedAppIds.length} Selected</>
+              )}
+            </Button>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-2">
+            <Input
+              value={appSearch}
+              onChange={(e) => setAppSearch(e.target.value)}
+              placeholder="Search applicants by name, email, or role..."
+              className="h-9 text-xs bg-white flex-1"
+            />
+            <select
+              value={appStatusFilter}
+              onChange={(e) => setAppStatusFilter(e.target.value)}
+              className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800"
+            >
+              <option value="all">All Statuses</option>
+              <option value="new">New / Recently Registered</option>
+              <option value="reviewing">Reviewing</option>
+              <option value="shortlisted">Shortlisted</option>
+              <option value="interview_scheduled">Interview Scheduled</option>
+              <option value="selected">Selected</option>
+              <option value="hired">Hired</option>
+            </select>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9 text-xs bg-white"
+              onClick={() => {
+                const visible = ((appsQ.data as any[]) || []).filter((a) => {
+                  if (appStatusFilter !== "all" && a.status !== appStatusFilter) return false;
+                  const q = appSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    (a.full_name || "").toLowerCase().includes(q) ||
+                    (a.email || "").toLowerCase().includes(q) ||
+                    (a.role_applied || "").toLowerCase().includes(q)
+                  );
+                });
+                setSelectedAppIds(
+                  selectedAppIds.length === visible.length ? [] : visible.map((a) => a.id)
+                );
+              }}
+            >
+              Toggle Select All
+            </Button>
+          </div>
+
+          <div className="max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
+            {appsQ.isLoading ? (
+              <div className="p-6 text-center text-xs text-slate-500">Loading registered applicants...</div>
+            ) : (
+              ((appsQ.data as any[]) || [])
+                .filter((a) => {
+                  if (appStatusFilter !== "all" && a.status !== appStatusFilter) return false;
+                  const q = appSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    (a.full_name || "").toLowerCase().includes(q) ||
+                    (a.email || "").toLowerCase().includes(q) ||
+                    (a.role_applied || "").toLowerCase().includes(q)
+                  );
+                })
+                .slice(0, 100)
+                .map((a: any) => {
+                  const checked = selectedAppIds.includes(a.id);
+                  return (
+                    <label key={a.id} className="flex items-center gap-3 px-3.5 py-2.5 hover:bg-slate-50 cursor-pointer text-xs">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          if (e.target.checked) setSelectedAppIds((prev) => [...prev, a.id]);
+                          else setSelectedAppIds((prev) => prev.filter((id) => id !== a.id));
+                        }}
+                        className="rounded border-slate-300"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="font-bold text-slate-900 truncate">{a.full_name}</div>
+                        <div className="text-[11px] text-slate-500 truncate">{a.email} &middot; {a.role_applied}</div>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-semibold uppercase">
+                        {a.status}
+                      </span>
+                    </label>
+                  );
+                })
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -864,6 +1120,10 @@ function renderPreviewTokens(str: string) {
   const vars: Record<string, string> = {
     full_name: "Priya Sharma",
     role_applied: "Software Engineer Intern",
+    domain: "Engineering & Technology",
+    sub_domain: "Full-Stack Development",
+    college: "IIT Visakhapatnam",
+    phone: "+91 98765 43210",
     status: "Shortlisted",
     portal_link: "https://portal.vyntyraconsultancyservices.in/track",
     application_id: "APP-2026-9481",

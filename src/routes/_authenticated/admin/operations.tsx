@@ -18,6 +18,8 @@ import { EnterpriseDatasetVaultView } from "@/components/enterprise-dataset-vaul
 import { AdminB2bPlaybook } from "@/components/admin-b2b-playbook";
 import { EmailCampaignsPage } from "@/routes/_authenticated/admin/email-campaigns";
 import { TemplatesPage } from "@/routes/_authenticated/templates";
+import { AdminPaymentEmailsView } from "@/components/admin-payment-emails";
+import { AdminMarksheetManager } from "@/components/admin-marksheet-manager";
 import { AdminSecurityPage } from "@/routes/_authenticated/admin/security";
 import { AdminSettingsPage } from "@/routes/_authenticated/admin/settings";
 import { Button } from "@/components/ui/button";
@@ -1068,6 +1070,8 @@ function OperationsDashboard() {
         { id: "b2b-playbook", label: "B2B Sales Playbook", icon: BookOpen, count: null },
         { id: "email-campaigns", label: "Email Campaigns", icon: Mail, count: null },
         { id: "email-templates", label: "Application Email Templates", icon: FileText, count: null },
+        { id: "payment-emails", label: "Payment & Invoice Emails", icon: CreditCard, count: null },
+        { id: "marksheets", label: "Marksheets & Transcripts", icon: Award, count: null },
         { id: "security", label: "Security & SOC2 Audit", icon: Shield, count: null },
         { id: "settings", label: "Admin Settings", icon: Settings2, count: null },
       ]
@@ -3248,6 +3252,20 @@ function OperationsDashboard() {
           </section>
         )}
 
+        {/* ─── TAB: PAYMENT & INVOICE EMAILS ─── */}
+        {activeTab === "payment-emails" && (
+          <section id="payment-emails-section" className="space-y-4">
+            <AdminPaymentEmailsView embedded={true} />
+          </section>
+        )}
+
+        {/* ─── TAB: MARKSHEETS & TRANSCRIPTS ─── */}
+        {activeTab === "marksheets" && (
+          <section id="marksheets-section" className="space-y-4">
+            <AdminMarksheetManager embedded={true} />
+          </section>
+        )}
+
         {/* ─── TAB: SECURITY & SOC2 AUDIT ─── */}
         {activeTab === "security" && (
           <section id="security-section" className="space-y-4">
@@ -3690,6 +3708,7 @@ function UserProfileDialog({ user, open, onOpenChange, doUpdateProfile, doGetUpl
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [uploadingLetter, setUploadingLetter] = useState(false);
   const [uploadingCertificate, setUploadingCertificate] = useState(false);
+  const [uploadingRecommendation, setUploadingRecommendation] = useState(false);
 
   useEffect(() => {
     if (user) setForm(user);
@@ -3724,6 +3743,8 @@ function UserProfileDialog({ user, open, onOpenChange, doUpdateProfile, doGetUpl
         bank_details: cleanValue(form.bank_details),
         certificate_url: cleanValue(form.certificate_url),
         certificate_number: cleanValue(form.certificate_number),
+        recommendation_letter_url: cleanValue(form.recommendation_letter_url),
+        recommendation_letter_id: cleanValue(form.recommendation_letter_id),
         fee_payment_scheduled: Boolean(form.fee_payment_scheduled),
         fee_payment_deadline: form.fee_payment_deadline ? localDateTimeToIso(form.fee_payment_deadline) : null,
         exam_fee_amount: form.exam_fee_amount !== undefined ? Number(form.exam_fee_amount) : 199,
@@ -3747,11 +3768,13 @@ function UserProfileDialog({ user, open, onOpenChange, doUpdateProfile, doGetUpl
     }
   }
 
-  async function handleFileUpload(file: File, type: "avatar" | "letter" | "certificate") {
+  async function handleFileUpload(file: File, type: "avatar" | "letter" | "certificate" | "recommendation") {
     const isAvatar = type === "avatar";
     const isLetter = type === "letter";
+    const isRec = type === "recommendation";
     if (isAvatar) setUploadingAvatar(true);
     else if (isLetter) setUploadingLetter(true);
+    else if (isRec) setUploadingRecommendation(true);
     else setUploadingCertificate(true);
     try {
       const safeContentType =
@@ -3819,6 +3842,27 @@ function UserProfileDialog({ user, open, onOpenChange, doUpdateProfile, doGetUpl
         } catch (saveErr: any) {
           toast.success(`Certificate uploaded & matched to ID: ${existingOrGeneratedCertNo} (Click Save Changes to persist)`);
         }
+      } else if (isRec) {
+        const cleanBase = (form.intern_id || form.employee_id || "").trim().toUpperCase().replace(/[^A-Z0-9/-]/g, "") || `VYN-${user.id.slice(0, 6).toUpperCase()}`;
+        const recId = (form.recommendation_letter_id || "").trim() || `REC-${cleanBase}-${new Date().getFullYear()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+        setForm((prev: any) => ({
+          ...prev,
+          recommendation_letter_url: uploadedFileUrl,
+          recommendation_letter_id: recId,
+        }));
+        try {
+          await doUpdateProfile({
+            data: {
+              id: user.id,
+              recommendation_letter_url: uploadedFileUrl,
+              recommendation_letter_id: recId,
+            },
+          });
+          qc.invalidateQueries({ queryKey: ["team-members"] });
+          toast.success(`Recommendation Letter uploaded & saved (ID: ${recId})`);
+        } catch {
+          toast.success("Recommendation Letter uploaded (Click Save Changes to persist)");
+        }
       } else {
         setForm((prev: any) => ({
           ...prev,
@@ -3831,6 +3875,7 @@ function UserProfileDialog({ user, open, onOpenChange, doUpdateProfile, doGetUpl
     } finally {
       if (isAvatar) setUploadingAvatar(false);
       else if (isLetter) setUploadingLetter(false);
+      else if (isRec) setUploadingRecommendation(false);
       else setUploadingCertificate(false);
     }
   }
@@ -4245,6 +4290,71 @@ function UserProfileDialog({ user, open, onOpenChange, doUpdateProfile, doGetUpl
                 </button>
               </div>
             )}
+          </div>
+
+          {/* Recommendation Letter Section */}
+          <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/80 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="p-1.5 bg-white border border-slate-200 rounded-lg text-slate-800">
+                  <FileText className="h-4 w-4" />
+                </span>
+                <div>
+                  <h4 className="font-bold text-xs text-slate-900">Letter of Recommendation (LOR)</h4>
+                  <p className="text-[11px] text-slate-500">Upload Recommendation Letter &amp; auto-link for public verification</p>
+                </div>
+              </div>
+              {form.recommendation_letter_url && (
+                <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-full">
+                  LOR Attached
+                </span>
+              )}
+            </div>
+            <div className="flex gap-2">
+              <Input
+                value={form.recommendation_letter_id || ""}
+                onChange={e => setForm({ ...form, recommendation_letter_id: e.target.value.toUpperCase() })}
+                placeholder="REC-VYN-INT-001-2026-ABCD"
+                className="text-xs bg-white font-mono uppercase"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  const cleanBase = (form.intern_id || form.employee_id || "").trim().toUpperCase().replace(/[^A-Z0-9/-]/g, "") || `VYN-${user.id.slice(0, 6).toUpperCase()}`;
+                  const recId = `REC-${cleanBase}-${new Date().getFullYear()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+                  setForm({ ...form, recommendation_letter_id: recId });
+                  toast.success(`Generated LOR ID: ${recId}`);
+                }}
+                className="shrink-0 h-9 px-3 text-xs font-bold"
+              >
+                Generate LOR ID
+              </Button>
+            </div>
+            <div className="flex gap-2">
+              <Input
+                value={form.recommendation_letter_url || ""}
+                onChange={e => setForm({ ...form, recommendation_letter_url: e.target.value })}
+                placeholder="https://.../recommendation-letter.pdf (or click Upload)"
+                className="text-xs bg-white font-mono"
+              />
+              <div className="relative shrink-0">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={uploadingRecommendation}
+                  className="bg-slate-900 text-white hover:bg-black font-bold text-xs h-9 px-3 rounded-lg gap-1.5"
+                >
+                  {uploadingRecommendation ? <Loader2 className="h-4 w-4 animate-spin" /> : <><UploadCloud className="h-4 w-4" /> Upload LOR</>}
+                </Button>
+                <input
+                  type="file"
+                  className="absolute inset-0 opacity-0 cursor-pointer"
+                  accept="application/pdf,image/*"
+                  onChange={(e) => { if (e.target.files?.[0]) handleFileUpload(e.target.files[0], "recommendation"); }}
+                />
+              </div>
+            </div>
           </div>
 
           {user.role === "employee" && team && (

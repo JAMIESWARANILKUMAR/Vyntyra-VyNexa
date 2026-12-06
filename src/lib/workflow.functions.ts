@@ -288,6 +288,12 @@ export const changeApplicationStatus = createServerFn({ method: "POST" })
               meetLink: safeDecodeUrl(data.meetLink) || null,
               meetingTime: data.meetingTime || null,
               interviewerName: data.interviewerName || null,
+              senderEmail: tpl?.sender_email || null,
+              senderName: tpl?.sender_name || null,
+              domain: app.domain || null,
+              subDomain: app.sub_domain || null,
+              college: app.college || null,
+              phone: app.phone || null,
             });
 
             // Trigger Selection / Status Confirmation SMS via Email-to-SMS Gateway API (1,000 SMS / month for all carriers)
@@ -417,10 +423,12 @@ export const listStatusTemplates = createServerFn({ method: "GET" })
   });
 
 const updateTplSchema = z.object({
-  status: z.enum(["new", "reviewing", "interview_scheduled", "shortlisted", "finalised", "selected", "approved", "rejected", "hired", "promotional"]),
+  status: z.enum(["application_received", "new", "reviewing", "interview_scheduled", "shortlisted", "finalised", "selected", "approved", "rejected", "hired", "promotional"]),
   subject: z.string().trim().min(3).max(200),
   html_body: z.string().trim().min(10).max(20000),
   enabled: z.boolean(),
+  sender_email: z.string().trim().optional().nullable(),
+  sender_name: z.string().trim().optional().nullable(),
 });
 
 export const updateStatusTemplate = createServerFn({ method: "POST" })
@@ -438,6 +446,8 @@ export const updateStatusTemplate = createServerFn({ method: "POST" })
             subject: data.subject,
             html_body: data.html_body,
             enabled: data.enabled,
+            sender_email: data.sender_email || "noreply@vyntyraconsultancyservices.in",
+            sender_name: data.sender_name || "Vyntyra Careers",
             updated_by: context.userId,
             updated_at: new Date().toISOString()
         });
@@ -455,6 +465,75 @@ export const updateStatusTemplate = createServerFn({ method: "POST" })
     }
     
     return { ok: true };
+  });
+
+export const sendTemplateToApplicants = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({
+      status: z.string().min(1),
+      applicationIds: z.array(z.string()).min(1),
+      subject: z.string().min(1),
+      html_body: z.string().min(1),
+      sender_email: z.string().optional().nullable(),
+      sender_name: z.string().optional().nullable(),
+    }).parse(d)
+  )
+  .handler(async ({ data, context }) => {
+    await ensureAdmin(context);
+    const adminClient = getAdminClient();
+
+    const { data: apps, error } = await adminClient
+      .from("applications")
+      .select("*")
+      .in("id", data.applicationIds);
+    if (error) throw new Error(error.message);
+
+    const { sendStatusChangeEmail } = await import("./status-email.server");
+    const origin = originFromRequest() || "https://portal.vyntyraconsultancyservices.in";
+
+    let sentCount = 0;
+    let failedCount = 0;
+    const errors: string[] = [];
+
+    for (const app of apps || []) {
+      try {
+        const token = randomToken();
+        const tokenHash = await sha256Hex(token);
+        const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString();
+        try {
+          await adminClient.from("applicant_access_tokens").insert([{
+            application_id: app.id,
+            token_hash: tokenHash,
+            expires_at: expiresAt,
+          }]);
+        } catch {}
+
+        const portalLink = `${origin}/status/${token}`;
+        await sendStatusChangeEmail({
+          toEmail: app.email,
+          fullName: app.full_name,
+          roleApplied: app.role_applied || app.domain || "Applicant",
+          status: data.status,
+          applicationId: app.id,
+          portalLink,
+          template: { subject: data.subject, html_body: data.html_body },
+          idempotencyKey: `manual-${app.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          senderEmail: data.sender_email || null,
+          senderName: data.sender_name || null,
+          domain: app.domain || null,
+          subDomain: app.sub_domain || null,
+          college: app.college || null,
+          phone: app.phone || null,
+        });
+        sentCount++;
+      } catch (e: any) {
+        failedCount++;
+        errors.push(`${app.email}: ${e?.message || "Failed"}`);
+      }
+    }
+
+    return { ok: true, sentCount, failedCount, errors };
   });
 
 export async function autoProvisionIntern(app: any, changedBy: string) {

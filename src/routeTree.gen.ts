@@ -43,7 +43,9 @@ import { Route as AuthenticatedEmployeeInterviewsRouteImport } from './routes/_a
 import { Route as AuthenticatedCbtTestIdRouteImport } from './routes/_authenticated/cbt/$testId'
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin/settings'
 import { Route as AuthenticatedAdminSecurityRouteImport } from './routes/_authenticated/admin/security'
+import { Route as AuthenticatedAdminPaymentEmailsRouteImport } from './routes/_authenticated/admin/payment-emails'
 import { Route as AuthenticatedAdminOperationsRouteImport } from './routes/_authenticated/admin/operations'
+import { Route as AuthenticatedAdminMarksheetsRouteImport } from './routes/_authenticated/admin/marksheets'
 import { Route as AuthenticatedAdminInterviewsRouteImport } from './routes/_authenticated/admin/interviews'
 import { Route as AuthenticatedAdminEmailCampaignsRouteImport } from './routes/_authenticated/admin/email-campaigns'
 import { Route as AuthenticatedAdminB2bPlaybookRouteImport } from './routes/_authenticated/admin/b2b-playbook'
@@ -222,10 +224,22 @@ const AuthenticatedAdminSecurityRoute =
     path: '/admin/security',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAdminPaymentEmailsRoute =
+  AuthenticatedAdminPaymentEmailsRouteImport.update({
+    id: '/admin/payment-emails',
+    path: '/admin/payment-emails',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminOperationsRoute =
   AuthenticatedAdminOperationsRouteImport.update({
     id: '/admin/operations',
     path: '/admin/operations',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAdminMarksheetsRoute =
+  AuthenticatedAdminMarksheetsRouteImport.update({
+    id: '/admin/marksheets',
+    path: '/admin/marksheets',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAdminInterviewsRoute =
@@ -284,7 +298,9 @@ export interface FileRoutesByFullPath {
   '/admin/b2b-playbook': typeof AuthenticatedAdminB2bPlaybookRoute
   '/admin/email-campaigns': typeof AuthenticatedAdminEmailCampaignsRoute
   '/admin/interviews': typeof AuthenticatedAdminInterviewsRoute
+  '/admin/marksheets': typeof AuthenticatedAdminMarksheetsRoute
   '/admin/operations': typeof AuthenticatedAdminOperationsRoute
+  '/admin/payment-emails': typeof AuthenticatedAdminPaymentEmailsRoute
   '/admin/security': typeof AuthenticatedAdminSecurityRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/cbt/$testId': typeof AuthenticatedCbtTestIdRoute
@@ -324,7 +340,9 @@ export interface FileRoutesByTo {
   '/admin/b2b-playbook': typeof AuthenticatedAdminB2bPlaybookRoute
   '/admin/email-campaigns': typeof AuthenticatedAdminEmailCampaignsRoute
   '/admin/interviews': typeof AuthenticatedAdminInterviewsRoute
+  '/admin/marksheets': typeof AuthenticatedAdminMarksheetsRoute
   '/admin/operations': typeof AuthenticatedAdminOperationsRoute
+  '/admin/payment-emails': typeof AuthenticatedAdminPaymentEmailsRoute
   '/admin/security': typeof AuthenticatedAdminSecurityRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/cbt/$testId': typeof AuthenticatedCbtTestIdRoute
@@ -366,7 +384,9 @@ export interface FileRoutesById {
   '/_authenticated/admin/b2b-playbook': typeof AuthenticatedAdminB2bPlaybookRoute
   '/_authenticated/admin/email-campaigns': typeof AuthenticatedAdminEmailCampaignsRoute
   '/_authenticated/admin/interviews': typeof AuthenticatedAdminInterviewsRoute
+  '/_authenticated/admin/marksheets': typeof AuthenticatedAdminMarksheetsRoute
   '/_authenticated/admin/operations': typeof AuthenticatedAdminOperationsRoute
+  '/_authenticated/admin/payment-emails': typeof AuthenticatedAdminPaymentEmailsRoute
   '/_authenticated/admin/security': typeof AuthenticatedAdminSecurityRoute
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
   '/_authenticated/cbt/$testId': typeof AuthenticatedCbtTestIdRoute
@@ -408,7 +428,9 @@ export interface FileRouteTypes {
     | '/admin/b2b-playbook'
     | '/admin/email-campaigns'
     | '/admin/interviews'
+    | '/admin/marksheets'
     | '/admin/operations'
+    | '/admin/payment-emails'
     | '/admin/security'
     | '/admin/settings'
     | '/cbt/$testId'
@@ -448,7 +470,9 @@ export interface FileRouteTypes {
     | '/admin/b2b-playbook'
     | '/admin/email-campaigns'
     | '/admin/interviews'
+    | '/admin/marksheets'
     | '/admin/operations'
+    | '/admin/payment-emails'
     | '/admin/security'
     | '/admin/settings'
     | '/cbt/$testId'
@@ -489,7 +513,9 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/b2b-playbook'
     | '/_authenticated/admin/email-campaigns'
     | '/_authenticated/admin/interviews'
+    | '/_authenticated/admin/marksheets'
     | '/_authenticated/admin/operations'
+    | '/_authenticated/admin/payment-emails'
     | '/_authenticated/admin/security'
     | '/_authenticated/admin/settings'
     | '/_authenticated/cbt/$testId'
@@ -766,11 +792,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminSecurityRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin/payment-emails': {
+      id: '/_authenticated/admin/payment-emails'
+      path: '/admin/payment-emails'
+      fullPath: '/admin/payment-emails'
+      preLoaderRoute: typeof AuthenticatedAdminPaymentEmailsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/operations': {
       id: '/_authenticated/admin/operations'
       path: '/admin/operations'
       fullPath: '/admin/operations'
       preLoaderRoute: typeof AuthenticatedAdminOperationsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin/marksheets': {
+      id: '/_authenticated/admin/marksheets'
+      path: '/admin/marksheets'
+      fullPath: '/admin/marksheets'
+      preLoaderRoute: typeof AuthenticatedAdminMarksheetsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/admin/interviews': {
@@ -825,7 +865,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminB2bPlaybookRoute: typeof AuthenticatedAdminB2bPlaybookRoute
   AuthenticatedAdminEmailCampaignsRoute: typeof AuthenticatedAdminEmailCampaignsRoute
   AuthenticatedAdminInterviewsRoute: typeof AuthenticatedAdminInterviewsRoute
+  AuthenticatedAdminMarksheetsRoute: typeof AuthenticatedAdminMarksheetsRoute
   AuthenticatedAdminOperationsRoute: typeof AuthenticatedAdminOperationsRoute
+  AuthenticatedAdminPaymentEmailsRoute: typeof AuthenticatedAdminPaymentEmailsRoute
   AuthenticatedAdminSecurityRoute: typeof AuthenticatedAdminSecurityRoute
   AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRoute
   AuthenticatedCbtTestIdRoute: typeof AuthenticatedCbtTestIdRoute
@@ -841,7 +883,9 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminB2bPlaybookRoute: AuthenticatedAdminB2bPlaybookRoute,
   AuthenticatedAdminEmailCampaignsRoute: AuthenticatedAdminEmailCampaignsRoute,
   AuthenticatedAdminInterviewsRoute: AuthenticatedAdminInterviewsRoute,
+  AuthenticatedAdminMarksheetsRoute: AuthenticatedAdminMarksheetsRoute,
   AuthenticatedAdminOperationsRoute: AuthenticatedAdminOperationsRoute,
+  AuthenticatedAdminPaymentEmailsRoute: AuthenticatedAdminPaymentEmailsRoute,
   AuthenticatedAdminSecurityRoute: AuthenticatedAdminSecurityRoute,
   AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRoute,
   AuthenticatedCbtTestIdRoute: AuthenticatedCbtTestIdRoute,

@@ -19,10 +19,10 @@ export const verifyNocCertificate = createServerFn({ method: "POST" })
     const isEmail = q.includes("@");
     const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(q);
     
-    // Extract a possible short ID (8 hex chars) or base Intern/Employee ID from CERT-<BASE>-YYYY-XXXX
+    // Extract a possible short ID (8 hex chars) or base Intern/Employee ID from CERT-/MKS-/REC-<BASE>-YYYY-XXXX
     const shortIdMatch = q.match(/[0-9a-fA-F]{8}/);
     const shortId = shortIdMatch ? shortIdMatch[0] : null;
-    const certBaseMatch = q.match(/^CERT-(.+?)-\d{4}-[A-Z0-9]{4}$/i);
+    const certBaseMatch = q.match(/^(?:CERT|MKS|REC)-(.+?)-\d{4}-[A-Z0-9]{4}$/i);
     const certBaseId = certBaseMatch ? certBaseMatch[1] : null;
 
     if (isUUID) {
@@ -61,15 +61,33 @@ export const verifyNocCertificate = createServerFn({ method: "POST" })
       }
     }
 
-    // 2. If not found by application table directly, try matching profiles certificate_number, intern_id, employee_id, or email
+    // 1.5 Check intern_marksheets table if searching by Marksheet ID (MKS-...) or Intern ID
+    let marksheetRecord: any = null;
+    try {
+      const { data: mks } = await adminClient
+        .from("intern_marksheets")
+        .select("*")
+        .or(`marksheet_id.ilike.${q},intern_id.ilike.${q},email.eq.${qLower}`)
+        .eq("is_published", true)
+        .limit(1)
+        .maybeSingle();
+      if (mks) marksheetRecord = mks;
+    } catch {}
+
+    // 2. If not found by application table directly, try matching profiles certificate_number, marksheet_id, recommendation_letter_id, intern_id, employee_id, or email
     let profileRecord: any = null;
     if (!appRecord) {
       const searchConditions = [
         `email.eq.${qLower}`,
         `certificate_number.ilike.${q}`,
+        `marksheet_id.ilike.${q}`,
+        `recommendation_letter_id.ilike.${q}`,
         `intern_id.ilike.${q}`,
         `employee_id.ilike.${q}`,
       ];
+      if (marksheetRecord?.user_id) {
+        searchConditions.push(`id.eq.${marksheetRecord.user_id}`);
+      }
       if (certBaseId) {
         searchConditions.push(`intern_id.ilike.${certBaseId}`);
         searchConditions.push(`employee_id.ilike.${certBaseId}`);
@@ -86,6 +104,7 @@ export const verifyNocCertificate = createServerFn({ method: "POST" })
 
       if (profErr) {
         const fallbackConditions = [`email.eq.${qLower}`, `intern_id.ilike.${q}`, `employee_id.ilike.${q}`];
+        if (marksheetRecord?.user_id) fallbackConditions.push(`id.eq.${marksheetRecord.user_id}`);
         if (certBaseId) {
           fallbackConditions.push(`intern_id.ilike.${certBaseId}`);
           fallbackConditions.push(`employee_id.ilike.${certBaseId}`);
@@ -155,17 +174,48 @@ export const verifyNocCertificate = createServerFn({ method: "POST" })
       }
     }
 
-    // Fallback to auth user_metadata for certificate_number / certificate_url if DB columns aren't migrated yet
+    // Fallback to auth user_metadata for certificate / marksheet / recommendation letter if DB columns aren't migrated yet
     let authMetaCertNumber: string | null = null;
     let authMetaCertUrl: string | null = null;
-    const targetUserId = profile?.id || (profileRecord?.id) || null;
-    if (targetUserId && (!profile?.certificate_url || !profile?.certificate_number)) {
+    let authMetaMarksheetId: string | null = null;
+    let authMetaRecId: string | null = null;
+    let authMetaRecUrl: string | null = null;
+    const targetUserId = profile?.id || (profileRecord?.id) || marksheetRecord?.user_id || null;
+    if (targetUserId) {
       try {
         const { data: authUserRes } = await adminClient.auth.admin.getUserById(targetUserId);
-        authMetaCertNumber = authUserRes?.user?.user_metadata?.certificate_number || null;
-        authMetaCertUrl = authUserRes?.user?.user_metadata?.certificate_url || null;
+        const um = authUserRes?.user?.user_metadata || {};
+        authMetaCertNumber = um.certificate_number || null;
+        authMetaCertUrl = um.certificate_url || null;
+        authMetaMarksheetId = um.marksheet_id || null;
+        authMetaRecId = um.recommendation_letter_id || null;
+        authMetaRecUrl = um.recommendation_letter_url || null;
       } catch (e) {
         // non-fatal
+      }
+      if (!marksheetRecord) {
+        try {
+          const { data: mks2 } = await adminClient
+            .from("intern_marksheets")
+            .select("*")
+            .eq("user_id", targetUserId)
+            .eq("is_published", true)
+            .maybeSingle();
+          if (mks2) marksheetRecord = mks2;
+        } catch {}
+      }
+      if (!marksheetRecord) {
+        try {
+          const { data: sMks } = await adminClient
+            .from("site_settings")
+            .select("value")
+            .eq("id", `marksheet_${targetUserId}`)
+            .maybeSingle();
+          if (sMks?.value) {
+            const parsed = JSON.parse(sMks.value);
+            if (parsed?.is_published !== false) marksheetRecord = parsed;
+          }
+        } catch {}
       }
     }
 
@@ -234,6 +284,10 @@ export const verifyNocCertificate = createServerFn({ method: "POST" })
         pdfUrl: nocPdfUrl,
         certificateNumber: profile?.certificate_number || appRecord.certificate_number || authMetaCertNumber || null,
         certificateUrl: resolvedCertUrl,
+        marksheetId: marksheetRecord?.marksheet_id || profile?.marksheet_id || appRecord.marksheet_id || authMetaMarksheetId || null,
+        marksheetData: marksheetRecord || null,
+        recommendationLetterId: profile?.recommendation_letter_id || appRecord.recommendation_letter_id || authMetaRecId || null,
+        recommendationLetterUrl: profile?.recommendation_letter_url || appRecord.recommendation_letter_url || authMetaRecUrl || null,
         udyamReg: "UDYAM-AP-10-0143100",
         corporateAddress: "Dwaraka Nagar, Visakhapatnam - 530016, AP, India",
         isoStatus: "ISO 9001:2015 Certified & Digitally Signed",

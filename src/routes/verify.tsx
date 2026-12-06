@@ -29,6 +29,7 @@ import { Input } from "@/components/ui/input";
 import { SmartAvatar } from "@/components/SmartAvatar";
 import { Footer } from "@/components/footer";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { MarksheetPreviewCard } from "@/components/marksheet-preview-and-pdf";
 
 export const Route = createFileRoute("/verify")({
   validateSearch: (search: Record<string, unknown>) => {
@@ -280,8 +281,27 @@ function VerifyPage() {
                     </Button>
                   </a>
                 )}
+                {certificate.recommendationLetterUrl && (
+                  <a
+                    href={certificate.recommendationLetterUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex-1 sm:flex-initial"
+                  >
+                    <Button className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold gap-2 shadow-sm">
+                      <FileDown className="h-4 w-4" /> Download Recommendation Letter
+                    </Button>
+                  </a>
+                )}
               </div>
             </div>
+
+            {/* Verified Marksheet & Transcript (auto-displayed if published for this intern) */}
+            {certificate.marksheetData && (
+              <div className="pt-2">
+                <MarksheetPreviewCard marksheet={certificate.marksheetData} showDownload={true} />
+              </div>
+            )}
 
             {/* Formal Statement */}
             <div className="bg-secondary/5 p-4 rounded-xl border border-border text-xs text-muted-foreground space-y-1">

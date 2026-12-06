@@ -57,6 +57,8 @@ import {
   dismissUrgentPopup, listHolidays
 } from "@/lib/operations.functions";
 import { listMyNotifications, markUserNotificationRead, markAllUserNotificationsRead, deleteUserNotification, deleteAllUserNotifications } from "@/lib/notifications.functions";
+import { getMyMarksheet } from "@/lib/marksheets.functions";
+import { MarksheetPreviewCard } from "@/components/marksheet-preview-and-pdf";
 import { generatePayuCheckout, confirmInternPayment, generateKotakCheckout, confirmKotakPayment } from "@/lib/payu.functions";
 
 export const Route = createFileRoute("/_authenticated/intern")({
@@ -450,6 +452,13 @@ function InternDashboard() {
   const lmsProgressQ = useQuery({
     queryKey: ["my-lms-progress", session?.user?.id],
     queryFn: () => fetchLmsProgress(),
+    enabled: !!session?.user?.id,
+  });
+
+  const fetchMyMarksheet = useServerFn(getMyMarksheet);
+  const myMarksheetQ = useQuery({
+    queryKey: ["my-marksheet", session?.user?.id],
+    queryFn: () => fetchMyMarksheet(),
     enabled: !!session?.user?.id,
   });
 
@@ -1589,7 +1598,7 @@ function InternDashboard() {
                           onClick={async () => {
                             try {
                               await doMarkAllUserNotifsRead();
-                              queryClient.invalidateQueries({ queryKey: ["my-notifications", session?.user?.id] });
+                              queryClient.invalidateQueries({ queryKey: ["my-user-notifications", session?.user?.id] });
                               toast.success("All notifications marked as read");
                             } catch (e: any) {
                               toast.error(e?.message || "Failed to mark all read");
@@ -1606,7 +1615,7 @@ function InternDashboard() {
                           onClick={async () => {
                             try {
                               await doDeleteAllUserNotifs();
-                              queryClient.invalidateQueries({ queryKey: ["my-notifications", session?.user?.id] });
+                              queryClient.invalidateQueries({ queryKey: ["my-user-notifications", session?.user?.id] });
                               toast.success("Notifications cleared");
                             } catch (e: any) {
                               toast.error(e?.message || "Failed to clear notifications");
@@ -1641,7 +1650,7 @@ function InternDashboard() {
                                 onClick={async () => {
                                   try {
                                     await doMarkUserNotificationRead({ data: { id: n.id } });
-                                    queryClient.invalidateQueries({ queryKey: ["my-notifications", session?.user?.id] });
+                                    queryClient.invalidateQueries({ queryKey: ["my-user-notifications", session?.user?.id] });
                                   } catch (e: any) {
                                     toast.error(e?.message || "Failed to mark as read");
                                   }
@@ -1657,7 +1666,7 @@ function InternDashboard() {
                               onClick={async () => {
                                 try {
                                   await doDeleteUserNotif({ data: { id: n.id } });
-                                  queryClient.invalidateQueries({ queryKey: ["my-notifications", session?.user?.id] });
+                                  queryClient.invalidateQueries({ queryKey: ["my-user-notifications", session?.user?.id] });
                                   toast.success("Notification deleted");
                                 } catch (e: any) {
                                   toast.error(e?.message || "Failed to delete notification");
@@ -3193,6 +3202,35 @@ function InternDashboard() {
                           </div>
                         </div>
                       </div>
+
+                      {/* Official Recommendation Letter (if uploaded by Super Admin) */}
+                      {profile?.recommendation_letter_url && (
+                        <div className="mt-4 p-4 rounded-2xl border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+                          <div>
+                            <div className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                              <FileText className="h-4 w-4 text-emerald-600" /> Official Letter of Recommendation (LOR)
+                            </div>
+                            <div className="text-[11px] text-slate-500 font-mono mt-0.5">
+                              {profile?.recommendation_letter_id ? `LOR ID: ${profile.recommendation_letter_id}` : "Verified Directorate Document"}
+                            </div>
+                          </div>
+                          <a
+                            href={profile.recommendation_letter_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold shrink-0"
+                          >
+                            <Download className="h-3.5 w-3.5" /> Download LOR
+                          </a>
+                        </div>
+                      )}
+
+                      {/* Official Internship Marksheet & Transcript */}
+                      {myMarksheetQ.data && myMarksheetQ.data.is_published !== false && (
+                        <div className="mt-5">
+                          <MarksheetPreviewCard marksheet={myMarksheetQ.data} showDownload={true} />
+                        </div>
+                      )}
 
                       {isFeePaymentPending && (
                         <div className="mt-5 p-5 rounded-2xl border-2 border-rose-300 bg-rose-50/80 shadow-md space-y-4">

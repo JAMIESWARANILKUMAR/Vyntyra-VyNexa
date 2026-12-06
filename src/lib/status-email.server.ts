@@ -22,6 +22,15 @@ interface StatusEmailInput {
   meetLink?: string | null;
   meetingTime?: string | null;
   interviewerName?: string | null;
+  senderEmail?: string | null;
+  senderName?: string | null;
+  domain?: string | null;
+  subDomain?: string | null;
+  college?: string | null;
+  phone?: string | null;
+  internId?: string | null;
+  paymentLink?: string | null;
+  invoiceNumber?: string | null;
 }
 
 function substitute(source: string, vars: Record<string, string>) {
@@ -135,6 +144,13 @@ export async function sendStatusChangeEmail(input: StatusEmailInput) {
     meet_link: input.meetLink || "",
     meeting_time: input.meetingTime ? new Date(input.meetingTime).toLocaleString() : "",
     interviewer: input.interviewerName || "",
+    domain: input.domain || "",
+    sub_domain: input.subDomain || "",
+    college: input.college || "",
+    phone: input.phone || "",
+    intern_id: input.internId || "",
+    payment_link: input.paymentLink || "",
+    invoice_number: input.invoiceNumber || "",
   };
   const subject = substitute(input.template.subject, vars);
   const body = substitute(input.template.html_body, vars);
@@ -167,7 +183,11 @@ export async function sendStatusChangeEmail(input: StatusEmailInput) {
     }
   }
 
-  const fromAddr = getEnv("RESEND_FROM") || FROM_ADDR;
+  const cleanSenderEmail = (input.senderEmail || "").trim();
+  const cleanSenderName = (input.senderName || "Vyntyra Careers").trim();
+  const fromAddr = cleanSenderEmail
+    ? `${cleanSenderName} <${cleanSenderEmail}>`
+    : (getEnv("RESEND_FROM") || FROM_ADDR);
   let sent = false;
   let lastError = "";
 

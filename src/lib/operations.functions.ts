@@ -209,6 +209,9 @@ export const listTeamMembers = createServerFn({ method: "GET" })
           noc_url: p.noc_url || matchedApp.noc_url || null,
           certificate_url: p.certificate_url || matchedApp.certificate_url || authUser?.user_metadata?.certificate_url || null,
           certificate_number: p.certificate_number || matchedApp.certificate_number || authUser?.user_metadata?.certificate_number || null,
+          marksheet_id: p.marksheet_id || matchedApp.marksheet_id || authUser?.user_metadata?.marksheet_id || null,
+          recommendation_letter_id: p.recommendation_letter_id || matchedApp.recommendation_letter_id || authUser?.user_metadata?.recommendation_letter_id || null,
+          recommendation_letter_url: p.recommendation_letter_url || matchedApp.recommendation_letter_url || authUser?.user_metadata?.recommendation_letter_url || null,
           noc_download_enabled: isNocEnabled,
           exam_fee_paid: isPaid,
           payment_reference_no: refNo,
@@ -2957,6 +2960,9 @@ const profileUpdateSchema = z.object({
   sub_domain: z.string().optional().nullable(),
   certificate_url: z.string().optional().nullable(),
   certificate_number: z.string().optional().nullable(),
+  marksheet_id: z.string().optional().nullable(),
+  recommendation_letter_id: z.string().optional().nullable(),
+  recommendation_letter_url: z.string().optional().nullable(),
   fee_payment_scheduled: z.boolean().optional().nullable(),
   fee_payment_deadline: z.string().optional().nullable(),
   exam_fee_amount: z.number().optional().nullable(),
@@ -3457,6 +3463,9 @@ export const updateUserProfile = createServerFn({ method: "POST" })
       if (updates.avatar_url) metaUpdates.avatar_url = updates.avatar_url;
       if (updates.certificate_url !== undefined) metaUpdates.certificate_url = updates.certificate_url;
       if (updates.certificate_number !== undefined) metaUpdates.certificate_number = updates.certificate_number;
+      if (updates.marksheet_id !== undefined) metaUpdates.marksheet_id = updates.marksheet_id;
+      if (updates.recommendation_letter_id !== undefined) metaUpdates.recommendation_letter_id = updates.recommendation_letter_id;
+      if (updates.recommendation_letter_url !== undefined) metaUpdates.recommendation_letter_url = updates.recommendation_letter_url;
 
       if (Object.keys(metaUpdates).length > 0) {
         await adminClient.auth.admin.updateUserById(id, { user_metadata: metaUpdates });
