@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { createHash } from "crypto";
+import { getEnv } from "@/lib/env";
 
 /**
  * PayU Hosted Checkout — server-side hash generation.
@@ -23,8 +24,8 @@ export const generatePayuCheckout = createServerFn({ method: "POST" })
     })
   )
   .handler(async ({ data }) => {
-    const key = process.env.PAYU_MERCHANT_KEY;
-    const salt = process.env.PAYU_MERCHANT_SALT;
+    const key = getEnv("PAYU_MERCHANT_KEY") || process.env.PAYU_MERCHANT_KEY;
+    const salt = getEnv("PAYU_MERCHANT_SALT") || process.env.PAYU_MERCHANT_SALT;
 
     if (!key || !salt) {
       throw new Error("PayU merchant credentials are not configured.");
@@ -35,7 +36,7 @@ export const generatePayuCheckout = createServerFn({ method: "POST" })
     const amount = data.amount.toFixed(2);
 
     // Success / Failure URLs — redirect back to intern dashboard
-    const baseUrl = process.env.VITE_APP_URL || "https://portal.vyntyraconsultancyservices.in";
+    const baseUrl = getEnv("VITE_APP_URL") || process.env.VITE_APP_URL || "https://portal.vyntyraconsultancyservices.in";
     const surl = `${baseUrl}/intern?payment=success&txnid=${txnid}`;
     const furl = `${baseUrl}/intern?payment=failed&txnid=${txnid}`;
 
