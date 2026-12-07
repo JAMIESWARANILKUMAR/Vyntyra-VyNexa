@@ -176,11 +176,20 @@ export const listTeamMembers = createServerFn({ method: "GET" })
           calculatedRole = p.intern_id ? "intern" : "employee";
         }
 
-        const assignedRole = roleMap.get(p.id) || calculatedRole;
+        const roleFromTable = roleMap.get(p.id);
+        const hasEmpId = Boolean(
+          (p.employee_id && String(p.employee_id).toUpperCase().startsWith("EMP")) ||
+          (p.intern_id && String(p.intern_id).toUpperCase().startsWith("EMP"))
+        );
+        const assignedRole =
+          p.role === "employee" || hasEmpId || roleFromTable === "employee"
+            ? "employee"
+            : roleFromTable || calculatedRole;
 
         const email = (p.email || authUser?.email || "").toLowerCase();
         const full_name = p.full_name || authUser?.user_metadata?.full_name || email.split("@")[0];
         const matchedApp = appByEmail.get(email) || appById.get(p.id) || {};
+        const promotedDate = authUser?.user_metadata?.employee_start_date || p.promoted_date || null;
 
         const profilePhoto = p.avatar_url || p.photo_url || p.profile_photo_url || matchedApp.profile_photo_url || null;
 
@@ -201,6 +210,7 @@ export const listTeamMembers = createServerFn({ method: "GET" })
           application_id: matchedApp.id || p.id,
           user_id: p.id,
           role: assignedRole,
+          promoted_date: promotedDate,
           email,
           full_name,
           avatar_url: profilePhoto,
@@ -9364,10 +9374,38 @@ export const promoteInternToEmployee = createServerFn({ method: "POST" })
       .eq("id", data.userId);
     if (updErr) throw new Error(updErr.message);
 
-    // Clear intern_id safely if nullable
+    // Preserve intern_id and all past intern records! Only update role, employee_id, position, department, and record promotion date.
+    const promotedDate = new Date().toISOString().slice(0, 10);
+
     try {
-      await admin.from("profiles").update({ intern_id: null }).eq("id", data.userId);
+      await admin.from("site_settings").upsert(
+        {
+          id: `promotion_${data.userId}`,
+          enabled: true,
+          value: JSON.stringify({
+            user_id: data.userId,
+            intern_id: profile.intern_id || null,
+            employee_id: newEmployeeId,
+            promoted_date: promotedDate,
+            position: updatePayload.position,
+            department: updatePayload.department,
+            corporate_email: corporateEmail,
+          }),
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
     } catch {}
+
+    // Update applications status to hired without touching past internship dates or certificate data
+    if (profile.email) {
+      try {
+        await admin
+          .from("applications")
+          .update({ status: "hired" })
+          .eq("email", String(profile.email).trim().toLowerCase());
+      } catch {}
+    }
 
     // Update user_roles reliably (avoid upsert without unique constraint)
     const { data: existingRoleRows } = await admin
@@ -9392,6 +9430,9 @@ export const promoteInternToEmployee = createServerFn({ method: "POST" })
         user_metadata: {
           role: "employee",
           employee_id: newEmployeeId,
+          intern_id: profile.intern_id || null,
+          employee_start_date: promotedDate,
+          promoted_at: new Date().toISOString(),
           corporate_email: corporateEmail,
         },
       });

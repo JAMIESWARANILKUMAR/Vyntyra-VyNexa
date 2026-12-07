@@ -492,20 +492,29 @@ export function AdminDirectoryOperationsView({
                             {member.full_name || "—"}
                           </h3>
                           <div className="text-[10px] font-mono text-slate-500 truncate">
-                            {member.intern_id || member.employee_id || "ID: UNASSIGNED"}
+                            {member.employee_id && member.intern_id
+                              ? `${member.employee_id} · ${member.intern_id}`
+                              : member.employee_id || member.intern_id || "ID: UNASSIGNED"}
                           </div>
                         </div>
                       </div>
 
-                      <span
-                        className={`text-[9px] px-2 py-0.5 rounded font-mono font-bold uppercase tracking-wider shrink-0 ${
-                          member.role === "employee"
-                            ? "bg-slate-900 text-white"
-                            : "bg-slate-100 text-slate-800 border border-slate-300"
-                        }`}
-                      >
-                        {member.role}
-                      </span>
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <span
+                          className={`text-[9px] px-2 py-0.5 rounded font-mono font-bold uppercase tracking-wider ${
+                            member.role === "employee"
+                              ? "bg-slate-900 text-white"
+                              : "bg-slate-100 text-slate-800 border border-slate-300"
+                          }`}
+                        >
+                          {member.role}
+                        </span>
+                        {member.role === "employee" && member.intern_id && (
+                          <span className="text-[8px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono font-bold uppercase">
+                            Promoted{member.promoted_date ? ` · ${member.promoted_date}` : ""}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     {/* Meta info */}
@@ -602,10 +611,10 @@ export function AdminDirectoryOperationsView({
 
                   {/* Card Actions Footer */}
                   <div
-                    className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2"
+                    className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <Button
                         type="button"
                         size="sm"

@@ -180,8 +180,13 @@ function VerifyPage() {
                   {certificate.fullName}
                 </h3>
                 <p className="text-xs text-muted-foreground font-mono mt-0.5">
-                  ID: {certificate.internId}
+                  Intern ID: {certificate.internId}
                 </p>
+                {certificate.employeeId && (
+                  <p className="text-[11px] text-blue-600 dark:text-blue-400 font-mono font-semibold mt-0.5">
+                    Employee ID: {certificate.employeeId}
+                  </p>
+                )}
                 {certificate.certificateNumber && (
                   <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-mono font-semibold mt-1">
                     Cert: {certificate.certificateNumber}
@@ -248,6 +253,36 @@ function VerifyPage() {
                 </div>
               </div>
             </div>
+
+            {certificate.isPromotedToEmployee && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 dark:bg-emerald-950/30 dark:border-emerald-800 p-4 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                    <Sparkles className="h-4 w-4" />
+                    Internship Completed &amp; Promoted to Full-Time Employee
+                  </div>
+                  {certificate.promotedDate && (
+                    <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white">
+                      Full-Time Since {certificate.promotedDate}
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-slate-700 dark:text-slate-200 pt-1">
+                  <div>
+                    <span className="text-slate-500 block text-[10px] uppercase font-bold">Intern ID (Completed)</span>
+                    <span className="font-mono font-semibold">{certificate.internId}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[10px] uppercase font-bold">Promotional / Employee ID</span>
+                    <span className="font-mono font-bold text-blue-700 dark:text-blue-300">{certificate.employeeId || "Active Employee"}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[10px] uppercase font-bold">Current Position</span>
+                    <span className="font-semibold">{certificate.employeePosition || "Full-Time Employee"}</span>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Actions Section */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-border">

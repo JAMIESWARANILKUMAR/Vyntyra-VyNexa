@@ -159,7 +159,7 @@ export const verifyNocCertificate = createServerFn({ method: "POST" })
     if (!profile && appRecord.email) {
       const { data: profData, error: profSelectErr } = await adminClient
         .from("profiles")
-        .select("id, intern_id, employee_id, start_date, end_date, department, position, avatar_url, certificate_number, certificate_url")
+        .select("id, role, intern_id, employee_id, start_date, end_date, department, position, avatar_url, certificate_number, certificate_url")
         .eq("email", appRecord.email)
         .maybeSingle();
       if (!profSelectErr && profData) {
@@ -180,6 +180,9 @@ export const verifyNocCertificate = createServerFn({ method: "POST" })
     let authMetaMarksheetId: string | null = null;
     let authMetaRecId: string | null = null;
     let authMetaRecUrl: string | null = null;
+    let authMetaEmployeeId: string | null = null;
+    let authMetaEmployeeStartDate: string | null = null;
+    let promoMeta: any = null;
     const targetUserId = profile?.id || (profileRecord?.id) || marksheetRecord?.user_id || null;
     if (targetUserId) {
       try {
@@ -190,9 +193,19 @@ export const verifyNocCertificate = createServerFn({ method: "POST" })
         authMetaMarksheetId = um.marksheet_id || null;
         authMetaRecId = um.recommendation_letter_id || null;
         authMetaRecUrl = um.recommendation_letter_url || null;
+        authMetaEmployeeId = um.employee_id || null;
+        authMetaEmployeeStartDate = um.employee_start_date || null;
       } catch (e) {
         // non-fatal
       }
+      try {
+        const { data: sPromo } = await adminClient
+          .from("site_settings")
+          .select("value")
+          .eq("id", `promotion_${targetUserId}`)
+          .maybeSingle();
+        if (sPromo?.value) promoMeta = JSON.parse(sPromo.value);
+      } catch {}
       if (!marksheetRecord) {
         try {
           const { data: mks2 } = await adminClient
@@ -278,7 +291,11 @@ export const verifyNocCertificate = createServerFn({ method: "POST" })
         status: appRecord.status || "selected",
         issueDate: formattedDate,
         profilePhotoUrl: profile?.avatar_url || appRecord.profile_photo_url || null,
-        internId: profile?.intern_id || profile?.employee_id || `VYNT-08/26-${refId}`,
+        internId: profile?.intern_id || promoMeta?.intern_id || `VYNT-08/26-${refId}`,
+        employeeId: profile?.employee_id || promoMeta?.employee_id || authMetaEmployeeId || null,
+        isPromotedToEmployee: Boolean(profile?.role === "employee" || profile?.employee_id || promoMeta?.employee_id || authMetaEmployeeId),
+        promotedDate: promoMeta?.promoted_date || authMetaEmployeeStartDate || null,
+        employeePosition: promoMeta?.position || (profile?.role === "employee" ? profile?.position : null) || null,
         startDate: profile?.start_date || formattedDate,
         endDate: profile?.end_date || "3 Months Duration",
         pdfUrl: nocPdfUrl,
