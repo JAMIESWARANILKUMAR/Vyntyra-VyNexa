@@ -539,8 +539,8 @@ export function AdminDirectoryOperationsView({
                       </div>
                     </div>
 
-                    {/* Mentor badge for Interns */}
-                    {member.role === "intern" && (
+                    {/* Mentor badge for Interns & Promoted Employees */}
+                    {(member.role === "intern" || Boolean(member.intern_id || member.certificate_url || member.certificate_number)) && (
                       <div className="p-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] flex items-center justify-between">
                         <span className="text-slate-500 font-mono text-[10px] uppercase">Assigned Mentor</span>
                         <span className="font-semibold text-slate-900 truncate max-w-[150px]">
@@ -549,8 +549,8 @@ export function AdminDirectoryOperationsView({
                       </div>
                     )}
 
-                    {/* Fee Status Chips for Interns */}
-                    {member.role === "intern" && (
+                    {/* Fee & Certificate Status Chips for Interns & Promoted Employees */}
+                    {(member.role === "intern" || Boolean(member.intern_id || member.certificate_url || member.certificate_number)) && (
                       <div className="flex flex-wrap items-center gap-1.5 pt-1">
                         {member.exam_fee_paid ? (
                           <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-900 text-white flex items-center gap-1 shadow-xs">
@@ -655,7 +655,7 @@ export function AdminDirectoryOperationsView({
                         </Button>
                       )}
 
-                      {member.role === "intern" && (
+                      {(member.role === "intern" || Boolean(member.intern_id || member.certificate_url || member.certificate_number)) && (
                         <Button
                           type="button"
                           variant="outline"
