@@ -101,7 +101,11 @@ export const revokeUser = createServerFn({ method: "POST" })
 
 export const listTeamMembers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => {
+  .inputValidator(z.object({ forceRefresh: z.boolean().optional() }).optional())
+  .handler(async ({ data }) => {
+    if (data?.forceRefresh) {
+      invalidateCache("team_members");
+    }
     return getOrSetCache("team_members", 30000, async () => {
       const adminClient = getAdminClient();
       async function getValidUrl(url: string | null, client: any) {
@@ -2943,6 +2947,8 @@ const profileUpdateSchema = z.object({
   phone_number: z.string().optional().nullable(),
   address: z.string().optional().nullable(),
   intern_id: z.string().optional().nullable(),
+  employee_id: z.string().optional().nullable(),
+  role: z.enum(["intern", "employee", "admin", "super_admin"]).optional().nullable(),
   start_date: z.string().optional().nullable(),
   end_date: z.string().optional().nullable(),
   offer_letter_url: z.string().optional().nullable(),
@@ -3467,11 +3473,34 @@ export const updateUserProfile = createServerFn({ method: "POST" })
       if (updates.recommendation_letter_id !== undefined) metaUpdates.recommendation_letter_id = updates.recommendation_letter_id;
       if (updates.recommendation_letter_url !== undefined) metaUpdates.recommendation_letter_url = updates.recommendation_letter_url;
 
-      if (Object.keys(metaUpdates).length > 0) {
+      if (Object.keys(metaUpdates).length > 0 || updates.role) {
+        if (updates.role) metaUpdates.role = updates.role;
         await adminClient.auth.admin.updateUserById(id, { user_metadata: metaUpdates });
       }
     } catch (authMetaErr) {
       console.warn("Auth user metadata sync error (non-fatal):", authMetaErr);
+    }
+
+    // Sync user_roles table if role was updated
+    if (updates.role) {
+      try {
+        const { data: existingRoleRows } = await adminClient
+          .from("user_roles")
+          .select("id")
+          .eq("user_id", id);
+        if (existingRoleRows && existingRoleRows.length > 0) {
+          await adminClient
+            .from("user_roles")
+            .update({ role: updates.role })
+            .eq("user_id", id);
+        } else {
+          await adminClient
+            .from("user_roles")
+            .insert({ user_id: id, role: updates.role });
+        }
+      } catch (roleSyncErr) {
+        console.warn("user_roles sync error:", roleSyncErr);
+      }
     }
 
     // 3. Two-way sync to applications table by email
@@ -9321,7 +9350,6 @@ export const promoteInternToEmployee = createServerFn({ method: "POST" })
     const updatePayload: Record<string, any> = {
       role: "employee",
       employee_id: newEmployeeId,
-      intern_id: null,
       position: data.position?.trim() || "Full-Time Employee",
       department: data.department?.trim() || profile.department || "Engineering & Operations",
       updated_at: new Date().toISOString(),
@@ -9336,11 +9364,28 @@ export const promoteInternToEmployee = createServerFn({ method: "POST" })
       .eq("id", data.userId);
     if (updErr) throw new Error(updErr.message);
 
+    // Clear intern_id safely if nullable
     try {
-      await admin
-        .from("user_roles")
-        .upsert({ user_id: data.userId, role: "employee" }, { onConflict: "user_id" });
+      await admin.from("profiles").update({ intern_id: null }).eq("id", data.userId);
     } catch {}
+
+    // Update user_roles reliably (avoid upsert without unique constraint)
+    const { data: existingRoleRows } = await admin
+      .from("user_roles")
+      .select("id")
+      .eq("user_id", data.userId);
+    if (existingRoleRows && existingRoleRows.length > 0) {
+      const { error: roleUpdErr } = await admin
+        .from("user_roles")
+        .update({ role: "employee" })
+        .eq("user_id", data.userId);
+      if (roleUpdErr) throw new Error(roleUpdErr.message);
+    } else {
+      const { error: roleInsErr } = await admin
+        .from("user_roles")
+        .insert({ user_id: data.userId, role: "employee" });
+      if (roleInsErr) throw new Error(roleInsErr.message);
+    }
 
     try {
       await admin.auth.admin.updateUserById(data.userId, {
@@ -9362,36 +9407,85 @@ export const promoteInternToEmployee = createServerFn({ method: "POST" })
       });
     } catch {}
 
-    if (data.sendEmail !== false && profile.email) {
+    if (data.sendEmail !== false) {
       try {
         const apiKey = getEnv("RESEND_API_KEY");
         if (apiKey) {
           const resend = new Resend(apiKey);
-          await resend.emails.send({
-            from: "Vyntyra HR Directorate <hr@vyntyraconsultancyservices.in>",
-            to: [profile.email],
-            subject: `Congratulations ${rawName}! Promoted to Full-Time Employee (${newEmployeeId})`,
-            html: `<div style="font-family:'Segoe UI',Arial,sans-serif;max-width:620px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;background:#ffffff;color:#0f172a;">
-              <div style="background:#0f172a;color:#ffffff;padding:18px 24px;border-radius:8px;margin-bottom:20px;">
-                <div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#94a3b8;font-weight:700;">Vyntyra Consultancy Services · HR Promotion Notice</div>
-                <h2 style="margin:6px 0 0 0;font-size:20px;">Welcome to Full-Time Employment!</h2>
-              </div>
-              <p>Dear <strong>${rawName}</strong>,</p>
-              <p>We are delighted to inform you that your internship has been officially upgraded to a <strong>Full-Time Employee</strong> position at <strong>Vyntyra Consultancy Services</strong>.</p>
-              <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #059669;border-radius:8px;padding:14px 18px;margin:18px 0;">
-                <div><strong>Employee ID:</strong> ${newEmployeeId}</div>
-                <div><strong>Position:</strong> ${updatePayload.position}</div>
-                <div><strong>Department:</strong> ${updatePayload.department}</div>
-                <div><strong>Dedicated Corporate Mail:</strong> ${corporateEmail}</div>
-              </div>
-              <p>Your portal has been switched automatically to the <strong>Employee Dashboard</strong>, where you can manage tasks, mentor interns, and send official emails using <strong>${corporateEmail}</strong>.</p>
-              <p style="margin:22px 0;">
-                <a href="https://portal.vyntyraconsultancyservices.in/employee" style="display:inline-block;background:#0f172a;color:#ffffff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:700;font-size:14px;">Open Employee Dashboard &rarr;</a>
-              </p>
-            </div>`,
-          });
+
+          // 1. Send email to respective promoted intern
+          if (profile.email) {
+            await resend.emails.send({
+              from: "Vyntyra HR Directorate <hr@vyntyraconsultancyservices.in>",
+              to: [profile.email],
+              subject: `Congratulations ${rawName}! Promoted to Full-Time Employee (${newEmployeeId})`,
+              html: `<div style="font-family:'Segoe UI',Arial,sans-serif;max-width:620px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;background:#ffffff;color:#0f172a;">
+                <div style="background:#0f172a;color:#ffffff;padding:18px 24px;border-radius:8px;margin-bottom:20px;">
+                  <div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#94a3b8;font-weight:700;">Vyntyra Consultancy Services · HR Promotion Notice</div>
+                  <h2 style="margin:6px 0 0 0;font-size:20px;">Welcome to Full-Time Employment!</h2>
+                </div>
+                <p>Dear <strong>${rawName}</strong>,</p>
+                <p>We are delighted to inform you that your internship has been officially upgraded to a <strong>Full-Time Employee</strong> position at <strong>Vyntyra Consultancy Services</strong>.</p>
+                <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #059669;border-radius:8px;padding:14px 18px;margin:18px 0;">
+                  <div><strong>Employee ID:</strong> ${newEmployeeId}</div>
+                  <div><strong>Position:</strong> ${updatePayload.position}</div>
+                  <div><strong>Department:</strong> ${updatePayload.department}</div>
+                  <div><strong>Dedicated Corporate Mail:</strong> ${corporateEmail}</div>
+                </div>
+                <p>Your portal has been switched automatically to the <strong>Employee Dashboard</strong>, where you can manage tasks, mentor interns, and send official emails using <strong>${corporateEmail}</strong>.</p>
+                <p style="margin:22px 0;">
+                  <a href="https://portal.vyntyraconsultancyservices.in/employee" style="display:inline-block;background:#0f172a;color:#ffffff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:700;font-size:14px;">Open Employee Dashboard &rarr;</a>
+                </p>
+              </div>`,
+            });
+          }
+
+          // 2. Send promotion confirmation email to Main Administrator(s)
+          const adminEmailSet = new Set<string>([
+            "hr@vyntyraconsultancyservices.in",
+            "jamianil37@gmail.com",
+          ]);
+          try {
+            const { data: adminProfs } = await admin
+              .from("profiles")
+              .select("email, role")
+              .in("role", ["admin", "super_admin"]);
+            for (const ap of adminProfs || []) {
+              if (ap.email) adminEmailSet.add(String(ap.email).trim().toLowerCase());
+            }
+          } catch {}
+
+          const adminRecipients = Array.from(adminEmailSet).filter(
+            (e) => e && e !== String(profile.email || "").trim().toLowerCase()
+          );
+          if (adminRecipients.length > 0) {
+            await resend.emails.send({
+              from: "Vyntyra HR Automation <hr@vyntyraconsultancyservices.in>",
+              to: adminRecipients,
+              subject: `[Admin Notice] ${rawName} Promoted to Full-Time Employee (${newEmployeeId})`,
+              html: `<div style="font-family:'Segoe UI',Arial,sans-serif;max-width:620px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;background:#ffffff;color:#0f172a;">
+                <div style="background:#0f172a;color:#ffffff;padding:18px 24px;border-radius:8px;margin-bottom:20px;">
+                  <div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#94a3b8;font-weight:700;">Vyntyra Super Admin · Promotion Audit</div>
+                  <h2 style="margin:6px 0 0 0;font-size:19px;">Intern Promoted to Full-Time Employee</h2>
+                </div>
+                <p>Dear Administrator,</p>
+                <p><strong>${rawName}</strong> (${profile.email || "No email"}) has been officially promoted from Intern to <strong>Full-Time Employee</strong> in the Project VyNexa database.</p>
+                <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #1d4ed8;border-radius:8px;padding:14px 18px;margin:18px 0;">
+                  <div><strong>Employee Name:</strong> ${rawName}</div>
+                  <div><strong>Employee ID:</strong> ${newEmployeeId}</div>
+                  <div><strong>Position:</strong> ${updatePayload.position}</div>
+                  <div><strong>Department:</strong> ${updatePayload.department}</div>
+                  <div><strong>Corporate Mail Provisioned:</strong> ${corporateEmail}</div>
+                  <div><strong>Promoted At:</strong> ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</div>
+                </div>
+                <p style="font-size:12px;color:#64748b;">Both the database role and user dashboard access have been switched to the Employee Dashboard.</p>
+              </div>`,
+            });
+          }
         }
-      } catch {}
+      } catch (mailErr) {
+        console.warn("Promotion email dispatch error (non-fatal):", mailErr);
+      }
     }
 
     invalidateCache("team_members");

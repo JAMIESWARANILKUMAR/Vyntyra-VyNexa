@@ -32,7 +32,7 @@ interface AdminDirectoryOperationsViewProps {
   team: any[];
   isLoading: boolean;
   isError: boolean;
-  onRefresh: () => void;
+  onRefresh: () => Promise<void> | void;
   onAddMember: () => void;
   onSelectUser: (user: any) => void;
   onResetPassword: (user: any) => void;
@@ -74,7 +74,7 @@ export function AdminDirectoryOperationsView({
         `${res.full_name} promoted to Full-Time Employee (${res.employee_id}) · Mail: ${res.corporate_email}`
       );
       setPromoteTargetId("");
-      onRefresh();
+      await onRefresh();
     } catch (err: any) {
       toast.dismiss(tId);
       toast.error(err?.message || "Failed to promote intern");

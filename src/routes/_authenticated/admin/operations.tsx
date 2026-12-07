@@ -1705,9 +1705,20 @@ function OperationsDashboard() {
         {activeTab === "directory" && (
           <AdminDirectoryOperationsView
             team={team}
-            isLoading={teamQ.isLoading}
+            isLoading={teamQ.isLoading || teamQ.isFetching}
             isError={teamQ.isError}
-            onRefresh={() => teamQ.refetch()}
+            onRefresh={async () => {
+              const tId = toast.loading("Syncing directory with database...");
+              try {
+                const fresh = await fetchTeamMembers({ data: { forceRefresh: true } });
+                qc.setQueryData(["team-members"], fresh);
+                toast.dismiss(tId);
+                toast.success("Directory synced with database!");
+              } catch (err: any) {
+                toast.dismiss(tId);
+                toast.error(err?.message || "Failed to sync directory");
+              }
+            }}
             onAddMember={() => setProvisionOpen(true)}
             onSelectUser={(u) => setSelectedUser(u)}
             onResetPassword={(user) => {
@@ -3728,6 +3739,8 @@ function UserProfileDialog({ user, open, onOpenChange, doUpdateProfile, doGetUpl
         phone_number: cleanValue(form.phone_number || form.phone),
         address: cleanValue(form.address),
         intern_id: cleanValue(form.intern_id),
+        employee_id: cleanValue(form.role === "employee" ? (form.employee_id || (form.intern_id && String(form.intern_id).toUpperCase().startsWith("EMP") ? form.intern_id : `EMP-VYN-${new Date().getFullYear()}-${String(user.id).slice(0, 4).toUpperCase()}`)) : form.employee_id),
+        role: form.role || user.role,
         position: cleanValue(form.position),
         department: cleanValue(form.department),
         mentor_id: form.mentor_id === "none" ? null : (form.mentor_id || null),
@@ -3758,7 +3771,12 @@ function UserProfileDialog({ user, open, onOpenChange, doUpdateProfile, doGetUpl
         urgent_popup_message: cleanValue(form.urgent_popup_message),
       } });
       toast.success("Profile & assignments updated successfully");
-      qc.invalidateQueries({ queryKey: ["team-members"] });
+      try {
+        const freshTeam = await listTeamMembers({ data: { forceRefresh: true } });
+        qc.setQueryData(["team-members"], freshTeam);
+      } catch {
+        qc.invalidateQueries({ queryKey: ["team-members"] });
+      }
       qc.invalidateQueries({ queryKey: ["intern-mentor"] });
       qc.invalidateQueries({ queryKey: ["all-interns-fee-status"] });
       qc.invalidateQueries({ queryKey: ["profile"] });
@@ -3892,7 +3910,19 @@ function UserProfileDialog({ user, open, onOpenChange, doUpdateProfile, doGetUpl
              <div className="space-y-1.5"><Label>Full Name</Label><Input value={form.full_name || ""} onChange={e => setForm({...form, full_name: e.target.value})} /></div>
              <div className="space-y-1.5"><Label>Phone</Label><Input value={form.phone || form.phone_number || ""} onChange={e => setForm({...form, phone: e.target.value, phone_number: e.target.value})} /></div>
              <div className="col-span-2 space-y-1.5"><Label>Address</Label><Input value={form.address || ""} onChange={e => setForm({...form, address: e.target.value})} /></div>
-             <div className="space-y-1.5"><Label>{user.role === "employee" ? "Employee ID" : "Intern ID"}</Label><Input value={form.intern_id || ""} onChange={e => setForm({...form, intern_id: e.target.value})} /></div>
+             <div className="space-y-1.5"><Label>{(form.role || user.role) === "employee" ? "Employee ID" : "Intern ID"}</Label><Input value={(form.role === "employee" ? (form.employee_id || form.intern_id) : form.intern_id) || ""} onChange={e => setForm({...form, intern_id: e.target.value, ...(form.role === "employee" ? { employee_id: e.target.value } : {})})} /></div>
+             <div className="space-y-1.5">
+               <Label>Portal Role</Label>
+               <Select value={form.role || user.role || "intern"} onValueChange={(val) => setForm({ ...form, role: val })}>
+                 <SelectTrigger className="h-9 bg-slate-50 border-slate-200">
+                   <SelectValue placeholder="Select role" />
+                 </SelectTrigger>
+                 <SelectContent>
+                   <SelectItem value="intern">Intern (Intern Dashboard)</SelectItem>
+                   <SelectItem value="employee">Full-Time Employee (Employee Dashboard)</SelectItem>
+                 </SelectContent>
+               </Select>
+             </div>
              <div className="space-y-1.5"><Label>Position / Specialization Track</Label><Input value={form.position || ""} onChange={e => setForm({...form, position: e.target.value})} placeholder="e.g. Full Stack Web Development" /></div>
              
              {user.role === "intern" && (
