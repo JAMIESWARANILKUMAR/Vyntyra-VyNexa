@@ -9616,3 +9616,63 @@ export const sendEmployeeDirectEmail = createServerFn({ method: "POST" })
 
     return { ok: true, fromEmail };
   });
+
+export const sendPromotedInternCampaignEmail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    z.object({
+      toEmail: z.string().email(),
+      toName: z.string().min(1),
+      senderEmail: z.string().email().optional(),
+      senderName: z.string().optional(),
+      subject: z.string().min(1),
+      htmlBody: z.string().min(1),
+    })
+  )
+  .handler(async ({ data }) => {
+    const apiKey = getEnv("RESEND_API_KEY");
+    if (!apiKey) {
+      throw new Error("RESEND_API_KEY is not configured on the server.");
+    }
+
+    const fromEmail = data.senderEmail?.trim() || "hr@vyntyraconsultancyservices.in";
+    const fromName = data.senderName?.trim() || "Vyntyra HR Directorate";
+    const resend = new Resend(apiKey);
+
+    const { error } = await resend.emails.send({
+      from: `${fromName} <${fromEmail}>`,
+      replyTo: fromEmail,
+      to: [data.toEmail.trim()],
+      subject: data.subject.trim(),
+      html: `<div style="font-family:'Segoe UI',Arial,sans-serif;max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;color:#0f172a;">
+        <div style="background:linear-gradient(135deg,#0f172a 0%,#065f46 100%);color:#ffffff;padding:22px 26px;">
+          <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#a7f3d0;font-weight:700;">Vyntyra Consultancy Services · Official Career Milestone</div>
+          <div style="font-size:20px;font-weight:800;margin-top:6px;">${data.subject.trim()}</div>
+        </div>
+        <div style="padding:26px;font-size:14px;line-height:1.65;color:#1e293b;">
+          ${data.htmlBody}
+        </div>
+        <div style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:14px 26px;font-size:11px;color:#64748b;text-align:center;">
+          Vyntyra Consultancy Services · Project VyNexa · Dwaraka Nagar, Visakhapatnam - 530016, AP, India
+        </div>
+      </div>`,
+    });
+
+    if (error) {
+      throw new Error(error.message || "Failed to send campaign email via Resend");
+    }
+
+    try {
+      const admin = getAdminClient();
+      await admin.from("automated_emails_log").insert({
+        recipient_email: data.toEmail.trim(),
+        recipient_name: data.toName.trim(),
+        email_type: "promoted_intern_congratulations",
+        subject: data.subject.trim(),
+        status: "sent",
+        provider: "resend",
+      });
+    } catch {}
+
+    return { ok: true };
+  });

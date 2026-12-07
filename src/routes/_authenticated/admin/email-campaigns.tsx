@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { 
-  Mail, ArrowLeft, Sparkles, MessageSquare
+  Mail, ArrowLeft, Sparkles, MessageSquare, Award
 } from "lucide-react";
 import { 
   listAutomatedEmailLogs, 
@@ -12,6 +12,7 @@ import {
 } from "@/lib/operations.functions";
 import EmailAutomationHub from "@/components/email-automation-hub";
 import { AdminAmbassadorCampaign } from "@/components/admin-ambassador-campaign";
+import { AdminPromotedInternCampaign } from "@/components/admin-promoted-intern-campaign";
 
 export const Route = createFileRoute("/_authenticated/admin/email-campaigns")({
   component: EmailCampaignsPage,
@@ -23,7 +24,7 @@ export function EmailCampaignsPage({ embedded = false }: { embedded?: boolean })
   const doDeleteAutomatedEmailLog = useServerFn(deleteAutomatedEmailLog);
   const doSendPromotionalEmail = useServerFn(sendPromotionalInternshipEmail);
 
-  const [activeTab, setActiveTab] = useState<"ambassador" | "standard">("ambassador");
+  const [activeTab, setActiveTab] = useState<"ambassador" | "standard" | "promoted">("ambassador");
 
   const emailLogsQ = useQuery({
     queryKey: ["admin-automated-email-logs"],
@@ -70,6 +71,16 @@ export function EmailCampaignsPage({ embedded = false }: { embedded?: boolean })
             >
               <Mail className="h-3.5 w-3.5" /> General Internship Engine
             </button>
+            <button
+              onClick={() => setActiveTab("promoted")}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                activeTab === "promoted"
+                  ? "bg-emerald-600 text-white shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Award className="h-3.5 w-3.5" /> Promoted Interns
+            </button>
           </div>
         </header>
       )}
@@ -104,6 +115,16 @@ export function EmailCampaignsPage({ embedded = false }: { embedded?: boolean })
             >
               <Mail className="h-3.5 w-3.5" /> General Internship Engine
             </button>
+            <button
+              onClick={() => setActiveTab("promoted")}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
+                activeTab === "promoted"
+                  ? "bg-emerald-600 text-white shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Award className="h-3.5 w-3.5" /> Promoted Interns
+            </button>
           </div>
         </div>
       )}
@@ -111,6 +132,8 @@ export function EmailCampaignsPage({ embedded = false }: { embedded?: boolean })
       <main className={embedded ? "w-full" : "flex-1 p-6 overflow-y-auto w-full max-w-7xl mx-auto"}>
         {activeTab === "ambassador" ? (
           <AdminAmbassadorCampaign />
+        ) : activeTab === "promoted" ? (
+          <AdminPromotedInternCampaign />
         ) : (
           <EmailAutomationHub 
             emailLogsQ={emailLogsQ} 
