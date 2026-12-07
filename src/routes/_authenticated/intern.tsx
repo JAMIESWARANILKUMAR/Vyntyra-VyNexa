@@ -633,9 +633,9 @@ function InternDashboard() {
   useEffect(() => {
     if (profile?.role === "employee") {
       toast.success("Congratulations! You have been promoted to Full-Time Employee. Switching to Employee Dashboard...");
-      navigate({ to: "/employee" });
+      window.location.assign("/employee");
     }
-  }, [profile?.role, navigate]);
+  }, [profile?.role]);
   const isFeePaymentPending = Boolean(profile?.fee_payment_scheduled && !profile?.exam_fee_paid && !profile?.is_fee_exempted);
   const doDismissUrgentPopup = useServerFn(dismissUrgentPopup);
   const [isDismissingPopup, setIsDismissingPopup] = useState(false);
