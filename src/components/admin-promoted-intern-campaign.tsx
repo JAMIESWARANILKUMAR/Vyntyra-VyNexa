@@ -134,6 +134,7 @@ export function AdminPromotedInternCampaign() {
     setProgress({ sent: 0, total: targets.length });
     let okCount = 0;
     let failCount = 0;
+    let lastErr = "";
 
     for (let i = 0; i < targets.length; i++) {
       const m = targets[i];
@@ -149,8 +150,9 @@ export function AdminPromotedInternCampaign() {
           },
         });
         okCount++;
-      } catch {
+      } catch (err: any) {
         failCount++;
+        lastErr = err?.message || String(err);
       }
       setProgress({ sent: i + 1, total: targets.length });
     }
@@ -161,7 +163,7 @@ export function AdminPromotedInternCampaign() {
       toast.success(`Sent ${okCount} congratulations email(s) successfully!`);
     }
     if (failCount > 0) {
-      toast.error(`${failCount} email(s) failed to send.`);
+      toast.error(`${failCount} email(s) failed to send${lastErr ? `: ${lastErr}` : "."}`);
     }
   };
 
