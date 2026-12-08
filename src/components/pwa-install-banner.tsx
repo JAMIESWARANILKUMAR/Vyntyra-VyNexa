@@ -23,8 +23,10 @@ export function PwaInstallBanner({
   const [show, setShow] = useState(false);
 
   useEffect(() => {
-    const dismissed = localStorage.getItem(dismissKey);
-    if (dismissed) return;
+    try {
+      const dismissed = window.localStorage.getItem(dismissKey);
+      if (dismissed) return;
+    } catch {}
 
     // Check if already installed (standalone mode)
     const isStandalone = window.matchMedia("(display-mode: standalone)").matches
@@ -46,14 +48,14 @@ export function PwaInstallBanner({
     await deferredPrompt.prompt();
     const { outcome } = await deferredPrompt.userChoice;
     if (outcome === "accepted") {
-      localStorage.setItem(dismissKey, "true");
+      try { window.localStorage.setItem(dismissKey, "true"); } catch {}
     }
     setShow(false);
     setDeferredPrompt(null);
   }
 
   function handleDismiss() {
-    localStorage.setItem(dismissKey, "true");
+    try { window.localStorage.setItem(dismissKey, "true"); } catch {}
     setShow(false);
   }
 

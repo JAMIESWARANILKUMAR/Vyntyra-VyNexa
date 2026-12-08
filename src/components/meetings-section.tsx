@@ -332,9 +332,11 @@ _Please join 5 minutes prior to the scheduled start time._
               size="sm"
               disabled={!state.enabled}
               onClick={() => {
-                const countKey = `meeting-join-count-${meeting.id}`;
-                const currentCount = parseInt(localStorage.getItem(countKey) || "0", 10);
-                localStorage.setItem(countKey, (currentCount + 1).toString());
+                try {
+                  const countKey = `meeting-join-count-${meeting.id}`;
+                  const currentCount = parseInt(window.localStorage.getItem(countKey) || "0", 10);
+                  window.localStorage.setItem(countKey, (currentCount + 1).toString());
+                } catch {}
                 setState(getJoinButtonState(scheduledTime, meeting.id));
                 onJoin(meeting.id, meeting.meeting_link);
               }}

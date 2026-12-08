@@ -77,10 +77,10 @@ export function IntegratedChromeBrowser() {
 
   // Background Customization State
   const [wallpaperUrl, setWallpaperUrl] = useState<string>(() => {
-    return localStorage.getItem("vynexa-search-bg-v4") || PRESET_WALLPAPERS[0].url;
+    try { return window.localStorage.getItem("vynexa-search-bg-v4") || PRESET_WALLPAPERS[0].url; } catch { return PRESET_WALLPAPERS[0].url; }
   });
   const [wallpaperOpacity, setWallpaperOpacity] = useState<number>(() => {
-    return parseFloat(localStorage.getItem("vynexa-search-bg-op-v4") || "0.45");
+    try { return parseFloat(window.localStorage.getItem("vynexa-search-bg-op-v4") || "0.45"); } catch { return 0.45; }
   });
   const [showWallpaperModal, setShowWallpaperModal] = useState(false);
   const [customBgInput, setCustomBgInput] = useState("");

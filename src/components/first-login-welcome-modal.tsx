@@ -26,18 +26,22 @@ export function FirstLoginWelcomeModal({ user, mustChangePassword }: FirstLoginW
     if (!user || !user.id) return;
     // Do NOT show welcome modal if intern must change their password first
     if (mustChangePassword) return;
-    const storageKey = `vy_first_login_seen_${user.id}`;
-    const alreadySeen = localStorage.getItem(storageKey);
+    try {
+      const storageKey = `vy_first_login_seen_${user.id}`;
+      const alreadySeen = window.localStorage.getItem(storageKey);
 
-    if (!alreadySeen) {
-      // Show modal on first time login
-      setOpen(true);
-    }
+      if (!alreadySeen) {
+        // Show modal on first time login
+        setOpen(true);
+      }
+    } catch {}
   }, [user, mustChangePassword]);
 
   const handleClose = () => {
     if (user?.id) {
-      localStorage.setItem(`vy_first_login_seen_${user.id}`, "true");
+      try {
+        window.localStorage.setItem(`vy_first_login_seen_${user.id}`, "true");
+      } catch {}
     }
     setOpen(false);
   };
