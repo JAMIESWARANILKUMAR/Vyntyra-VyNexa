@@ -97,7 +97,7 @@ export function InternChatView({
   const messagesQuery = useQuery({
     queryKey: ["chat-messages", activeRoomId],
     queryFn: () => fetchMessages({ data: { roomId: activeRoomId, limit: 100 } }),
-    refetchInterval: 10000,
+    refetchInterval: 4000,
     enabled: Boolean(activeRoomId)
   });
   const messages: ChatMessage[] = messagesQuery.data || [];
@@ -177,6 +177,14 @@ export function InternChatView({
             internName: currentUserName
           }
         });
+        if (res.userMessage || res.aiMessage) {
+          qc.setQueryData(["chat-messages", activeRoomId], (old: ChatMessage[] = []) => {
+            const next = [...old];
+            if (res.userMessage && !next.some((m) => m.id === res.userMessage.id)) next.push(res.userMessage);
+            if (res.aiMessage && !next.some((m) => m.id === res.aiMessage.id)) next.push(res.aiMessage);
+            return next;
+          });
+        }
         qc.invalidateQueries({ queryKey: ["chat-messages", activeRoomId] });
       } catch (err: any) {
         toast.error(err.message || "AI was unable to answer");
@@ -208,6 +216,12 @@ export function InternChatView({
           icon: <AlertTriangle className="h-5 w-5 text-slate-900" />
         });
       } else {
+        if (res.message) {
+          qc.setQueryData(["chat-messages", activeRoomId], (old: ChatMessage[] = []) => [
+            ...old.filter((m) => m.id !== res.message.id),
+            res.message,
+          ]);
+        }
         qc.invalidateQueries({ queryKey: ["chat-messages", activeRoomId] });
       }
     } catch (err: any) {

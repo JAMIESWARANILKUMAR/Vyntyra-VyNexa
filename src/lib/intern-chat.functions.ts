@@ -469,8 +469,47 @@ export const getOrCreateRoomFn = createServerFn({ method: "POST" })
   });
 
 // ═══════════════════════════════════════════════════════════════════
-// 3. GET MESSAGES FOR A ROOM
+// 3. GET MESSAGES FOR A ROOM (D1 + SUPABASE PERSISTENCE FALLBACK)
 // ═══════════════════════════════════════════════════════════════════
+
+async function readSupabaseRoomMessages(roomId: string, limit: number): Promise<ChatMessage[]> {
+  try {
+    const admin = getAdminClient();
+    const { data: row } = await admin
+      .from("site_settings")
+      .select("value")
+      .eq("id", `chat_room_${roomId}`)
+      .maybeSingle();
+    if (row?.value) {
+      const parsed = JSON.parse(row.value);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((m: any) => !m?.is_deleted).slice(-limit);
+      }
+    }
+  } catch (err) {
+    console.warn("[readSupabaseRoomMessages] error:", err);
+  }
+  return [];
+}
+
+async function appendSupabaseRoomMessage(roomId: string, msg: ChatMessage): Promise<void> {
+  try {
+    const admin = getAdminClient();
+    const existing = await readSupabaseRoomMessages(roomId, 200);
+    const updated = [...existing.filter((m) => m.id !== msg.id), msg].slice(-200);
+    await admin.from("site_settings").upsert(
+      {
+        id: `chat_room_${roomId}`,
+        enabled: true,
+        value: JSON.stringify(updated),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "id" }
+    );
+  } catch (err) {
+    console.warn("[appendSupabaseRoomMessage] error:", err);
+  }
+}
 
 export const getChatMessagesFn = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({
@@ -513,7 +552,13 @@ export const getChatMessagesFn = createServerFn({ method: "GET" })
       }
     }
 
-    // Return in-memory messages for this room
+    // Read persistent messages from Supabase Postgres (works across all Worker isolates)
+    const sbMessages = await readSupabaseRoomMessages(data.roomId, data.limit);
+    if (sbMessages.length > 0) {
+      return sbMessages;
+    }
+
+    // Fallback to in-memory messages for this room
     return memoryMessages
       .filter(m => m.room_id === data.roomId && !m.is_deleted)
       .slice(-data.limit);
@@ -607,6 +652,9 @@ export const sendChatMessageFn = createServerFn({ method: "POST" })
     };
 
     memoryMessages.push(newMsg);
+
+    // Always persist to Supabase so messages survive across Cloudflare Worker isolates
+    await appendSupabaseRoomMessage(data.roomId, newMsg);
 
     // Update room last message in memory
     const existingRoom = memoryRooms.get(data.roomId);
@@ -748,6 +796,8 @@ Guidelines:
         created_at: new Date().toISOString()
       };
       memoryMessages.push(aiMsg);
+      await appendSupabaseRoomMessage(aiRoomId, userMsg);
+      await appendSupabaseRoomMessage(aiRoomId, aiMsg);
 
       return {
         success: true,
@@ -780,6 +830,8 @@ Guidelines:
         created_at: new Date().toISOString()
       };
       memoryMessages.push(aiMsg);
+      await appendSupabaseRoomMessage(aiRoomId, userMsg);
+      await appendSupabaseRoomMessage(aiRoomId, aiMsg);
 
       return {
         success: true,
