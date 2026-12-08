@@ -269,22 +269,30 @@ function InternDashboard() {
   const [feedback, setFeedback] = useState("");
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedInvite, setCopiedInvite] = useState(false);
-  const [showReferralPopup, setShowReferralPopup] = useState(() => localStorage.getItem("dismissed-referral-popup") !== "true");
+  const [showReferralPopup, setShowReferralPopup] = useState(() => {
+    try {
+      return window.localStorage.getItem("dismissed-referral-popup") !== "true";
+    } catch {
+      return true;
+    }
+  });
   const [viewingDoc, setViewingDoc] = useState<{ url: string; title: string } | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   useEffect(() => {
-    if (localStorage.getItem("cbt-extension-notified") !== "true") {
-      setTimeout(() => {
-        toast("NEW EXTENSION ADDED", {
-          description: "AI CBT Exams is now available in your dashboard! Check the Connect & Support section.",
-          duration: 8000,
-          icon: <BrainCircuit className="h-5 w-5 text-slate-800" />
-        });
-        localStorage.setItem("cbt-extension-notified", "true");
-      }, 1500);
-    }
+    try {
+      if (window.localStorage.getItem("cbt-extension-notified") !== "true") {
+        setTimeout(() => {
+          toast("NEW EXTENSION ADDED", {
+            description: "AI CBT Exams is now available in your dashboard! Check the Connect & Support section.",
+            duration: 8000,
+            icon: <BrainCircuit className="h-5 w-5 text-slate-800" />
+          });
+          try { window.localStorage.setItem("cbt-extension-notified", "true"); } catch {}
+        }, 1500);
+      }
+    } catch {}
   }, []);
 
 
@@ -3546,8 +3554,14 @@ function InternDashboard() {
                                   <Video className="h-3.5 w-3.5" /> 📹 Join Task Meet
                                 </a>
                               )}
-                              {(task.task_file_url || task.project_requirements) && (
-                                <a href={task.task_file_url || task.project_requirements} target="_blank" rel="noreferrer" className="flex items-center gap-2 bg-slate-900 hover:from-emerald-600 hover:to-emerald-600 text-white text-xs font-black px-4 py-2 rounded-xl shadow-md transition-all cursor-pointer">
+                              {(task.task_file_url || (task.project_requirements && String(task.project_requirements).trim().startsWith("http"))) && (
+                                <a
+                                  href={task.task_file_url || task.project_requirements}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  download
+                                  className="flex items-center gap-2 bg-slate-900 hover:bg-emerald-600 text-white text-xs font-black px-4 py-2 rounded-xl shadow-md transition-all cursor-pointer"
+                                >
                                   <FolderOpen className="h-3.5 w-3.5" /> Project Files
                                 </a>
                               )}
@@ -5508,9 +5522,11 @@ function InternDashboard() {
                       disabled={!state.enabled}
                       className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
                       onClick={() => {
-                        const countKey = `meeting-join-count-${meetingAlert.id}`;
-                        const currentCount = parseInt(localStorage.getItem(countKey) || "0", 10);
-                        localStorage.setItem(countKey, (currentCount + 1).toString());
+                        try {
+                          const countKey = `meeting-join-count-${meetingAlert.id}`;
+                          const currentCount = parseInt(window.localStorage.getItem(countKey) || "0", 10);
+                          window.localStorage.setItem(countKey, (currentCount + 1).toString());
+                        } catch {}
                         if (meetingAlert.meeting_link) {
                           window.location.href = meetingAlert.meeting_link;
                         }
@@ -5554,7 +5570,7 @@ function InternDashboard() {
                   onClick={() => {
                     setActiveTab("refer");
                     setShowReferralPopup(false);
-                    localStorage.setItem("dismissed-referral-popup", "true");
+                    try { window.localStorage.setItem("dismissed-referral-popup", "true"); } catch {}
                     toast.success("Navigated to Refer & Earn panel!");
                   }}
                 >
@@ -5563,7 +5579,7 @@ function InternDashboard() {
                 <button 
                   onClick={() => {
                     setShowReferralPopup(false);
-                    localStorage.setItem("dismissed-referral-popup", "true");
+                    try { window.localStorage.setItem("dismissed-referral-popup", "true"); } catch {}
                     toast.info("Referral feature tip dismissed.");
                   }}
                   className="text-xs font-semibold text-slate-400 hover:text-slate-600"
@@ -5576,7 +5592,7 @@ function InternDashboard() {
             <button 
               onClick={() => {
                 setShowReferralPopup(false);
-                localStorage.setItem("dismissed-referral-popup", "true");
+                try { window.localStorage.setItem("dismissed-referral-popup", "true"); } catch {}
               }}
               className="text-slate-400 hover:text-slate-600 transition-colors"
             >

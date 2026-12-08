@@ -416,15 +416,38 @@ export const listTasks = createServerFn({ method: "GET" })
 
     const delivTaskIdsArray = Array.from(myDelivTaskIds);
 
-    const mappedList = (rawList || []).map((t: any) => {
+    async function signStorageUrlIfNeeded(url: string | null | undefined): Promise<string | null> {
+      if (!url || typeof url !== "string") return url ?? null;
+      if (url.includes("/storage/v1/object/")) {
+        try {
+          const match = url.match(/\/storage\/v1\/object\/(sign|public)\/([^\/]+)\/(.+)/);
+          if (match) {
+            const bucket = match[2];
+            const filePath = decodeURIComponent(match[3]).split("?")[0];
+            const { data: signedData } = await admin.storage.from(bucket).createSignedUrl(filePath, 86400);
+            if (signedData?.signedUrl) return signedData.signedUrl;
+          }
+        } catch {}
+      }
+      return url;
+    }
+
+    const mappedList = await Promise.all((rawList || []).map(async (t: any) => {
       const copy = normalizeTaskDocLinks(t);
+      if (copy.task_file_url) copy.task_file_url = await signStorageUrlIfNeeded(copy.task_file_url);
+      if (copy.task_doc_url) copy.task_doc_url = await signStorageUrlIfNeeded(copy.task_doc_url);
+      if (copy.report_template_url) copy.report_template_url = await signStorageUrlIfNeeded(copy.report_template_url);
+      if (copy.ppt_template_url) copy.ppt_template_url = await signStorageUrlIfNeeded(copy.ppt_template_url);
+      if (copy.project_requirements && String(copy.project_requirements).startsWith("http")) {
+        copy.project_requirements = await signStorageUrlIfNeeded(copy.project_requirements);
+      }
       // Self-repair: If intern submitted a deliverable, show task as completed in UI
       if (myDeliverables && myDelivTaskIds.has(copy.id)) {
         copy.assigned_to = context.userId;
         copy.status = "completed";
       }
       return copy;
-    });
+    }));
 
     if (role === 'admin' || role === 'super_admin' || role === 'employee') return mappedList;
 

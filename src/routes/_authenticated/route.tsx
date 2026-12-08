@@ -21,13 +21,18 @@ function AuthenticatedLayout() {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (mounted) {
-          const storedExpiry = localStorage.getItem("vyntyra_intern_session_expiry");
+          let storedExpiry: string | null = null;
+          try {
+            storedExpiry = window.localStorage.getItem("vyntyra_intern_session_expiry");
+          } catch {}
           const isInternSessionExpired = storedExpiry && Date.now() > Number(storedExpiry);
 
           if (!session || isInternSessionExpired) {
             if (isInternSessionExpired) {
-              localStorage.removeItem("vyntyra_intern_session_id");
-              localStorage.removeItem("vyntyra_intern_session_expiry");
+              try {
+                window.localStorage.removeItem("vyntyra_intern_session_id");
+                window.localStorage.removeItem("vyntyra_intern_session_expiry");
+              } catch {}
               clearAllCookies();
               await supabase.auth.signOut().catch(() => {});
             }
