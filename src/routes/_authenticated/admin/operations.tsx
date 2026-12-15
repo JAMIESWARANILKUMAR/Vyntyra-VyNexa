@@ -58,6 +58,8 @@ import EmailAutomationHub from "@/components/email-automation-hub";
 import { SmartAvatar } from "@/components/SmartAvatar";
 import { AdminAttendanceOperationsView } from "@/components/admin-attendance-operations-view";
 import { AdminDirectoryOperationsView } from "@/components/admin-directory-operations-view";
+import { AdminHomeTeamManager } from "@/components/admin-home-team-manager";
+import { AdminTaskScoreApprovals } from "@/components/admin-task-score-approvals";
 import { AdminInternTasksView } from "@/components/admin-intern-tasks-view";
 import { AdminDynamicFeedbacksView } from "@/components/admin-dynamic-feedbacks-view";
 import { ManageTeamModal } from "@/components/manage-team-modal";
@@ -1037,6 +1039,7 @@ function OperationsDashboard() {
       items: [
         { id: "overview", label: "Overview", icon: LayoutDashboard, count: null },
         { id: "directory", label: "Directory & Users", icon: Users, count: team.length },
+        { id: "home_team", label: "Home Page Team", icon: Users, count: null },
         { id: "tasks", label: "Tasks & LMS", icon: ClipboardList, count: (tasksQ.data || []).filter((t: any) => t.status !== "completed").length },
         { id: "attendance", label: "Attendance & Logs", icon: Clock, count: null },
         { id: "holidays", label: "Holidays & Calendar", icon: CalendarDays, count: (holidaysQ.data || []).length },
@@ -1730,9 +1733,13 @@ function OperationsDashboard() {
           />
         )}
 
+        {/* ─── TAB: HOME PAGE TEAM ─── */}
+        {activeTab === "home_team" && <AdminHomeTeamManager />}
+
         {/* ─── TAB: TASKS & LMS ─── */}
         {activeTab === "tasks" && (
           <div className="space-y-6">
+            <AdminTaskScoreApprovals />
             {/* Intern Task Assignment & Progress Tracker */}
             <section id="intern-tasks-section">
               <AdminInternTasksView />

@@ -227,6 +227,8 @@ export function AdminSettingsPage({ embedded = false, defaultTab = "referrals" }
       setIsManualPaymentModalOpen(false);
       membersQ.refetch();
       qc.invalidateQueries({ queryKey: ["admin-intern-list"] });
+      qc.invalidateQueries({ queryKey: ["all-interns-fee-status"] });
+      qc.invalidateQueries({ queryKey: ["team-members"] });
       qc.invalidateQueries({ queryKey: ["profile"] });
     } catch (err: any) {
       toast.error(err.message || "Failed to record manual payment");
@@ -3300,8 +3302,8 @@ DO UPDATE SET updated_at = now();`}
 
       {/* ─── MANUAL PAYMENT RECORD MODAL ─── */}
       {isManualPaymentModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-white">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200 space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-slate-900">
+          <div className="bg-white text-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200 space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <div className="flex items-center gap-2">
                 <div className="p-2 bg-slate-900 text-white rounded-xl shadow-xs">

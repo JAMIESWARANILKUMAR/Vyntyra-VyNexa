@@ -768,16 +768,20 @@ export const updateAmbassadorProgramSettings = createServerFn({ method: "POST" }
     }
 
     const admin = getAdminClient();
-    const { error: upsertErr } = await admin.from("site_settings").upsert({
-      id: "ambassador_program_settings",
-      value: data,
-      updated_at: new Date().toISOString(),
-      updated_by: context.userId,
-    });
+    const serialized = typeof data === "string" ? data : JSON.stringify(data);
+    const { error: upsertErr } = await admin.from("site_settings").upsert(
+      {
+        id: "ambassador_program_settings",
+        enabled: true,
+        value: serialized,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "id" }
+    );
 
     if (upsertErr) {
       console.error("[updateAmbassadorProgramSettings] failed:", upsertErr);
-      throw new Error("Failed to save ambassador settings.");
+      throw new Error(upsertErr.message || "Failed to save ambassador settings.");
     }
 
     return { success: true, settings: data };

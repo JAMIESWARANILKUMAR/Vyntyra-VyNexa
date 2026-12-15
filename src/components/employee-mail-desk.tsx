@@ -1,12 +1,16 @@
 import { useState, useEffect } from "react";
-import { Mail, Send, Loader2, AtSign, Users, CheckCircle2 } from "lucide-react";
+import { Mail, Send, Loader2, AtSign, Users, CheckCircle2, Sparkles, Mic, MicOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { sendEmployeeDirectEmail, listTeamMembers } from "@/lib/operations.functions";
+import {
+  sendEmployeeDirectEmail,
+  listTeamMembers,
+  draftEmployeeEmailWithAiFn,
+} from "@/lib/operations.functions";
 
 interface EmployeeMailDeskProps {
   employeeName: string;
@@ -29,6 +33,59 @@ export function EmployeeMailDesk({ employeeName, employeeId }: EmployeeMailDeskP
   const [sending, setSending] = useState(false);
   const [directoryMembers, setDirectoryMembers] = useState<any[]>([]);
   const [lastSentFrom, setLastSentFrom] = useState<string | null>(null);
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [draftingAi, setDraftingAi] = useState(false);
+  const [listening, setListening] = useState(false);
+
+  const handleVoiceCommand = () => {
+    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) {
+      toast.error("Voice dictation is not supported in this browser.");
+      return;
+    }
+    const rec = new SpeechRec();
+    rec.lang = "en-IN";
+    rec.interimResults = false;
+    setListening(true);
+    rec.onresult = (e: any) => {
+      const transcript = e.results?.[0]?.[0]?.transcript || "";
+      if (transcript) {
+        setAiPrompt((prev) => (prev ? `${prev} ${transcript}` : transcript));
+        toast.success("Voice command captured! Click 'AI Draft Email' to compose.");
+      }
+    };
+    rec.onerror = () => {
+      toast.error("Could not capture voice command.");
+      setListening(false);
+    };
+    rec.onend = () => setListening(false);
+    rec.start();
+  };
+
+  const handleAiDraft = async () => {
+    if (!aiPrompt.trim()) {
+      toast.error("Enter or speak an instruction for the AI drafter.");
+      return;
+    }
+    setDraftingAi(true);
+    try {
+      const res = await draftEmployeeEmailWithAiFn({
+        data: {
+          prompt: aiPrompt.trim(),
+          senderName: senderName.trim() || employeeName,
+          recipientType,
+          recipientName: toName.trim() || undefined,
+        },
+      });
+      setSubject(res.subject);
+      setMessageBody(res.body);
+      toast.success("AI drafted email using open model (Llama 3.3 70B)!");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to draft email with AI");
+    } finally {
+      setDraftingAi(false);
+    }
+  };
 
   useEffect(() => {
     setSenderName(employeeName || "Vyntyra Team");
@@ -208,6 +265,43 @@ export function EmployeeMailDesk({ employeeName, employeeId }: EmployeeMailDeskP
                 placeholder="recipient@gmail.com"
                 className="h-9 text-xs mt-1"
               />
+            </div>
+          </div>
+
+          {/* AI Open-Model & Voice Command Drafter */}
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
+                AI Open-Model &amp; Voice Email Drafter
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleVoiceCommand}
+                className={`h-7 text-[11px] gap-1 ${listening ? "bg-rose-600 text-white border-rose-600" : "bg-white"}`}
+              >
+                {listening ? <MicOff className="h-3 w-3" /> : <Mic className="h-3 w-3" />}
+                {listening ? "Listening..." : "Voice Command"}
+              </Button>
+            </div>
+            <div className="flex gap-2">
+              <Input
+                value={aiPrompt}
+                onChange={(e) => setAiPrompt(e.target.value)}
+                placeholder="Tell or speak to AI (e.g. 'Remind intern to submit today's API PDF report by 6 PM')"
+                className="h-9 text-xs bg-white"
+              />
+              <Button
+                type="button"
+                size="sm"
+                disabled={draftingAi}
+                onClick={handleAiDraft}
+                className="h-9 px-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0"
+              >
+                {draftingAi ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "AI Draft Email"}
+              </Button>
             </div>
           </div>
 

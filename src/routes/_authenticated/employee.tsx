@@ -42,6 +42,7 @@ import { ProfileChangeRequestModal } from "@/components/profile-change-request-m
 import { EmployeeMockInterviewsView } from "@/components/employee-mock-interviews-view";
 import EmailAutomationHub from "@/components/email-automation-hub";
 import { EmployeeMailDesk } from "@/components/employee-mail-desk";
+import { EmployeeMentorshipTaskPanel } from "@/components/employee-mentorship-task-panel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -1952,6 +1953,12 @@ function EmployeeDashboard() {
                 </div>
               </div>
 
+              <EmployeeMentorshipTaskPanel
+                interns={myInterns}
+                tasks={tasks}
+                employeeName={displayName}
+              />
+
               <motion.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-3">
                 {tasks.length === 0 ? (
                   <div className="p-16 text-center text-slate-400 font-light bg-[#0E131F]/80 rounded-3xl border border-dashed border-slate-800 shadow-xl backdrop-blur-xl">
@@ -1971,6 +1978,11 @@ function EmployeeDashboard() {
                         <div className="space-y-1.5 flex-1 min-w-0">
                           <div className="flex items-center gap-2.5 flex-wrap">
                             <h3 className="font-bold text-sm text-white">{task.title}</h3>
+                            {task.profiles?.full_name && (
+                              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700/60">
+                                Intern: {task.profiles.full_name}
+                              </span>
+                            )}
                             <span className={`text-[10px] px-2.5 py-0.5 rounded-full uppercase tracking-wider font-extrabold ${s.badge}`}>
                               {s.label}
                             </span>

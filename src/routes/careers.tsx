@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { getApplicationsOpen } from "@/lib/settings.functions";
 import { listActiveJobPostings } from "@/lib/job-postings.functions";
 import { incrementVisitorCount } from "@/lib/visitor.functions";
+import { InternReviewsMarquee } from "@/components/intern-reviews-marquee";
 import {
   Shield,
   CheckCircle2,
@@ -436,6 +437,8 @@ function CareersPage() {
           </div>
         </div>
       </section>
+
+      <InternReviewsMarquee />
 
       <TrustStrip />
 

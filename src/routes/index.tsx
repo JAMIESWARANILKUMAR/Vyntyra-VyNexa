@@ -40,6 +40,9 @@ import { Header } from "@/components/Header";
 import { AccreditationsRouteMap } from "@/components/accreditations-route-map";
 import { CareerJourneyRouteMap } from "@/components/career-journey-route-map";
 import { HiringCompaniesMarquee } from "@/components/hiring-companies-marquee";
+import { InternReviewsMarquee } from "@/components/intern-reviews-marquee";
+import { getHomeTeamMembersFn } from "@/lib/operations.functions";
+import { useQuery } from "@tanstack/react-query";
 import { GLOBAL_SEO_META_TAGS } from "@/lib/seo-metadata";
 
 export const Route = createFileRoute("/")({
@@ -226,6 +229,12 @@ const LEADERSHIP = [
 ];
 
 function HomePage() {
+  const teamQ = useQuery({
+    queryKey: ["home-leadership-team"],
+    queryFn: () => getHomeTeamMembersFn(),
+    staleTime: 30_000,
+  });
+  const leadershipTeam = teamQ.data && teamQ.data.length > 0 ? teamQ.data : LEADERSHIP;
   return (
     <div className="min-h-screen bg-background text-foreground font-sans">
       <Header />
@@ -625,10 +634,10 @@ function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {LEADERSHIP.map((p) => (
+            {leadershipTeam.map((p: any) => (
               <div key={p.name} className="rounded-2xl border border-border bg-card p-6 shadow-xs">
-                <div className="h-12 w-12 rounded-full bg-secondary/10 text-secondary flex items-center justify-center font-black text-sm">
-                  {p.name.split(" ").map((n) => n[0]).slice(0, 2).join("")}
+                <div className="h-12 w-12 rounded-full bg-secondary/10 text-secondary flex items-center justify-center font-black text-sm overflow-hidden">
+                  {p.photo_url ? <img src={p.photo_url} alt={p.name} className="h-full w-full object-cover" /> : String(p.name || "V").split(" ").map((n: string) => n[0]).slice(0, 2).join("")}
                 </div>
                 <div className="mt-4 font-bold text-base text-primary">{p.name}</div>
                 <div className="text-xs text-secondary font-semibold mt-0.5">{p.role}</div>
@@ -637,6 +646,9 @@ function HomePage() {
             ))}
           </div>
         </section>
+
+        {/* ── Live Scrolling Intern Reviews Section ── */}
+        <InternReviewsMarquee />
 
         {/* ── Enterprise Trust Bar ── */}
         <section className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-border">

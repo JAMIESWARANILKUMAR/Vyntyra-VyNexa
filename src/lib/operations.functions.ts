@@ -449,7 +449,26 @@ export const listTasks = createServerFn({ method: "GET" })
       return copy;
     }));
 
-    if (role === 'admin' || role === 'super_admin' || role === 'employee') return mappedList;
+    if (role === 'admin' || role === 'super_admin') return mappedList;
+
+    if (role === 'employee') {
+      const empSeen = new Set<string>();
+      const empFiltered: any[] = [];
+      for (const t of mappedList) {
+        const isMine =
+          t.assigned_to === context.userId ||
+          t.target_user_id === context.userId ||
+          t.created_by === context.userId ||
+          t.profiles?.mentor_id === context.userId;
+        if (!isMine) continue;
+        const assigneeKey = t.assigned_to || t.target_user_id || t.id;
+        const dedupKey = `${t.team_id || t.title || t.id}::${assigneeKey}`;
+        if (empSeen.has(dedupKey)) continue;
+        empSeen.add(dedupKey);
+        empFiltered.push(t);
+      }
+      return empFiltered;
+    }
 
     const hasIdMatch = (val: any) => {
       if (!val) return false;
@@ -9686,4 +9705,394 @@ export const sendPromotedInternCampaignEmail = createServerFn({ method: "POST" }
     } catch {}
 
     return { ok: true, provider: res?.provider || "resend" };
+  });
+
+export interface HomeTeamMember {
+  id: string;
+  name: string;
+  role: string;
+  note: string;
+  photo_url?: string | null;
+}
+
+const DEFAULT_HOME_TEAM: HomeTeamMember[] = [
+  {
+    id: "team-1",
+    name: "Jami Eswar Anil Kumar",
+    role: "Founder & Managing Director",
+    note: "Architects Vyntyra's enterprise engineering vision, AI labs, and national talent programs.",
+    photo_url: null,
+  },
+  {
+    id: "team-2",
+    name: "Engineering & Cloud Directorate",
+    role: "Principal Architecture Team",
+    note: "Leads full-stack cloud-native systems, Cloudflare edge deployments, and enterprise integrations.",
+    photo_url: null,
+  },
+  {
+    id: "team-3",
+    name: "Talent & Academic Mentorship Board",
+    role: "Industry Mentors & Reviewers",
+    note: "Guides Project VyNexa cohorts with live sprint reviews, CBT assessments, and placement readiness.",
+    photo_url: null,
+  },
+];
+
+export const getHomeTeamMembersFn = createServerFn({ method: "GET" }).handler(
+  async (): Promise<HomeTeamMember[]> => {
+    try {
+      const admin = getAdminClient();
+      const { data: row } = await admin
+        .from("site_settings")
+        .select("value")
+        .eq("id", "home_leadership_team")
+        .maybeSingle();
+      if (row?.value) {
+        const parsed = typeof row.value === "string" ? JSON.parse(row.value) : row.value;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch {}
+    return DEFAULT_HOME_TEAM;
+  }
+);
+
+export const saveHomeTeamMembersFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    z.object({
+      members: z.array(
+        z.object({
+          id: z.string().min(1),
+          name: z.string().min(1),
+          role: z.string().min(1),
+          note: z.string().default(""),
+          photo_url: z.string().optional().nullable(),
+        })
+      ),
+    })
+  )
+  .handler(async ({ data }) => {
+    const admin = getAdminClient();
+    const { error } = await admin.from("site_settings").upsert(
+      {
+        id: "home_leadership_team",
+        enabled: true,
+        value: JSON.stringify(data.members),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "id" }
+    );
+    if (error) throw new Error(error.message);
+    return { success: true, members: data.members };
+  });
+
+export interface PublicInternReview {
+  id: string;
+  full_name: string;
+  intern_id: string;
+  avatar_url: string | null;
+  department: string;
+  review: string;
+  created_at: string;
+}
+
+export const listPublicInternReviewsFn = createServerFn({ method: "GET" }).handler(
+  async (): Promise<PublicInternReview[]> => {
+    try {
+      const admin = getAdminClient();
+      const [{ data: feedbacks }, { data: profiles }] = await Promise.all([
+        admin
+          .from("feedbacks")
+          .select("id, content, created_by, created_at")
+          .order("created_at", { ascending: false })
+          .limit(30),
+        admin
+          .from("profiles")
+          .select("id, full_name, intern_id, avatar_url, photo_url, department"),
+      ]);
+
+      const profMap = new Map<string, any>();
+      for (const p of profiles || []) {
+        profMap.set(p.id, p);
+      }
+
+      const items: PublicInternReview[] = [];
+      for (const fb of feedbacks || []) {
+        const text = String(fb.content || "").trim();
+        if (!text || text.length < 6) continue;
+        const p = profMap.get(fb.created_by) || {};
+        items.push({
+          id: String(fb.id),
+          full_name: String(p.full_name || "VyNexa Intern"),
+          intern_id: String(p.intern_id || "VYNT-INTERN"),
+          avatar_url: p.avatar_url || p.photo_url || null,
+          department: String(p.department || "Project VyNexa"),
+          review: text,
+          created_at: String(fb.created_at || new Date().toISOString()),
+        });
+      }
+      return items;
+    } catch {
+      return [];
+    }
+  }
+);
+
+export interface TaskScoreReviewItem {
+  id: string;
+  task_id: string;
+  task_title: string;
+  intern_id: string;
+  intern_name: string;
+  employee_id: string;
+  employee_name: string;
+  proposed_score: number;
+  review_notes: string;
+  verified_pdf_url?: string | null;
+  status: "pending_admin" | "approved" | "rejected";
+  submitted_at: string;
+  reviewed_at?: string;
+}
+
+export const submitEmployeeTaskScoreFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    z.object({
+      taskId: z.string().min(1),
+      taskTitle: z.string().min(1),
+      internId: z.string().optional().nullable(),
+      internName: z.string().optional().nullable(),
+      employeeName: z.string().min(1),
+      proposedScore: z.number().min(0).max(100),
+      reviewNotes: z.string().min(1),
+      verifiedPdfUrl: z.string().optional().nullable(),
+    })
+  )
+  .handler(async ({ data, context }) => {
+    const admin = getAdminClient();
+    const record: TaskScoreReviewItem = {
+      id: `task_score_review_${data.taskId}`,
+      task_id: data.taskId,
+      task_title: data.taskTitle,
+      intern_id: data.internId || "",
+      intern_name: data.internName || "Intern",
+      employee_id: context.userId,
+      employee_name: data.employeeName,
+      proposed_score: data.proposedScore,
+      review_notes: data.reviewNotes,
+      verified_pdf_url: data.verifiedPdfUrl || null,
+      status: "pending_admin",
+      submitted_at: new Date().toISOString(),
+    };
+
+    const { error } = await admin.from("site_settings").upsert(
+      {
+        id: record.id,
+        enabled: true,
+        value: JSON.stringify(record),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "id" }
+    );
+    if (error) throw new Error(error.message);
+
+    try {
+      await admin
+        .from("tasks")
+        .update({
+          admin_remarks: `[Employee Review by ${data.employeeName} · Proposed Score: ${data.proposedScore}/100] ${data.reviewNotes}`,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", data.taskId);
+    } catch {}
+
+    return { success: true, review: record };
+  });
+
+export const listPendingTaskScoreReviewsFn = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async (): Promise<TaskScoreReviewItem[]> => {
+    const admin = getAdminClient();
+    const { data, error } = await admin
+      .from("site_settings")
+      .select("id, value")
+      .like("id", "task_score_review_%");
+    if (error) return [];
+    const list: TaskScoreReviewItem[] = [];
+    for (const row of data || []) {
+      try {
+        const parsed = typeof row.value === "string" ? JSON.parse(row.value) : row.value;
+        if (parsed?.task_id) list.push(parsed);
+      } catch {}
+    }
+    return list.sort((a, b) => (b.submitted_at || "").localeCompare(a.submitted_at || ""));
+  });
+
+export const approveEmployeeTaskScoreFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    z.object({
+      taskId: z.string().min(1),
+      decision: z.enum(["approved", "rejected"]),
+      finalScore: z.number().min(0).max(100).optional(),
+    })
+  )
+  .handler(async ({ data }) => {
+    const admin = getAdminClient();
+    const settingId = `task_score_review_${data.taskId}`;
+    const { data: row } = await admin
+      .from("site_settings")
+      .select("value")
+      .eq("id", settingId)
+      .maybeSingle();
+
+    let review: TaskScoreReviewItem | null = null;
+    if (row?.value) {
+      review = typeof row.value === "string" ? JSON.parse(row.value) : row.value;
+    }
+
+    const approvedScore = data.finalScore ?? review?.proposed_score ?? 0;
+
+    if (review) {
+      review.status = data.decision;
+      review.proposed_score = approvedScore;
+      review.reviewed_at = new Date().toISOString();
+      await admin.from("site_settings").upsert(
+        {
+          id: settingId,
+          enabled: true,
+          value: JSON.stringify(review),
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
+    }
+
+    if (data.decision === "approved") {
+      await admin
+        .from("tasks")
+        .update({
+          credits: approvedScore,
+          status: "completed",
+          completed_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", data.taskId);
+
+      if (review?.intern_id) {
+        try {
+          const { data: internTasks } = await admin
+            .from("tasks")
+            .select("credits, status")
+            .or(`assigned_to.eq.${review.intern_id},target_user_id.eq.${review.intern_id}`)
+            .eq("status", "completed");
+          const sumCredits = (internTasks || []).reduce((acc, t) => acc + (t.credits || 0), 0);
+          await admin
+            .from("intern_profiles")
+            .update({ total_credits: sumCredits })
+            .eq("id", review.intern_id);
+        } catch {}
+
+        try {
+          await admin.from("notifications").insert({
+            user_id: review.intern_id,
+            title: "Task Score Approved!",
+            message: `Super Admin approved your score (${approvedScore}/100) for "${review.task_title}".`,
+            type: "task_score",
+            is_read: false,
+          });
+        } catch {}
+      }
+    }
+
+    invalidateCache("all_intern_tasks_with_progress");
+    return { success: true, approvedScore, decision: data.decision };
+  });
+
+export const createMentorTaskForInternFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    z.object({
+      internId: z.string().min(1),
+      title: z.string().min(1),
+      description: z.string().optional(),
+      dueDate: z.string().optional(),
+      priority: z.enum(["low", "medium", "high"]).default("medium"),
+      credits: z.number().default(100),
+      taskFileUrl: z.string().optional().nullable(),
+    })
+  )
+  .handler(async ({ data, context }) => {
+    const admin = getAdminClient();
+    const payload: Record<string, any> = {
+      title: data.title.trim(),
+      description: data.description?.trim() || "",
+      assigned_to: data.internId,
+      target_user_id: data.internId,
+      created_by: context.userId,
+      priority: data.priority,
+      credits: data.credits,
+      status: "pending",
+      due_date: data.dueDate ? new Date(data.dueDate).toISOString() : null,
+    };
+    if (data.taskFileUrl) {
+      payload.task_file_url = data.taskFileUrl;
+      payload.project_requirements = data.taskFileUrl;
+    }
+
+    const { error } = await admin.from("tasks").insert(payload);
+    if (error) {
+      delete payload.task_file_url;
+      const { error: fallbackErr } = await admin.from("tasks").insert(payload);
+      if (fallbackErr) throw new Error(fallbackErr.message);
+    }
+
+    try {
+      await admin.from("notifications").insert({
+        user_id: data.internId,
+        title: "New Task Assigned by Mentor",
+        message: `You have a new task assigned: "${data.title.trim()}".`,
+        type: "task",
+        is_read: false,
+      });
+    } catch {}
+
+    return { success: true };
+  });
+
+export const draftEmployeeEmailWithAiFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    z.object({
+      prompt: z.string().min(1),
+      senderName: z.string().default("Vyntyra Employee"),
+      recipientType: z.string().default("intern"),
+      recipientName: z.string().optional(),
+    })
+  )
+  .handler(async ({ data }) => {
+    const { callAiGateway } = await import("./ai-gateway");
+    const res = await callAiGateway({
+      prompt: `Draft a professional corporate email from ${data.senderName} (Vyntyra Consultancy Services) to a ${data.recipientType}${data.recipientName ? ` named ${data.recipientName}` : ""}.\nInstruction / Voice Command: "${data.prompt}"\n\nReturn strict JSON with keys "subject" and "body" (plain text with clean paragraphs, no markdown fences).`,
+      systemInstruction: "You are an executive corporate communications assistant at Vyntyra Consultancy Services. Return valid JSON only: {\"subject\":\"...\",\"body\":\"...\"}.",
+      provider: "openrouter",
+      openRouterModel: "meta-llama/llama-3.3-70b-instruct",
+      temperature: 0.4,
+    });
+    const raw = (res.text || "").replace(/```json|```/g, "").trim();
+    try {
+      const parsed = JSON.parse(raw);
+      return {
+        subject: String(parsed.subject || "Official Communication — Vyntyra Consultancy Services"),
+        body: String(parsed.body || raw),
+      };
+    } catch {
+      return {
+        subject: "Official Communication — Vyntyra Consultancy Services",
+        body: raw || data.prompt,
+      };
+    }
   });
