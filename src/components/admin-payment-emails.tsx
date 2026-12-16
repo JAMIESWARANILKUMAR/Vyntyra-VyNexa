@@ -73,9 +73,9 @@ export function AdminPaymentEmailsView({ embedded = false }: { embedded?: boolea
   const [toEmail, setToEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [internId, setInternId] = useState("");
-  const [amount, setAmount] = useState("199");
-  const [paymentLink, setPaymentLink] = useState("https://portal.vyntyraconsultancyservices.in/intern");
-  const [gatewayName, setGatewayName] = useState("Razorpay / UPI");
+  const [amount, setAmount] = useState("799");
+  const [paymentLink, setPaymentLink] = useState("https://portal.vyntyraconsultancyservices.in/intern?autoPay=true&amount=799");
+  const [gatewayName, setGatewayName] = useState("PayU Corporate Gateway (incl. 18% GST)");
   const [invoiceNumber, setInvoiceNumber] = useState(
     `INV-VYN-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`
   );

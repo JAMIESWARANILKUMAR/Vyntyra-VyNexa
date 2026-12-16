@@ -10096,3 +10096,70 @@ export const draftEmployeeEmailWithAiFn = createServerFn({ method: "POST" })
       };
     }
   });
+
+export const sendTaskToEmployeeForVerificationFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    z.object({
+      employeeId: z.string().min(1),
+      internId: z.string().optional().nullable(),
+      title: z.string().min(1),
+      pdfUrl: z.string().optional().nullable(),
+      notes: z.string().optional(),
+    })
+  )
+  .handler(async ({ data }) => {
+    const admin = getAdminClient();
+    const taskPayload: Record<string, any> = {
+      title: data.title.trim(),
+      description: data.notes?.trim() || "Assigned by Super Admin for Employee Verification & Scoring.",
+      assigned_to: data.internId || data.employeeId,
+      target_user_id: data.internId || data.employeeId,
+      created_by: data.employeeId,
+      status: "submitted",
+      priority: "high",
+      credits: 100,
+    };
+    if (data.pdfUrl?.trim()) {
+      taskPayload.task_file_url = data.pdfUrl.trim();
+      taskPayload.project_requirements = data.pdfUrl.trim();
+    }
+
+    const { data: inserted, error } = await admin
+      .from("tasks")
+      .insert(taskPayload)
+      .select("id")
+      .maybeSingle();
+
+    if (error) {
+      delete taskPayload.task_file_url;
+      const { data: fallbackIns, error: e2 } = await admin
+        .from("tasks")
+        .insert(taskPayload)
+        .select("id")
+        .maybeSingle();
+      if (e2) throw new Error(e2.message);
+      try {
+        await admin.from("notifications").insert({
+          user_id: data.employeeId,
+          title: "Task & PDF Sent for Verification",
+          message: `Super Admin sent "${data.title.trim()}" for your review and scoring.`,
+          type: "task_verification",
+          is_read: false,
+        });
+      } catch {}
+      return { success: true, taskId: fallbackIns?.id };
+    }
+
+    try {
+      await admin.from("notifications").insert({
+        user_id: data.employeeId,
+        title: "Task & PDF Sent for Verification",
+        message: `Super Admin sent "${data.title.trim()}" for your review and scoring.`,
+        type: "task_verification",
+        is_read: false,
+      });
+    } catch {}
+
+    return { success: true, taskId: inserted?.id };
+  });

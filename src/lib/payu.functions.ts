@@ -19,6 +19,9 @@ export const generatePayuCheckout = createServerFn({ method: "POST" })
       email: z.string().email(),
       phone: z.string(),
       amount: z.number().positive(),
+      includeGst: z.boolean().default(true),
+      gstPercent: z.number().min(0).max(50).default(18),
+      gstType: z.enum(["IGST", "CGST+SGST", "NONE"]).default("IGST"),
       productinfo: z.string().default("Exam Fee Payment - Vyntyra VyNexa"),
       userId: z.string(),
     })
@@ -33,7 +36,12 @@ export const generatePayuCheckout = createServerFn({ method: "POST" })
 
     // Generate a unique transaction ID
     const txnid = `VYN-${data.userId.slice(0, 8).toUpperCase()}-${Date.now()}`;
-    const amount = data.amount.toFixed(2);
+    const baseAmount = Number(data.amount);
+    const gstAmount = data.includeGst && data.gstType !== "NONE"
+      ? Math.round(baseAmount * (data.gstPercent / 100) * 100) / 100
+      : 0;
+    const totalAmount = baseAmount + gstAmount;
+    const amount = totalAmount.toFixed(2);
 
     // Success / Failure URLs — redirect back to intern dashboard
     const baseUrl = getEnv("VITE_APP_URL") || process.env.VITE_APP_URL || "https://portal.vyntyraconsultancyservices.in";
@@ -47,6 +55,10 @@ export const generatePayuCheckout = createServerFn({ method: "POST" })
     return {
       key,
       txnid,
+      baseAmount: baseAmount.toFixed(2),
+      gstAmount: gstAmount.toFixed(2),
+      gstPercent: data.gstPercent,
+      gstType: data.gstType,
       amount,
       productinfo: data.productinfo,
       firstname: data.firstname,

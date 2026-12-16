@@ -1,4 +1,5 @@
 import { AdminInternChatAuditView } from "@/components/admin-intern-chat-audit";
+import { InternChatView } from "@/components/intern-chat-view";
 import MDEditor from '@uiw/react-md-editor';
 import ReactQuill from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
@@ -3225,8 +3226,15 @@ function OperationsDashboard() {
         )}
 
         {/* 🎙️ TAB: AI MOCK INTERVIEWS */}
-                {activeTab === "intern-chat-audit" && (
-          <AdminInternChatAuditView />
+        {activeTab === "intern-chat-audit" && (
+          <div className="space-y-6">
+            <InternChatView
+              currentUserId="super-admin"
+              currentUserName="Super Admin (Vyntyra)"
+              currentUserEmail="hr@vyntyraconsultancyservices.in"
+            />
+            <AdminInternChatAuditView />
+          </div>
         )}
 
         {activeTab === "ai-interviews" && (

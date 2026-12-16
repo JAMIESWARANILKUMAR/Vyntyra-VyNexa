@@ -131,6 +131,61 @@ export function InvoiceStudio() {
     fetchTransactions();
   }, []);
 
+  const exportPaymentsCsv = () => {
+    const rows = transactions.length > 0 ? transactions : [];
+    if (rows.length === 0) {
+      toast.error("No payment gateway transactions available to export.");
+      return;
+    }
+    const headers = [
+      "Invoice Number",
+      "Candidate Name",
+      "Email",
+      "Phone",
+      "Intern ID",
+      "Base Amount (INR)",
+      "GST / IGST 18% (INR)",
+      "Total Amount (INR)",
+      "Payment Mode",
+      "Gateway",
+      "Reference / UTR",
+      "Status",
+      "Paid At",
+    ];
+    const esc = (v: any) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const csvLines = [
+      headers.join(","),
+      ...rows.map((t) => {
+        const base = Number(t.amount || 0);
+        const gst = Math.round(base * 0.18 * 100) / 100;
+        const total = base + gst;
+        return [
+          esc(t.invoice_number),
+          esc(t.full_name),
+          esc(t.email),
+          esc(t.phone),
+          esc(t.intern_id),
+          base.toFixed(2),
+          gst.toFixed(2),
+          total.toFixed(2),
+          esc(t.payment_mode),
+          esc(t.gateway_name),
+          esc(t.payment_reference_no),
+          esc(t.payment_status),
+          esc(t.paid_at),
+        ].join(",");
+      }),
+    ];
+    const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Vyntyra_Payments_Ledger_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${rows.length} payment record(s) to CSV!`);
+  };
+
   const applyTransaction = (txId: string) => {
     setSelectedTxId(txId);
     const tx = transactions.find((t) => t.id === txId);
@@ -483,6 +538,11 @@ export function InvoiceStudio() {
           <Button variant="outline" size="sm" onClick={fetchTransactions} disabled={loadingTx}>
             <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loadingTx ? "animate-spin" : ""}`} />
             Sync Gateway
+          </Button>
+
+          <Button variant="outline" size="sm" onClick={exportPaymentsCsv}>
+            <Download className="h-3.5 w-3.5 mr-1.5" />
+            Export CSV
           </Button>
 
           <Button variant="outline" size="sm" onClick={handleEmailInvoice} disabled={sendingEmail}>

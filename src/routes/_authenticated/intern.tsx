@@ -716,6 +716,55 @@ function InternDashboard() {
     const txnid = urlParams.get("txnid");
     const gateway = urlParams.get("gateway");
     const action = urlParams.get("action");
+    const autoPay = urlParams.get("autoPay");
+    const urlAmount = Number(urlParams.get("amount") || 0);
+
+    if (autoPay === "true" && session?.user?.id && profile) {
+      const baseAmt = urlAmount > 0 ? urlAmount : (profile?.exam_fee_amount ?? 799);
+      window.history.replaceState({}, document.title, window.location.pathname);
+      toast.info(`Redirecting to PayU Payment Gateway (₹${baseAmt} + 18% GST)...`);
+      generatePayuCheckout({
+        data: {
+          firstname: profile?.full_name || displayName,
+          email: profile?.email || email,
+          phone: profile?.phone_number || profile?.phone || "",
+          amount: baseAmt,
+          includeGst: true,
+          gstPercent: 18,
+          gstType: "IGST",
+          productinfo: `Exam Fee Payment - Vyntyra VyNexa Internship (ID: ${profile?.intern_id || "PROV"})`,
+          userId: session.user.id,
+        },
+      })
+        .then((payuData) => {
+          const form = document.createElement("form");
+          form.method = "POST";
+          form.action = payuData.action;
+          const fields: Record<string, string> = {
+            key: payuData.key,
+            txnid: payuData.txnid,
+            amount: payuData.amount,
+            productinfo: payuData.productinfo,
+            firstname: payuData.firstname,
+            email: payuData.email,
+            phone: payuData.phone,
+            surl: payuData.surl,
+            furl: payuData.furl,
+            hash: payuData.hash,
+          };
+          for (const [k, v] of Object.entries(fields)) {
+            const input = document.createElement("input");
+            input.type = "hidden";
+            input.name = k;
+            input.value = v;
+            form.appendChild(input);
+          }
+          document.body.appendChild(form);
+          form.submit();
+        })
+        .catch((err: any) => toast.error(err?.message || "Failed to start PayU checkout"));
+      return;
+    }
 
     if (paymentStatus === "success" && txnid && session?.user?.id) {
       const mode = gateway === "kotak" ? "Kotak Mahindra Bank PG / Online" : "PayU PG / Online";
@@ -4978,8 +5027,29 @@ function InternDashboard() {
                   </div>
                 </div>
 
-                {/* Submit Payment CTA */}
+                {/* GST / IGST Breakdown & Submit Payment CTA */}
                 <div className="space-y-3 pt-1">
+                  {(() => {
+                    const baseFee = Math.max(0, (profile?.exam_fee_amount !== undefined ? profile.exam_fee_amount : 199) - (appliedPromo?.discount || 0));
+                    const gstFee = Math.round(baseFee * 0.18 * 100) / 100;
+                    const totalWithGst = (baseFee + gstFee).toFixed(2);
+                    return (
+                      <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3 text-xs space-y-1">
+                        <div className="flex justify-between text-slate-600 dark:text-slate-300">
+                          <span>Base Assessment &amp; Certification Fee</span>
+                          <span className="font-semibold">₹{baseFee.toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between text-slate-600 dark:text-slate-300">
+                          <span>GST / IGST (18% · CGST 9% + SGST 9%)</span>
+                          <span className="font-semibold">₹{gstFee.toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-1.5 font-extrabold text-slate-900 dark:text-white text-sm">
+                          <span>Total Payable (incl. GST)</span>
+                          <span>₹{totalWithGst}</span>
+                        </div>
+                      </div>
+                    );
+                  })()}
                   <Button 
                     size="lg" 
                     disabled={!paymentGatewaySelected}
@@ -4987,7 +5057,7 @@ function InternDashboard() {
                       const amountToCharge = Math.max(0, (profile?.exam_fee_amount !== undefined ? profile.exam_fee_amount : 199) - (appliedPromo?.discount || 0));
                       
                       if (paymentGatewaySelected === "payu") {
-                        toast.info("Preparing PayU Corporate Secure Checkout...");
+                        toast.info("Preparing PayU Corporate Secure Checkout (incl. GST)...");
                         
                         try {
                           const payuData = await generatePayuCheckout({
@@ -4996,6 +5066,9 @@ function InternDashboard() {
                               email: profile?.email || email,
                               phone: profile?.phone_number || profile?.phone || "",
                               amount: amountToCharge,
+                              includeGst: true,
+                              gstPercent: 18,
+                              gstType: "IGST",
                               productinfo: `Exam Fee Payment - Vyntyra VyNexa Internship (ID: ${profile?.intern_id || 'PROV'})`,
                               userId: session?.user?.id || "",
                             },

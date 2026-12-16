@@ -887,6 +887,40 @@ export const adminListAllChatsFn = createServerFn({ method: "GET" })
     }
 
     if (messagesList.length === 0) {
+      try {
+        const admin = getAdminClient();
+        const { data: roomRows } = await admin
+          .from("site_settings")
+          .select("id, value")
+          .like("id", "chat_room_%");
+        const collected: ChatMessage[] = [];
+        const roomIds = new Set<string>([GENERAL_ROOM_ID]);
+        for (const r of roomRows || []) {
+          const rid = String(r.id).replace(/^chat_room_/, "");
+          if (rid) roomIds.add(rid);
+          try {
+            const parsed = typeof r.value === "string" ? JSON.parse(r.value) : r.value;
+            if (Array.isArray(parsed)) {
+              for (const m of parsed) {
+                if (m && !m.is_deleted) collected.push(m);
+              }
+            }
+          } catch {}
+        }
+        collected.sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+        messagesList = collected.slice(0, 100);
+        if (messagesList.length > 0) {
+          return {
+            totalMessages: collected.length,
+            recentMessages: messagesList,
+            moderationLogs: modLogsList.length > 0 ? modLogsList : [...memoryModerationLogs].slice(0, 50),
+            activeChannels: [GENERAL_ROOM_ID],
+            activeDMs: Array.from(roomIds).filter((id) => id !== GENERAL_ROOM_ID),
+          };
+        }
+      } catch (sbErr) {
+        console.warn("[adminListAllChatsFn] Supabase audit fetch error:", sbErr);
+      }
       messagesList = [...memoryMessages].reverse().slice(0, 100);
     }
     if (modLogsList.length === 0) {
@@ -923,6 +957,27 @@ export const adminDeleteChatMessageFn = createServerFn({ method: "POST" })
         console.warn("[adminDeleteChatMessageFn] D1 delete error:", e);
       }
     }
+
+    // Also delete from Supabase chat_room_* storage
+    try {
+      const admin = getAdminClient();
+      const { data: roomRows } = await admin
+        .from("site_settings")
+        .select("id, value")
+        .like("id", "chat_room_%");
+      for (const r of roomRows || []) {
+        try {
+          const parsed = typeof r.value === "string" ? JSON.parse(r.value) : r.value;
+          if (Array.isArray(parsed) && parsed.some((m: any) => m.id === data.messageId)) {
+            const updated = parsed.map((m: any) => (m.id === data.messageId ? { ...m, is_deleted: 1 } : m));
+            await admin
+              .from("site_settings")
+              .update({ value: JSON.stringify(updated), updated_at: new Date().toISOString() })
+              .eq("id", r.id);
+          }
+        } catch {}
+      }
+    } catch {}
 
     return { success: true };
   });

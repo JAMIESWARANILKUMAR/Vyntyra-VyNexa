@@ -2866,7 +2866,7 @@ DO UPDATE SET updated_at = now();`}
 
       {/* ─── REFERRAL CODE & PRICING MODAL ─── */}
       {isReferralModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-white">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-slate-900">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between border-b pb-4">
               <div className="flex items-center gap-2">
@@ -2985,7 +2985,7 @@ DO UPDATE SET updated_at = now();`}
 
       {/* ─── BULK REFERRAL PRICING & COMMISSION OVERRIDE MODAL ─── */}
       {isBulkPricingModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-white">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-slate-900">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between border-b pb-4">
               <div className="flex items-center gap-2">
@@ -3125,7 +3125,7 @@ DO UPDATE SET updated_at = now();`}
 
       {/* ─── URGENT POPUP NOTIFICATION DISPATCH MODAL ─── */}
       {isPopupModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-white">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-slate-900">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between border-b pb-4">
               <div className="flex items-center gap-2">
@@ -3210,7 +3210,7 @@ DO UPDATE SET updated_at = now();`}
 
       {/* ─── INDIVIDUAL PAYMENT REMINDER MODAL ─── */}
       {isReminderModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-white">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-slate-900">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200 space-y-4">
             <div className="flex items-center justify-between border-b pb-4">
               <div className="flex items-center gap-2">
@@ -3417,7 +3417,7 @@ DO UPDATE SET updated_at = now();`}
 
       {/* ─── ASSIGN REFERRAL ID MODAL ─── */}
       {isAssignReferralModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-white">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-slate-900">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200 space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <div className="flex items-center gap-2">

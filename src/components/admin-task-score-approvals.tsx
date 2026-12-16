@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, XCircle, ClipboardCheck, ExternalLink, RefreshCw, Loader2 } from "lucide-react";
+import { CheckCircle2, XCircle, ClipboardCheck, ExternalLink, RefreshCw, Loader2, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +8,8 @@ import { toast } from "sonner";
 import {
   listPendingTaskScoreReviewsFn,
   approveEmployeeTaskScoreFn,
+  sendTaskToEmployeeForVerificationFn,
+  listTeamMembers,
   type TaskScoreReviewItem,
 } from "@/lib/operations.functions";
 
@@ -19,6 +21,49 @@ export function AdminTaskScoreApprovals() {
   });
   const [editedScores, setEditedScores] = useState<Record<string, number>>({});
   const [processingId, setProcessingId] = useState<string | null>(null);
+
+  // Send Task / PDF to Employee for Verification
+  const teamQ = useQuery({
+    queryKey: ["team-members"],
+    queryFn: () => listTeamMembers(),
+  });
+  const employees = (teamQ.data || []).filter((m: any) => m.role === "employee");
+  const interns = (teamQ.data || []).filter((m: any) => m.role === "intern");
+  const [empId, setEmpId] = useState("");
+  const [internId, setInternId] = useState("");
+  const [taskTitle, setTaskTitle] = useState("");
+  const [pdfUrl, setPdfUrl] = useState("");
+  const [notes, setNotes] = useState("");
+  const [sendingToEmp, setSendingToEmp] = useState(false);
+
+  const handleSendToEmployee = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!empId || !taskTitle.trim()) {
+      toast.error("Please select an Employee and enter a Task Title.");
+      return;
+    }
+    setSendingToEmp(true);
+    try {
+      await sendTaskToEmployeeForVerificationFn({
+        data: {
+          employeeId: empId,
+          internId: internId || null,
+          title: taskTitle.trim(),
+          pdfUrl: pdfUrl.trim() || null,
+          notes: notes.trim(),
+        },
+      });
+      toast.success("Task & PDF sent to Employee for verification!");
+      setTaskTitle("");
+      setPdfUrl("");
+      setNotes("");
+      qc.invalidateQueries({ queryKey: ["tasks"] });
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to send task to employee");
+    } finally {
+      setSendingToEmp(false);
+    }
+  };
 
   const reviews: TaskScoreReviewItem[] = reviewsQ.data || [];
 
@@ -61,7 +106,65 @@ export function AdminTaskScoreApprovals() {
         </Button>
       </div>
 
-      <div className="p-4 space-y-3">
+      <div className="p-4 space-y-4">
+        {/* Super Admin -> Send Task / PDF to Employee for Verification */}
+        <form onSubmit={handleSendToEmployee} className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-3">
+          <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+            <Send className="h-3.5 w-3.5 text-indigo-600" />
+            Send Day-to-Day Task / PDF to Employee for Verification
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <select
+              value={empId}
+              onChange={(e) => setEmpId(e.target.value)}
+              className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900"
+            >
+              <option value="">-- Select Employee ({employees.length}) * --</option>
+              {employees.map((e: any) => (
+                <option key={e.id} value={e.id}>
+                  {e.full_name} ({e.employee_id || e.email})
+                </option>
+              ))}
+            </select>
+            <select
+              value={internId}
+              onChange={(e) => setInternId(e.target.value)}
+              className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900"
+            >
+              <option value="">-- Optional: Select Intern ({interns.length}) --</option>
+              {interns.map((i: any) => (
+                <option key={i.id} value={i.id}>
+                  {i.full_name} ({i.intern_id || i.email})
+                </option>
+              ))}
+            </select>
+            <Input
+              value={taskTitle}
+              onChange={(e) => setTaskTitle(e.target.value)}
+              placeholder="Task Title *"
+              className="h-9 text-xs bg-white"
+            />
+            <Input
+              value={pdfUrl}
+              onChange={(e) => setPdfUrl(e.target.value)}
+              placeholder="PDF / Report URL (optional)"
+              className="h-9 text-xs bg-white font-mono"
+            />
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <Input
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Verification instructions for the employee..."
+              className="h-9 text-xs bg-white flex-1"
+            />
+            <Button type="submit" size="sm" disabled={sendingToEmp} className="h-9 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">
+              {sendingToEmp ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Send className="h-3.5 w-3.5 mr-1.5" />}
+              Send to Employee for Verification
+            </Button>
+          </div>
+        </form>
+
         {reviews.length === 0 ? (
           <div className="text-center py-6 text-xs text-slate-400">
             No employee task score reviews submitted yet.
