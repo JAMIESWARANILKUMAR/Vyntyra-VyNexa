@@ -14,19 +14,24 @@ import {
   Users,
   Award,
   Sparkles,
+  ArrowUpRight,
   CheckCircle2,
+  Compass,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 
-function VisitorCounter() {
+function VisitorPulse() {
   const count = 12459;
 
   return (
-    <div className="flex items-center gap-3 text-xs text-primary-foreground/75 bg-white/[0.04] hover:bg-white/[0.07] transition-colors px-4 py-2 rounded-full border border-white/10 shadow-[inset_0_1px_1px_rgba(255,255,255,0.06)] backdrop-blur-md cursor-default">
+    <div className="inline-flex items-center gap-2.5 text-xs bg-white/[0.05] hover:bg-white/[0.09] transition-colors px-3.5 py-1.5 rounded-full border border-white/10 backdrop-blur-md">
+      <span className="relative flex h-2 w-2">
+        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+      </span>
       <Users className="h-3.5 w-3.5 text-gold" />
-      <span className="font-medium tracking-wide">Visitors</span>
-      <div className="w-px h-3 bg-white/20" />
-      <span className="text-white font-mono tracking-tight tabular-nums font-bold">
+      <span className="text-white/70 font-medium">Visitors</span>
+      <span className="text-white font-mono font-bold tabular-nums">
         {count.toLocaleString()}
       </span>
     </div>
@@ -35,59 +40,88 @@ function VisitorCounter() {
 
 export function Footer() {
   return (
-    <footer className="relative bg-[#060B19] text-primary-foreground overflow-hidden border-t border-white/10">
-      {/* Ambient Radial Glows */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(212,175,55,0.09),_transparent_55%)] pointer-events-none" />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_left,_rgba(37,99,235,0.10),_transparent_60%)] pointer-events-none" />
-      <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-gold/70 to-transparent" />
+    <footer className="relative bg-[#040711] text-white overflow-hidden border-t border-white/10">
+      {/* Creative Mesh Gradient & Architectural Grid Backdrop */}
+      <div
+        className="absolute inset-0 opacity-[0.07] pointer-events-none"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, rgba(255,255,255,0.18) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.18) 1px, transparent 1px)",
+          backgroundSize: "48px 48px",
+        }}
+      />
+      <div className="absolute -top-40 -left-32 w-[520px] h-[520px] bg-blue-600/15 blur-[140px] rounded-full pointer-events-none" />
+      <div className="absolute -bottom-40 -right-32 w-[560px] h-[560px] bg-amber-500/10 blur-[150px] rounded-full pointer-events-none" />
+      <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-blue-500/60 via-gold to-emerald-400/60" />
 
-      <div className="relative mx-auto w-full max-w-[1800px] px-4 sm:px-8 lg:px-12 py-10 sm:py-12 space-y-8">
-        {/* Top Executive Accreditations & Status Ribbon */}
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-md px-5 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-2.5 text-[11px]">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              All Portals Operational · Cloudflare Edge
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.05] text-white/80 border border-white/10">
-              <Award className="h-3.5 w-3.5 text-gold" /> Great Place to Work® 2026–27
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.05] text-white/80 border border-white/10">
-              <CheckCircle2 className="h-3.5 w-3.5 text-sky-400" /> NASSCOM FutureSkills Prime
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.05] text-white/80 border border-white/10 font-mono">
-              UDYAM-AP-10-0143100
-            </span>
+      <div className="relative mx-auto w-full max-w-[1600px] px-4 sm:px-8 lg:px-12 pt-12 pb-8 space-y-10">
+        {/* 1. Creative Heroic Top CTA Banner */}
+        <div className="relative rounded-3xl border border-white/15 bg-gradient-to-r from-white/[0.06] via-white/[0.03] to-gold/[0.08] p-6 sm:p-8 backdrop-blur-xl shadow-2xl overflow-hidden flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2 max-w-2xl">
+            <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.25em] text-gold">
+              <Sparkles className="h-3.5 w-3.5" /> Project VyNexa · Talent &amp; Engineering Ecosystem
+            </div>
+            <h2 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-white">
+              Ready to build, ship, and verify your next career milestone?
+            </h2>
+            <p className="text-xs sm:text-sm text-white/65">
+              Join certified industrial cohorts, collaborate with engineering mentors, or verify official Vyntyra credentials anytime.
+            </p>
           </div>
-          <div className="flex items-center gap-3 self-start lg:self-auto">
-            <VisitorCounter />
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <Link
+              to="/apply"
+              className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-400 text-[#040711] font-extrabold text-xs sm:text-sm px-6 py-3 shadow-lg shadow-amber-500/20 transition-all hover:-translate-y-0.5"
+            >
+              Apply Now <ArrowUpRight className="h-4 w-4" />
+            </Link>
+            <Link
+              to="/verify"
+              className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.06] hover:bg-white/[0.12] text-white font-semibold text-xs sm:text-sm px-5 py-3 transition-all"
+            >
+              <ShieldCheck className="h-4 w-4 text-emerald-400" /> Verify Credentials
+            </Link>
           </div>
         </div>
 
-        {/* Main 4-Column Bento Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10">
-          {/* Brand & Logo */}
-          <div className="flex flex-col gap-4">
-            <Link to="/" className="inline-flex items-center gap-3 w-fit group">
-              <div className="p-1.5 rounded-xl bg-white/95 shadow-lg group-hover:scale-105 transition-transform">
-                <img
-                  src="/icon-512.png"
-                  alt="Vyntyra"
-                  className="h-9 w-9 object-contain rounded-lg"
-                />
-              </div>
-              <div>
-                <h2 className="font-bold text-lg tracking-tight text-white">Vyntyra</h2>
-                <div className="text-[10px] uppercase tracking-[0.22em] text-gold font-semibold">
-                  Consultancy Services
+        {/* 2. Asymmetric Architectural Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 items-start">
+          {/* Brand Signature Card (5 cols) */}
+          <div className="lg:col-span-5 rounded-3xl border border-white/10 bg-white/[0.025] p-6 space-y-5 relative overflow-hidden">
+            <div className="flex items-center justify-between gap-4">
+              <Link to="/" className="inline-flex items-center gap-3 group">
+                <div className="p-2 rounded-2xl bg-white shadow-lg group-hover:rotate-3 transition-transform">
+                  <img src="/icon-512.png" alt="Vyntyra" className="h-9 w-9 object-contain" />
                 </div>
-              </div>
-            </Link>
-            <p className="text-xs text-primary-foreground/65 leading-relaxed">
-              Enterprise software engineering, custom AI labs, cloud infrastructure, and verified industrial internships powering Project VyNexa.
+                <div>
+                  <div className="font-extrabold text-lg tracking-tight text-white">Vyntyra</div>
+                  <div className="text-[10px] uppercase tracking-[0.25em] text-gold font-semibold">
+                    Consultancy Services
+                  </div>
+                </div>
+              </Link>
+              <VisitorPulse />
+            </div>
+
+            <p className="text-xs text-white/65 leading-relaxed">
+              Enterprise software engineering, custom AI labs, cloud infrastructure, and verified industrial internships powering Project VyNexa across India and global remote teams.
             </p>
 
-            <div className="flex flex-wrap gap-2 mt-1">
+            {/* Accreditation Badges */}
+            <div className="flex flex-wrap gap-2 text-[10px]">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/10 text-white/85">
+                <Award className="h-3 w-3 text-gold" /> Great Place to Work® 2026–27
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/10 text-white/85">
+                <CheckCircle2 className="h-3 w-3 text-sky-400" /> NASSCOM FutureSkills Prime
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/10 font-mono text-white/80">
+                UDYAM-AP-10-0143100
+              </span>
+            </div>
+
+            {/* Social Dock */}
+            <div className="flex flex-wrap gap-2 pt-1">
               {[
                 { Icon: Linkedin, label: "LinkedIn" },
                 { Icon: Instagram, label: "Instagram" },
@@ -102,7 +136,7 @@ export function Footer() {
                   key={i}
                   href="#"
                   title={label}
-                  className="w-8 h-8 rounded-xl border border-white/10 bg-white/[0.04] flex items-center justify-center hover:bg-gold hover:border-gold hover:text-[#060B19] hover:-translate-y-0.5 transition-all duration-200"
+                  className="w-8 h-8 rounded-xl border border-white/10 bg-white/[0.04] flex items-center justify-center text-white/70 hover:bg-gold hover:border-gold hover:text-[#040711] hover:-translate-y-0.5 transition-all"
                 >
                   <Icon className="h-3.5 w-3.5" />
                 </a>
@@ -110,123 +144,126 @@ export function Footer() {
             </div>
           </div>
 
-          {/* Quick Links */}
-          <div>
-            <h3 className="text-[11px] uppercase tracking-[0.2em] text-gold font-bold mb-4 flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5" /> Explore Vyntyra
+          {/* Explore Column (2 cols) */}
+          <div className="lg:col-span-2 space-y-4 pt-2">
+            <h3 className="text-[11px] uppercase tracking-[0.2em] text-gold font-bold flex items-center gap-1.5">
+              <Compass className="h-3.5 w-3.5" /> Navigation
             </h3>
-            <ul className="space-y-2.5 text-xs text-primary-foreground/70 font-medium">
+            <ul className="space-y-2.5 text-xs text-white/70 font-medium">
               <li>
-                <a
-                  href="https://vyntyraconsultancyservices.in"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-1.5 hover:text-white transition-colors group"
-                >
+                <Link to="/about" className="hover:text-gold transition-colors block">
                   About Vyntyra
-                  <ExternalLink className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity text-gold" />
-                </a>
+                </Link>
               </li>
               <li>
-                <Link to="/careers" className="hover:text-white transition-colors block">
+                <Link to="/careers" className="hover:text-gold transition-colors block">
                   Careers &amp; Internships
                 </Link>
               </li>
               <li>
-                <Link to="/verify" className="hover:text-white transition-colors block">
-                  Credential Verification Portal
+                <Link to="/campus-ambassador" className="hover:text-gold transition-colors block">
+                  Campus Ambassador
                 </Link>
               </li>
               <li>
-                <Link to="/status" className="hover:text-white transition-colors block">
-                  Track Application Status
+                <Link to="/status" className="hover:text-gold transition-colors block">
+                  Track Application
+                </Link>
+              </li>
+              <li>
+                <Link to="/verify" className="hover:text-gold transition-colors block">
+                  Verify Certificate
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Secure Portals */}
-          <div>
-            <h3 className="text-[11px] uppercase tracking-[0.2em] text-gold font-bold mb-4">
-              Secure Portals
+          {/* Portal Command Dock (3 cols) */}
+          <div className="lg:col-span-3 space-y-3 pt-2">
+            <h3 className="text-[11px] uppercase tracking-[0.2em] text-gold font-bold">
+              Portal Command Dock
             </h3>
-            <div className="flex flex-col gap-2 text-xs">
-              <Link
-                to="/auth/employee"
-                className="group flex items-center justify-between p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 transition-all"
-              >
-                <span className="font-semibold text-white/85 group-hover:text-white">
-                  Employee Dashboard
-                </span>
-                <ExternalLink className="h-3.5 w-3.5 text-white/40 group-hover:text-gold transition-colors" />
-              </Link>
+            <div className="space-y-2 text-xs">
               <Link
                 to="/auth/intern"
-                className="group flex items-center justify-between p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 transition-all"
+                className="group flex items-center justify-between p-3 rounded-2xl bg-white/[0.03] hover:bg-emerald-500/10 border border-white/10 hover:border-emerald-400/40 transition-all"
               >
-                <span className="font-semibold text-white/85 group-hover:text-white">
-                  Intern Dashboard
-                </span>
-                <ExternalLink className="h-3.5 w-3.5 text-white/40 group-hover:text-gold transition-colors" />
+                <div className="flex items-center gap-2.5">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                  <span className="font-semibold text-white/90 group-hover:text-white">
+                    Intern Dashboard
+                  </span>
+                </div>
+                <ArrowUpRight className="h-3.5 w-3.5 text-white/40 group-hover:text-emerald-300 transition-colors" />
+              </Link>
+              <Link
+                to="/auth/employee"
+                className="group flex items-center justify-between p-3 rounded-2xl bg-white/[0.03] hover:bg-indigo-500/10 border border-white/10 hover:border-indigo-400/40 transition-all"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="h-2 w-2 rounded-full bg-indigo-400" />
+                  <span className="font-semibold text-white/90 group-hover:text-white">
+                    Employee Dashboard
+                  </span>
+                </div>
+                <ArrowUpRight className="h-3.5 w-3.5 text-white/40 group-hover:text-indigo-300 transition-colors" />
               </Link>
               <Link
                 to="/auth/admin"
-                className="group flex items-center justify-between p-2.5 rounded-xl bg-gold/10 hover:bg-gold/20 border border-gold/30 transition-all"
+                className="group flex items-center justify-between p-3 rounded-2xl bg-gold/10 hover:bg-gold/20 border border-gold/30 transition-all"
               >
-                <span className="font-bold text-gold">Super Admin Control</span>
-                <ShieldCheck className="h-3.5 w-3.5 text-gold" />
+                <div className="flex items-center gap-2.5">
+                  <span className="h-2 w-2 rounded-full bg-gold" />
+                  <span className="font-bold text-gold">Super Admin Control</span>
+                </div>
+                <ShieldCheck className="h-4 w-4 text-gold" />
               </Link>
             </div>
           </div>
 
-          {/* Global HQ */}
-          <div>
-            <h3 className="text-[11px] uppercase tracking-[0.2em] text-gold font-bold mb-4">
-              Global HQ &amp; Support
+          {/* HQ & Contact (2 cols) */}
+          <div className="lg:col-span-2 space-y-3 pt-2">
+            <h3 className="text-[11px] uppercase tracking-[0.2em] text-gold font-bold">
+              Global HQ
             </h3>
-            <div className="space-y-2.5">
-              <a
-                href="mailto:hr@vyntyraconsultancyservices.in"
-                className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 hover:border-gold/40 transition-all group"
-              >
-                <div className="bg-gold/15 p-2 rounded-lg">
-                  <Mail className="h-3.5 w-3.5 text-gold" />
+            <a
+              href="mailto:hr@vyntyraconsultancyservices.in"
+              className="flex items-start gap-2.5 p-3 rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 transition-all group"
+            >
+              <Mail className="h-4 w-4 text-gold shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <div className="text-[10px] uppercase text-white/45 font-semibold">HR Desk</div>
+                <div className="text-[11px] text-white/90 group-hover:text-white truncate font-mono">
+                  hr@vyntyra...
                 </div>
-                <div className="flex flex-col min-w-0">
-                  <span className="text-[9px] uppercase tracking-wider text-primary-foreground/50">
-                    HR &amp; Support Desk
-                  </span>
-                  <span className="text-xs text-white/90 group-hover:text-white truncate font-mono">
-                    hr@vyntyraconsultancyservices.in
-                  </span>
-                </div>
-              </a>
-              <div className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.03] border border-white/10">
-                <div className="bg-blue-500/15 p-2 rounded-lg">
-                  <MapPin className="h-3.5 w-3.5 text-sky-400" />
-                </div>
-                <div className="flex flex-col min-w-0">
-                  <span className="text-[9px] uppercase tracking-wider text-primary-foreground/50">
-                    Visakhapatnam · India
-                  </span>
-                  <span className="text-xs text-white/90 truncate">
-                    Dwaraka Nagar, AP - 530016
-                  </span>
+              </div>
+            </a>
+            <div className="flex items-start gap-2.5 p-3 rounded-2xl bg-white/[0.03] border border-white/10">
+              <MapPin className="h-4 w-4 text-sky-400 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <div className="text-[10px] uppercase text-white/45 font-semibold">Visakhapatnam</div>
+                <div className="text-[11px] text-white/85 leading-snug">
+                  Dwaraka Nagar, AP - 530016, India
                 </div>
               </div>
             </div>
           </div>
         </div>
 
+        {/* Oversized Subtle Ghost Wordmark */}
+        <div className="select-none pointer-events-none text-center font-black text-5xl sm:text-7xl lg:text-8xl tracking-[0.28em] text-white/[0.03] leading-none pt-2">
+          VYNTYRA
+        </div>
+
         {/* Bottom Legal Bar */}
-        <div className="pt-6 border-t border-white/10 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-primary-foreground/50 font-medium">
-          <div className="flex flex-col gap-1 text-center md:text-left">
-            <div className="flex items-center justify-center md:justify-start gap-2 text-white/80">
-              <ShieldCheck className="h-4 w-4 text-gold" />
+        <div className="pt-5 border-t border-white/10 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-white/50">
+          <div className="text-center md:text-left space-y-1">
+            <div className="text-white/80 font-medium">
               © {new Date().getFullYear()} Vyntyra Consultancy Services Pvt. Ltd. All rights reserved.
             </div>
             <div className="text-[11px] text-white/45">
-              Authorized Signatory: <span className="text-white/75 font-semibold">JAMI ESWAR ANIL KUMAR</span> (Founder &amp; Managing Director) ·{" "}
+              Authorized Signatory:{" "}
+              <span className="text-white/75 font-semibold">JAMI ESWAR ANIL KUMAR</span> (Founder &amp; Managing Director) ·{" "}
               <a
                 href="mailto:jamieswaranilkumar@vyntyraconsultancyservices.in"
                 className="hover:text-gold transition-colors font-mono"
