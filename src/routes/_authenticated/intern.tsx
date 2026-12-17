@@ -1139,7 +1139,9 @@ function InternDashboard() {
   const paymentGstConfigQ = useQuery({
     queryKey: ["payment-gst-config"],
     queryFn: () => getPaymentGstConfigFn(),
-    staleTime: 30_000,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchOnMount: "always",
   });
   const gstConfig = paymentGstConfigQ.data || {
     applyGst: true,
@@ -5041,15 +5043,15 @@ function InternDashboard() {
                   {(() => {
                     const baseFee = Math.max(0, (profile?.exam_fee_amount !== undefined ? profile.exam_fee_amount : 199) - (appliedPromo?.discount || 0));
                     const isGstActive = gstConfig.applyGst && gstConfig.gstType !== "NONE";
+                    const isSplitGst = gstConfig.gstType === "CGST+SGST" || (gstConfig.gstType as string) === "CGST_SGST";
                     const effectiveGstPercent = !isGstActive
                       ? 0
-                      : gstConfig.gstType === "CGST_SGST"
+                      : isSplitGst
                       ? Number(gstConfig.cgstPercent || 0) + Number(gstConfig.sgstPercent || 0)
                       : Number(gstConfig.igstPercent || 0);
                     const gstFee = isGstActive ? Math.round(baseFee * (effectiveGstPercent / 100) * 100) / 100 : 0;
                     const totalWithGst = (baseFee + gstFee).toFixed(2);
-                    const taxLabel =
-                      gstConfig.gstType === "CGST_SGST"
+                    const taxLabel = isSplitGst
                         ? `CGST (${gstConfig.cgstPercent}%) + SGST (${gstConfig.sgstPercent}%)`
                         : `IGST / GST (${effectiveGstPercent}%)`;
                     return (
@@ -5082,9 +5084,10 @@ function InternDashboard() {
                     onClick={async () => {
                       const amountToCharge = Math.max(0, (profile?.exam_fee_amount !== undefined ? profile.exam_fee_amount : 199) - (appliedPromo?.discount || 0));
                       const isGstActive = gstConfig.applyGst && gstConfig.gstType !== "NONE";
+                      const isSplitGst = gstConfig.gstType === "CGST+SGST" || (gstConfig.gstType as string) === "CGST_SGST";
                       const effectiveGstPercent = !isGstActive
                         ? 0
-                        : gstConfig.gstType === "CGST_SGST"
+                        : isSplitGst
                         ? Number(gstConfig.cgstPercent || 0) + Number(gstConfig.sgstPercent || 0)
                         : Number(gstConfig.igstPercent || 0);
                       
@@ -5100,7 +5103,7 @@ function InternDashboard() {
                               amount: amountToCharge,
                               includeGst: isGstActive,
                               gstPercent: effectiveGstPercent,
-                              gstType: gstConfig.gstType === "CGST_SGST" ? "CGST+SGST" : gstConfig.gstType,
+                              gstType: isSplitGst ? "CGST+SGST" : (gstConfig.gstType === "NONE" ? "NONE" : "IGST"),
                               productinfo: `Exam Fee Payment - Vyntyra VyNexa Internship (ID: ${profile?.intern_id || 'PROV'})`,
                               userId: session?.user?.id || "",
                             },
