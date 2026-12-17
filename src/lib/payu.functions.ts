@@ -37,8 +37,35 @@ export const generatePayuCheckout = createServerFn({ method: "POST" })
     // Generate a unique transaction ID
     const txnid = `VYN-${data.userId.slice(0, 8).toUpperCase()}-${Date.now()}`;
     const baseAmount = Number(data.amount);
-    const gstAmount = data.includeGst && data.gstType !== "NONE"
-      ? Math.round(baseAmount * (data.gstPercent / 100) * 100) / 100
+
+    // Load Super Admin GST configuration if present
+    let effectiveGstPercent = data.includeGst ? data.gstPercent : 0;
+    let effectiveGstType = data.gstType;
+    let effectiveApply = data.includeGst && data.gstType !== "NONE";
+    try {
+      const { getAdminClient } = await import("@/integrations/supabase/admin");
+      const admin = getAdminClient();
+      const { data: gstRow } = await admin
+        .from("site_settings")
+        .select("value")
+        .eq("id", "payment_gst_config")
+        .maybeSingle();
+      if (gstRow?.value) {
+        const cfg = typeof gstRow.value === "string" ? JSON.parse(gstRow.value) : gstRow.value;
+        effectiveApply = Boolean(cfg.applyGst);
+        effectiveGstType = cfg.gstType || "IGST";
+        if (!effectiveApply || effectiveGstType === "NONE") {
+          effectiveGstPercent = 0;
+        } else if (effectiveGstType === "CGST+SGST") {
+          effectiveGstPercent = Number(cfg.cgstPercent ?? 9) + Number(cfg.sgstPercent ?? 9);
+        } else {
+          effectiveGstPercent = Number(cfg.igstPercent ?? 18);
+        }
+      }
+    } catch {}
+
+    const gstAmount = effectiveApply && effectiveGstPercent > 0
+      ? Math.round(baseAmount * (effectiveGstPercent / 100) * 100) / 100
       : 0;
     const totalAmount = baseAmount + gstAmount;
     const amount = totalAmount.toFixed(2);
@@ -285,5 +312,66 @@ export const confirmKotakPayment = createServerFn({ method: "POST" })
       mode: data.paymentMode,
       message: "Kotak Mahindra Bank payment verified and recorded.",
     };
+  });
+
+export interface PaymentGstConfig {
+  applyGst: boolean;
+  gstType: "IGST" | "CGST+SGST" | "NONE";
+  igstPercent: number;
+  cgstPercent: number;
+  sgstPercent: number;
+}
+
+const DEFAULT_GST_CONFIG: PaymentGstConfig = {
+  applyGst: true,
+  gstType: "IGST",
+  igstPercent: 18,
+  cgstPercent: 9,
+  sgstPercent: 9,
+};
+
+export const getPaymentGstConfigFn = createServerFn({ method: "GET" }).handler(
+  async (): Promise<PaymentGstConfig> => {
+    try {
+      const { getAdminClient } = await import("@/integrations/supabase/admin");
+      const admin = getAdminClient();
+      const { data: row } = await admin
+        .from("site_settings")
+        .select("value")
+        .eq("id", "payment_gst_config")
+        .maybeSingle();
+      if (row?.value) {
+        const parsed = typeof row.value === "string" ? JSON.parse(row.value) : row.value;
+        return { ...DEFAULT_GST_CONFIG, ...parsed };
+      }
+    } catch {}
+    return DEFAULT_GST_CONFIG;
+  }
+);
+
+export const savePaymentGstConfigFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      applyGst: z.boolean(),
+      gstType: z.enum(["IGST", "CGST+SGST", "NONE"]),
+      igstPercent: z.number().min(0).max(50),
+      cgstPercent: z.number().min(0).max(25),
+      sgstPercent: z.number().min(0).max(25),
+    })
+  )
+  .handler(async ({ data }) => {
+    const { getAdminClient } = await import("@/integrations/supabase/admin");
+    const admin = getAdminClient();
+    const { error } = await admin.from("site_settings").upsert(
+      {
+        id: "payment_gst_config",
+        enabled: data.applyGst,
+        value: JSON.stringify(data),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "id" }
+    );
+    if (error) throw new Error(error.message);
+    return { success: true, config: data };
   });
 

@@ -2377,6 +2377,30 @@ function ApplicationDialog({ app, onClose }: { app: any; onClose: () => void }) 
           <div className="grid grid-cols-2 gap-4 text-sm">
             <InfoRow icon={Mail} label="Email" value={app.email} />
             <InfoRow icon={Phone} label="Phone" value={app.phone} />
+            {app.phone && app.phone !== "N/A" && (
+              <div className="col-span-2 flex flex-wrap items-center gap-2 pt-1">
+                <a
+                  href={`tel:${String(app.phone).replace(/\s+/g, "")}`}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-slate-800"
+                >
+                  <Phone className="h-3.5 w-3.5" /> Call Candidate
+                </a>
+                <a
+                  href={`https://wa.me/${(() => {
+                    let d = String(app.phone).replace(/\D/g, "");
+                    if (d.length === 10) d = "91" + d;
+                    return d;
+                  })()}?text=${encodeURIComponent(
+                    `Hello ${app.full_name || "Candidate"},\n\nGreetings from Vyntyra Consultancy Services! Your application for "${app.role_applied || app.position || "Internship"}" has been reviewed. We would like to confirm your interview schedule — please reply with your available slot.\n\nBest regards,\nVyntyra HR Team`
+                  )}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" /> WhatsApp Interview Confirmation
+                </a>
+              </div>
+            )}
             <InfoRow label="Opportunity Type" value={app.opportunity_type ? <span className="font-semibold text-secondary">{app.opportunity_type}</span> : "—"} />
             <InfoRow label="Domain / Specialization" value={app.domain || "—"} />
             <InfoRow label="Sub-Domain Track" value={app.sub_domain ? <span className="font-semibold text-slate-900 dark:text-slate-500">{app.sub_domain}</span> : "—"} />

@@ -45,6 +45,7 @@ import { EmployeeMailDesk } from "@/components/employee-mail-desk";
 import { EmployeeMentorshipTaskPanel } from "@/components/employee-mentorship-task-panel";
 import { InternChatView } from "@/components/intern-chat-view";
 import { AdminInternChatAuditView } from "@/components/admin-intern-chat-audit";
+import { EmployeeResumeScreener } from "@/components/employee-resume-screener";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -1369,6 +1370,7 @@ function EmployeeDashboard() {
     { id: "campaigns", label: "Email Campaigns", enabled: isModuleEnabled("campaigns") },
     { id: "corporate_mail", label: "Corporate Mail (@vyntyra)", enabled: true },
     { id: "vyntyra_chat", label: "Vyntyra Chat & Monitor", enabled: true },
+    { id: "resume_screener", label: "AI Resume Screener", enabled: true },
     { id: "dataset-vault", label: "Enterprise Datasets", enabled: isModuleEnabled("dataset-vault") },
     { id: "announcements", label: `News`, badge: announcements.length, enabled: isModuleEnabled("announcements") },
     { id: "team", label: "Team & Kudos", enabled: isModuleEnabled("team") },
@@ -3378,6 +3380,12 @@ function EmployeeDashboard() {
               <div className="rounded-3xl bg-white p-4 sm:p-6 border border-slate-200 text-slate-900">
                 <AdminInternChatAuditView />
               </div>
+            </motion.div>
+          )}
+
+          {activeTab === "resume_screener" && (
+            <motion.div key="resume_screener" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="w-full">
+              <EmployeeResumeScreener employeeName={displayName} />
             </motion.div>
           )}
 

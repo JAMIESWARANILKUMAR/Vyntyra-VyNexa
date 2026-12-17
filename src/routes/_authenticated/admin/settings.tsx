@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Link } from "@tanstack/react-router";
+import { AdminGstTaxControlCard } from "@/components/admin-gst-control-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -1929,6 +1930,7 @@ DO UPDATE SET updated_at = now();`}
       {/* ─── TAB: INTERN FEE SCHEDULES ─── */}
         {activeTab === "intern_fees" && (
           <div className="space-y-8">
+            <AdminGstTaxControlCard />
             <div className="bg-card border rounded-2xl shadow-sm overflow-hidden">
           <div className="p-5 border-b bg-slate-50 flex items-center gap-2">
             <CreditCard className="h-5 w-5 text-slate-900" />

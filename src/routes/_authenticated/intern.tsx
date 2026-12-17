@@ -60,7 +60,7 @@ import {
 import { listMyNotifications, markUserNotificationRead, markAllUserNotificationsRead, deleteUserNotification, deleteAllUserNotifications } from "@/lib/notifications.functions";
 import { getMyMarksheet } from "@/lib/marksheets.functions";
 import { MarksheetPreviewCard } from "@/components/marksheet-preview-and-pdf";
-import { generatePayuCheckout, confirmInternPayment, generateKotakCheckout, confirmKotakPayment } from "@/lib/payu.functions";
+import { generatePayuCheckout, confirmInternPayment, generateKotakCheckout, confirmKotakPayment, getPaymentGstConfigFn } from "@/lib/payu.functions";
 
 export const Route = createFileRoute("/_authenticated/intern")({
   head: () => ({ meta: [{ title: "Intern Dashboard — Vyntyra" }] }),
@@ -722,16 +722,13 @@ function InternDashboard() {
     if (autoPay === "true" && session?.user?.id && profile) {
       const baseAmt = urlAmount > 0 ? urlAmount : (profile?.exam_fee_amount ?? 799);
       window.history.replaceState({}, document.title, window.location.pathname);
-      toast.info(`Redirecting to PayU Payment Gateway (₹${baseAmt} + 18% GST)...`);
+      toast.info(`Redirecting to PayU Payment Gateway (₹${baseAmt})...`);
       generatePayuCheckout({
         data: {
           firstname: profile?.full_name || displayName,
           email: profile?.email || email,
           phone: profile?.phone_number || profile?.phone || "",
           amount: baseAmt,
-          includeGst: true,
-          gstPercent: 18,
-          gstType: "IGST",
           productinfo: `Exam Fee Payment - Vyntyra VyNexa Internship (ID: ${profile?.intern_id || "PROV"})`,
           userId: session.user.id,
         },
@@ -1139,6 +1136,18 @@ function InternDashboard() {
 
   const fetchDashboardSettings = useServerFn(getDashboardSettings);
   const dashboardSettingsQ = useQuery({ queryKey: ["dashboard-settings"], queryFn: () => fetchDashboardSettings() });
+  const paymentGstConfigQ = useQuery({
+    queryKey: ["payment-gst-config"],
+    queryFn: () => getPaymentGstConfigFn(),
+    staleTime: 30_000,
+  });
+  const gstConfig = paymentGstConfigQ.data || {
+    applyGst: true,
+    gstType: "IGST" as const,
+    igstPercent: 18,
+    cgstPercent: 9,
+    sgstPercent: 9,
+  };
   const dSettings = dashboardSettingsQ.data || [];
   const isModuleEnabled = (moduleName: string) => {
     const s = dSettings.find((ds: any) => ds.module_name === moduleName && ds.portal_type === 'intern');
@@ -5031,20 +5040,37 @@ function InternDashboard() {
                 <div className="space-y-3 pt-1">
                   {(() => {
                     const baseFee = Math.max(0, (profile?.exam_fee_amount !== undefined ? profile.exam_fee_amount : 199) - (appliedPromo?.discount || 0));
-                    const gstFee = Math.round(baseFee * 0.18 * 100) / 100;
+                    const isGstActive = gstConfig.applyGst && gstConfig.gstType !== "NONE";
+                    const effectiveGstPercent = !isGstActive
+                      ? 0
+                      : gstConfig.gstType === "CGST_SGST"
+                      ? Number(gstConfig.cgstPercent || 0) + Number(gstConfig.sgstPercent || 0)
+                      : Number(gstConfig.igstPercent || 0);
+                    const gstFee = isGstActive ? Math.round(baseFee * (effectiveGstPercent / 100) * 100) / 100 : 0;
                     const totalWithGst = (baseFee + gstFee).toFixed(2);
+                    const taxLabel =
+                      gstConfig.gstType === "CGST_SGST"
+                        ? `CGST (${gstConfig.cgstPercent}%) + SGST (${gstConfig.sgstPercent}%)`
+                        : `IGST / GST (${effectiveGstPercent}%)`;
                     return (
                       <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3 text-xs space-y-1">
                         <div className="flex justify-between text-slate-600 dark:text-slate-300">
                           <span>Base Assessment &amp; Certification Fee</span>
                           <span className="font-semibold">₹{baseFee.toFixed(2)}</span>
                         </div>
-                        <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                          <span>GST / IGST (18% · CGST 9% + SGST 9%)</span>
-                          <span className="font-semibold">₹{gstFee.toFixed(2)}</span>
-                        </div>
+                        {isGstActive && effectiveGstPercent > 0 ? (
+                          <div className="flex justify-between text-slate-600 dark:text-slate-300">
+                            <span>{taxLabel}</span>
+                            <span className="font-semibold">₹{gstFee.toFixed(2)}</span>
+                          </div>
+                        ) : (
+                          <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
+                            <span>GST / IGST</span>
+                            <span className="font-semibold">₹0.00 (Waived by Admin)</span>
+                          </div>
+                        )}
                         <div className="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-1.5 font-extrabold text-slate-900 dark:text-white text-sm">
-                          <span>Total Payable (incl. GST)</span>
+                          <span>{isGstActive && effectiveGstPercent > 0 ? "Total Payable (incl. GST)" : "Total Payable"}</span>
                           <span>₹{totalWithGst}</span>
                         </div>
                       </div>
@@ -5055,9 +5081,15 @@ function InternDashboard() {
                     disabled={!paymentGatewaySelected}
                     onClick={async () => {
                       const amountToCharge = Math.max(0, (profile?.exam_fee_amount !== undefined ? profile.exam_fee_amount : 199) - (appliedPromo?.discount || 0));
+                      const isGstActive = gstConfig.applyGst && gstConfig.gstType !== "NONE";
+                      const effectiveGstPercent = !isGstActive
+                        ? 0
+                        : gstConfig.gstType === "CGST_SGST"
+                        ? Number(gstConfig.cgstPercent || 0) + Number(gstConfig.sgstPercent || 0)
+                        : Number(gstConfig.igstPercent || 0);
                       
                       if (paymentGatewaySelected === "payu") {
-                        toast.info("Preparing PayU Corporate Secure Checkout (incl. GST)...");
+                        toast.info(isGstActive ? "Preparing PayU Corporate Secure Checkout (incl. GST)..." : "Preparing PayU Corporate Secure Checkout...");
                         
                         try {
                           const payuData = await generatePayuCheckout({
@@ -5066,9 +5098,9 @@ function InternDashboard() {
                               email: profile?.email || email,
                               phone: profile?.phone_number || profile?.phone || "",
                               amount: amountToCharge,
-                              includeGst: true,
-                              gstPercent: 18,
-                              gstType: "IGST",
+                              includeGst: isGstActive,
+                              gstPercent: effectiveGstPercent,
+                              gstType: gstConfig.gstType === "CGST_SGST" ? "CGST+SGST" : gstConfig.gstType,
                               productinfo: `Exam Fee Payment - Vyntyra VyNexa Internship (ID: ${profile?.intern_id || 'PROV'})`,
                               userId: session?.user?.id || "",
                             },
