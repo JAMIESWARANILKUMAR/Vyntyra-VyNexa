@@ -17,7 +17,7 @@ interface StatusEmailInput {
   template: { subject: string; html_body: string };
   idempotencyKey: string;
   attachmentUrl?: string | null;
-  attachments?: Array<{ filename: string; path: string }> | null;
+  attachments?: Array<{ filename: string; path?: string; contentBase64?: string }> | null;
   ccEmail?: string | null;
   meetLink?: string | null;
   meetingTime?: string | null;
@@ -167,7 +167,19 @@ export async function sendStatusChangeEmail(input: StatusEmailInput) {
 
   for (const att of rawAttachments) {
     try {
-      if (att.path.startsWith("http://") || att.path.startsWith("https://")) {
+      if (att.contentBase64) {
+        const cleanB64 = att.contentBase64.includes(",")
+          ? att.contentBase64.split(",")[1]
+          : att.contentBase64;
+        const buf = Buffer.from(cleanB64, "base64");
+        resendAttachments.push({ filename: att.filename, content: buf });
+        brevoAttachments.push({ name: att.filename, content: buf.toString("base64") });
+      } else if (att.path && att.path.startsWith("data:") && att.path.includes(";base64,")) {
+        const cleanB64 = att.path.split(";base64,")[1];
+        const buf = Buffer.from(cleanB64, "base64");
+        resendAttachments.push({ filename: att.filename, content: buf });
+        brevoAttachments.push({ name: att.filename, content: buf.toString("base64") });
+      } else if (att.path && (att.path.startsWith("http://") || att.path.startsWith("https://"))) {
         const fetchRes = await fetch(att.path);
         if (fetchRes.ok) {
           const arrBuf = await fetchRes.arrayBuffer();
@@ -179,7 +191,7 @@ export async function sendStatusChangeEmail(input: StatusEmailInput) {
         }
       }
     } catch (attErr) {
-      console.warn("[status-email] Failed to pre-fetch attachment:", att.path, attErr);
+      console.warn("[status-email] Failed to process attachment:", att.filename, attErr);
     }
   }
 

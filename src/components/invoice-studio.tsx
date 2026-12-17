@@ -275,42 +275,40 @@ export function InvoiceStudio() {
     return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
   };
 
-  const handleDownloadPdf = async () => {
-    setGeneratingPdf(true);
-    try {
-      const { jsPDF } = await import("jspdf");
-      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-      const pageW = doc.internal.pageSize.getWidth();
-      const [r, g, b] = hexToRgb(accentHex);
+  const buildInvoicePdfDoc = async () => {
+    const { jsPDF } = await import("jspdf");
+    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+    const pageW = doc.internal.pageSize.getWidth();
+    const [r, g, b] = hexToRgb(accentHex);
 
-      // Load Logo & Signature asynchronously so they ALWAYS appear in downloaded PDF
-      const [logoDataUrl, sigDataUrl] = await Promise.all([
-        loadImageAsDataUrl(logoSrc),
-        loadImageAsDataUrl(sigSrc),
-      ]);
+    // Load Logo & Signature asynchronously so they ALWAYS appear in downloaded/emailed PDF
+    const [logoDataUrl, sigDataUrl] = await Promise.all([
+      loadImageAsDataUrl(logoSrc),
+      loadImageAsDataUrl(sigSrc),
+    ]);
 
-      // Top Accent Header Bar
-      doc.setFillColor(r, g, b);
-      doc.rect(0, 0, pageW, 38, "F");
+    // Top Accent Header Bar
+    doc.setFillColor(r, g, b);
+    doc.rect(0, 0, pageW, 38, "F");
 
-      // Logo inside white rounded badge on top-left
-      let textStartX = 16;
-      if (logoDataUrl) {
-        doc.setFillColor(255, 255, 255);
-        doc.roundedRect(14, 7, 24, 24, 3, 3, "F");
-        doc.addImage(logoDataUrl, "PNG", 16, 9, 20, 20);
-        textStartX = 44;
-      }
+    // Logo inside white rounded badge on top-left
+    let textStartX = 16;
+    if (logoDataUrl) {
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(14, 7, 24, 24, 3, 3, "F");
+      doc.addImage(logoDataUrl, "PNG", 16, 9, 20, 20);
+      textStartX = 44;
+    }
 
-      doc.setTextColor(255, 255, 255);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(16);
-      doc.text(companyName, textStartX, 16);
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(16);
+    doc.text(companyName, textStartX, 16);
 
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8.5);
-      doc.text(companyTagline, textStartX, 22);
-      doc.text(`${companyReg} · ${companyEmail}`, textStartX, 27.5);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.text(companyTagline, textStartX, 22);
+    doc.text(`${companyReg} · ${companyEmail}`, textStartX, 27.5);
 
       // Right Side INVOICE title & badge
       doc.setFont("helvetica", "bold");
@@ -460,6 +458,13 @@ export function InvoiceStudio() {
         { align: "center" }
       );
 
+      return doc;
+  };
+
+  const handleDownloadPdf = async () => {
+    setGeneratingPdf(true);
+    try {
+      const doc = await buildInvoicePdfDoc();
       doc.save(`${invoiceNumber}_${(clientName || "Invoice").replace(/\s+/g, "_")}.pdf`);
       toast.success("Invoice PDF downloaded with logo & signature!");
     } catch (err: any) {
@@ -476,22 +481,66 @@ export function InvoiceStudio() {
     }
     setSendingEmail(true);
     try {
+      const doc = await buildInvoicePdfDoc();
+      const pdfDataUri = doc.output("datauristring");
+      const pdfBase64 = pdfDataUri.includes(",") ? pdfDataUri.split(",")[1] : pdfDataUri;
+      const pdfFilename = `${invoiceNumber}_${(clientName || "Invoice").replace(/\s+/g, "_")}.pdf`;
+
+      const lineSummaryHtml = lineItems
+        .map(
+          (item) =>
+            `<tr>
+              <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a;">${item.description}</td>
+              <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:center;color:#475569;">${item.qty}</td>
+              <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;color:#0f172a;font-weight:600;">₹${(Number(item.qty || 0) * Number(item.unitPrice || 0) * (1 + Number(item.taxPercent || 0) / 100)).toFixed(2)}</td>
+            </tr>`
+        )
+        .join("");
+
+      const subject = `Official Invoice #${invoiceNumber} — ${companyName} (₹${totals.grandTotal.toFixed(2)})`;
+      const htmlBody = `
+        <p>Dear <strong>${clientName.trim() || "Candidate"}</strong>,</p>
+        <p>Please find attached your official PDF invoice <strong>#${invoiceNumber}</strong> from <strong>${companyName}</strong>.</p>
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:16px;margin:16px 0;">
+          <p style="margin:0 0 8px;font-size:13px;color:#0f172a;"><strong>Invoice Summary</strong></p>
+          <p style="margin:4px 0;font-size:12px;color:#334155;"><strong>Invoice No:</strong> ${invoiceNumber} · <strong>Status:</strong> ${statusBadge}</p>
+          <p style="margin:4px 0;font-size:12px;color:#334155;"><strong>Gateway:</strong> ${gatewayName} · <strong>Mode:</strong> ${paymentMode}</p>
+          <p style="margin:4px 0;font-size:12px;color:#334155;"><strong>Reference / UTR:</strong> ${paymentRef} · <strong>Date:</strong> ${invoiceDate}</p>
+          <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:10px;">
+            <thead>
+              <tr style="background:#0f172a;color:#ffffff;">
+                <th style="padding:7px 10px;text-align:left;">Description</th>
+                <th style="padding:7px 10px;text-align:center;">Qty</th>
+                <th style="padding:7px 10px;text-align:right;">Total</th>
+              </tr>
+            </thead>
+            <tbody>${lineSummaryHtml}</tbody>
+          </table>
+          <p style="margin:12px 0 0;font-size:14px;font-weight:700;color:#0f172a;text-align:right;">Grand Total: ₹${totals.grandTotal.toFixed(2)}</p>
+        </div>
+        <p style="font-size:12px;color:#475569;">The signed PDF invoice is attached to this email for your official records.</p>
+      `;
+
       const res = await sendPaymentTransactionEmail({
         data: {
           transaction_type: "payment_invoice",
           to_email: clientEmail.trim(),
           full_name: clientName.trim() || "Candidate",
           intern_id: clientInternId.trim() || "VYNT-INTERN",
-          amount: String(Math.round(totals.grandTotal)),
+          amount: totals.grandTotal.toFixed(2),
           gateway_name: gatewayName,
           payment_reference: paymentRef,
           payment_mode: paymentMode,
           invoice_number: invoiceNumber,
+          subject,
+          html_body: htmlBody,
           sender_email: companyEmail,
           sender_name: companyName,
+          attachment_filename: pdfFilename,
+          attachment_base64: pdfBase64,
         },
       });
-      toast.success(`Official invoice emailed to ${clientEmail} (${res.invoiceNumber})`);
+      toast.success(`Official invoice + PDF attached emailed to ${clientEmail} (${res.invoiceNumber})`);
     } catch (err: any) {
       toast.error(err?.message || "Failed to email invoice");
     } finally {

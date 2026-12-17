@@ -338,11 +338,13 @@ export const sendPaymentTransactionEmail = createServerFn({ method: "POST" })
       due_date: z.string().optional().default("Immediate"),
       payment_reference: z.string().optional().default("PENDING"),
       payment_mode: z.string().optional().default("Online / UPI"),
-      subject: z.string().min(1),
-      html_body: z.string().min(1),
+      subject: z.string().optional().default("Official Payment & Invoice Notification — {{invoice_number}}"),
+      html_body: z.string().optional().default("<p>Dear <strong>{{full_name}}</strong>,</p><p>Please find your official Vyntyra Consultancy Services payment &amp; invoice details below (Invoice <strong>{{invoice_number}}</strong> · Amount <strong>₹{{amount}}</strong> · Gateway: {{gateway_name}} · Ref: {{payment_reference}}).</p><p>Your official PDF invoice is attached to this email.</p>"),
       sender_email: z.string().email().optional().default("payments@vyntyraconsultancyservices.in"),
       sender_name: z.string().optional().default("Vyntyra Finance & Billing"),
       transaction_type: z.string().optional().default("payment_request"),
+      attachment_filename: z.string().optional(),
+      attachment_base64: z.string().optional(),
     }).parse(d)
   )
   .handler(async ({ data }) => {
@@ -380,6 +382,16 @@ export const sendPaymentTransactionEmail = createServerFn({ method: "POST" })
       internId: data.intern_id,
       paymentLink: data.payment_link,
       invoiceNumber: invNo,
+      ...(data.attachment_base64
+        ? {
+            attachments: [
+              {
+                filename: data.attachment_filename || `${invNo}.pdf`,
+                contentBase64: data.attachment_base64,
+              },
+            ],
+          }
+        : {}),
     });
 
     // Log transaction email (non-fatal)
