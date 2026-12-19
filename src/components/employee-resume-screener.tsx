@@ -17,6 +17,9 @@ import {
   Calendar,
   Archive,
   UserCheck,
+  TrendingUp,
+  ShieldAlert,
+  Lock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -57,7 +60,7 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
   const [resumeMimeType, setResumeMimeType] = useState("");
   const [resumeBase64, setResumeBase64] = useState("");
   const [resumeText, setResumeText] = useState("");
-  const [autoEmailOnShortlist, setAutoEmailOnShortlist] = useState(true);
+  const [autoEmailOnShortlist, setAutoEmailOnShortlist] = useState(false);
   const [screening, setScreening] = useState(false);
 
   // Admin ZIP digest state
@@ -129,10 +132,10 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
       const rec = res.record;
       if (rec.isShortlisted) {
         toast.success(
-          `${rec.fullName} SHORTLISTED (${rec.matchScore}%)! Added to Applicants${rec.emailSent ? " & confirmation email sent" : ""}.`
+          `${rec.fullName} SHORTLISTED (${rec.matchScore}%)! Added to HR & Admin Applicants.`
         );
       } else {
-        toast.info(`${rec.fullName} audited (${rec.matchScore}% — ${rec.verdict}) and saved to ${selectedDate} log.`);
+        toast.info(`${rec.fullName} audited (${rec.matchScore}% — ${rec.verdict}) and saved to HR log (${selectedDate}).`);
       }
 
       setFullName("");
@@ -171,7 +174,7 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      toast.success(`Downloaded ${res.fileName} (${res.totalCount} resumes)`);
+      toast.success(`Downloaded HR-only ZIP: ${res.fileName} (${res.totalCount} resumes)`);
     } catch (err: any) {
       toast.error(err?.message || "Failed to build ZIP archive.");
     } finally {
@@ -189,10 +192,10 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
         },
       });
       toast.success(
-        `Daily ZIP report (${res.totalCount} resumes) emailed to ${res.recipients.join(", ")}`
+        `HR-only Daily ZIP (${res.totalCount} resumes) emailed to ${res.recipients.join(", ")}`
       );
     } catch (err: any) {
-      toast.error(err?.message || "Failed to email ZIP report to Super Admin.");
+      toast.error(err?.message || "Failed to email ZIP report to HR / Super Admin.");
     } finally {
       setEmailingAdmin(false);
     }
@@ -209,29 +212,29 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 text-white">
       {/* Header Banner */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm">
+      <div className="rounded-2xl border border-white/15 bg-white/[0.05] backdrop-blur-2xl p-5 sm:p-6 shadow-[0_8px_32px_rgba(0,0,0,0.6)]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-bold uppercase tracking-wider mb-2">
-              <Sparkles className="h-3.5 w-3.5" /> AI Resume Screening &amp; Day-Wise Archive
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-[11px] font-bold uppercase tracking-wider mb-2">
+              <Sparkles className="h-3.5 w-3.5" /> Global IT Market AI Resume Screener (HR Only)
             </div>
-            <h2 className="text-xl font-extrabold text-slate-900">
-              Candidate Resume Auditor &amp; Auto-Shortlister
+            <h2 className="text-xl font-extrabold text-white">
+              Candidate Resume Auditor &amp; IT Market Benchmark
             </h2>
-            <p className="text-xs text-slate-600 mt-1 max-w-2xl">
-              Enter applicant details, upload their resume, and let AI evaluate role/domain fit. Shortlisted candidates are automatically added to Super Admin &amp; Employee Applicants, emailed with the Vyntyra confirmation template, and archived day-wise for ZIP export.
+            <p className="text-xs text-slate-300 mt-1 max-w-2xl">
+              Benchmarks candidate resumes and projects against global IT/software industry hiring trends, highlights missing skills, and syncs shortlisted candidates directly to HR &amp; Super Admin. AI reports &amp; day-wise ZIPs remain strictly internal to HR.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
-              <Calendar className="h-4 w-4 text-slate-500" />
+            <div className="flex items-center gap-2 bg-black/50 border border-white/15 rounded-xl px-3 py-1.5">
+              <Calendar className="h-4 w-4 text-indigo-300" />
               <input
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="text-xs font-bold text-slate-900 bg-transparent outline-none"
+                className="text-xs font-bold text-white bg-transparent outline-none [color-scheme:dark]"
               />
             </div>
             <Button
@@ -240,10 +243,10 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
               size="sm"
               disabled={downloadingZip || records.length === 0}
               onClick={handleDownloadZip}
-              className="gap-1.5 text-slate-900 border-slate-300"
+              className="gap-1.5 bg-white/10 hover:bg-white/20 text-white border-white/20"
             >
               {downloadingZip ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Archive className="h-3.5 w-3.5" />}
-              Download Day ZIP ({records.length})
+              HR Day ZIP ({records.length})
             </Button>
           </div>
         </div>
@@ -252,89 +255,89 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
       {/* Screen New Candidate Form */}
       <form
         onSubmit={handleScreenSubmit}
-        className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm space-y-4"
+        className="rounded-2xl border border-white/15 bg-white/[0.05] backdrop-blur-2xl p-5 sm:p-6 shadow-[0_8px_32px_rgba(0,0,0,0.6)] space-y-4"
       >
-        <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-          <UserCheck className="h-4 w-4 text-indigo-600" />
+        <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+          <UserCheck className="h-4 w-4 text-indigo-400" />
           Screen New Applicant Resume
         </h3>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div>
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">Full Name *</label>
+            <label className="block text-[11px] font-bold text-slate-300 mb-1">Full Name *</label>
             <Input
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               placeholder="e.g. Aarav Sharma"
-              className="bg-white text-slate-900 border-slate-300"
+              className="bg-black/50 text-white placeholder:text-slate-500 border-white/15"
               required
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">Email Address *</label>
+            <label className="block text-[11px] font-bold text-slate-300 mb-1">Email Address *</label>
             <Input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="candidate@example.com"
-              className="bg-white text-slate-900 border-slate-300"
+              className="bg-black/50 text-white placeholder:text-slate-500 border-white/15"
               required
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">Phone / WhatsApp *</label>
+            <label className="block text-[11px] font-bold text-slate-300 mb-1">Phone / WhatsApp *</label>
             <Input
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+91 9876543210"
-              className="bg-white text-slate-900 border-slate-300"
+              className="bg-black/50 text-white placeholder:text-slate-500 border-white/15"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">Applied Role *</label>
+            <label className="block text-[11px] font-bold text-slate-300 mb-1">Applied Role *</label>
             <Input
               value={appliedRole}
               onChange={(e) => setAppliedRole(e.target.value)}
               placeholder="e.g. AI Engineer, Full-Stack Developer"
-              className="bg-white text-slate-900 border-slate-300"
+              className="bg-black/50 text-white placeholder:text-slate-500 border-white/15"
               required
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">Domain / Track</label>
+            <label className="block text-[11px] font-bold text-slate-300 mb-1">Domain / Track</label>
             <Input
               value={domain}
               onChange={(e) => setDomain(e.target.value)}
               placeholder="e.g. Artificial Intelligence & Machine Learning"
-              className="bg-white text-slate-900 border-slate-300"
+              className="bg-black/50 text-white placeholder:text-slate-500 border-white/15"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="border-2 border-dashed border-slate-300 rounded-xl p-4 bg-slate-50 flex flex-col justify-center">
-            <label className="text-xs font-bold text-slate-800 mb-2 flex items-center gap-2">
-              <Upload className="h-4 w-4 text-indigo-600" />
+          <div className="border-2 border-dashed border-white/20 rounded-xl p-4 bg-black/40 flex flex-col justify-center">
+            <label className="text-xs font-bold text-white mb-2 flex items-center gap-2">
+              <Upload className="h-4 w-4 text-indigo-400" />
               Upload Resume File (PDF / DOCX / TXT)
             </label>
             <input
               type="file"
               accept=".pdf,.doc,.docx,.txt,.md"
               onChange={handleFileChange}
-              className="text-xs text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 cursor-pointer"
+              className="text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 cursor-pointer"
             />
             {resumeFileName && (
-              <p className="text-[11px] font-semibold text-emerald-700 mt-2 flex items-center gap-1">
+              <p className="text-[11px] font-semibold text-emerald-300 mt-2 flex items-center gap-1">
                 <FileText className="h-3.5 w-3.5" /> Attached: {resumeFileName}
               </p>
             )}
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">
+            <label className="block text-[11px] font-bold text-slate-300 mb-1">
               Resume Text / Skills Summary (Optional if file uploaded; improves AI accuracy for scanned PDFs)
             </label>
             <textarea
@@ -342,59 +345,65 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
               onChange={(e) => setResumeText(e.target.value)}
               rows={4}
               placeholder="Paste key skills, experience, projects, or full resume text here..."
-              className="w-full rounded-xl border border-slate-300 bg-white text-slate-900 p-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full rounded-xl border border-white/15 bg-black/50 text-white placeholder:text-slate-500 p-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-          <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={autoEmailOnShortlist}
-              onChange={(e) => setAutoEmailOnShortlist(e.target.checked)}
-              className="rounded border-slate-300"
-            />
-            Automatically email candidate &amp; add to Applicants if AI shortlists
-          </label>
+          <div className="space-y-1">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-200 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={autoEmailOnShortlist}
+                onChange={(e) => setAutoEmailOnShortlist(e.target.checked)}
+                className="rounded border-white/30 bg-black/50"
+              />
+              Send standard application acknowledgement to shortlisted candidate
+            </label>
+            <p className="text-[10px] text-emerald-300 flex items-center gap-1">
+              <Lock className="h-3 w-3" /> Privacy: AI Market Report, Missing Skills &amp; Day-Wise ZIPs are strictly HR-only (never sent to candidate personal email).
+            </p>
+          </div>
 
           <Button
             type="submit"
             disabled={screening}
-            className="bg-slate-900 hover:bg-slate-800 text-white font-bold gap-2"
+            className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold gap-2 shadow-lg shadow-indigo-950/50"
           >
             {screening ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-            {screening ? "Screening with AI..." : "Screen with AI & Save"}
+            {screening ? "Benchmarking with AI..." : "Screen with AI & Save"}
           </Button>
         </div>
       </form>
 
-      {/* Daily Digest Email Bar */}
-      <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      {/* HR-Only Daily Digest Email Bar */}
+      <div className="rounded-2xl border border-emerald-400/25 bg-emerald-500/10 backdrop-blur-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-extrabold text-emerald-950">
-            Daily Super Admin ZIP Report ({selectedDate}) — {records.length} Screened · {shortlistedCount} Shortlisted
+          <p className="text-xs font-extrabold text-emerald-200 flex items-center gap-1.5">
+            <Lock className="h-3.5 w-3.5" />
+            HR-Only Daily Super Admin ZIP Report ({selectedDate}) — {records.length} Screened · {shortlistedCount} Shortlisted
           </p>
-          <p className="text-[11px] text-emerald-800">
-            Bundles all {records.length} resumes + CSV audit log into a `.zip` and emails it directly to the Super Admin.
+          <p className="text-[11px] text-emerald-300/80">
+            Bundles all {records.length} resumes + CSV market &amp; skill-gap audit log into a `.zip` sent exclusively to HR / Super Admin.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Input
             value={adminEmailOverride}
             onChange={(e) => setAdminEmailOverride(e.target.value)}
-            placeholder="Super Admin email (default: HR & Admin)"
-            className="w-60 h-9 text-xs bg-white text-slate-900 border-emerald-300"
+            placeholder="HR / Super Admin email (default: HR & Admin)"
+            className="w-64 h-9 text-xs bg-black/50 text-white placeholder:text-slate-400 border-emerald-400/30"
           />
           <Button
             type="button"
             size="sm"
             disabled={emailingAdmin || records.length === 0}
             onClick={handleEmailZipToAdmin}
-            className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold gap-1.5"
+            className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold gap-1.5"
           >
             {emailingAdmin ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Mail className="h-3.5 w-3.5" />}
-            Email Daily ZIP to Super Admin
+            Email Daily ZIP to HR
           </Button>
         </div>
       </div>
@@ -402,35 +411,35 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
       {/* Audited Resumes List for Selected Day */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-extrabold text-slate-900">
-            Audited Resumes for {selectedDate} ({records.length})
+          <h3 className="text-sm font-extrabold text-white">
+            HR Resume Audit Log for {selectedDate} ({records.length})
           </h3>
         </div>
 
         {auditsQ.isLoading ? (
-          <div className="p-8 text-center text-xs text-slate-500">Loading day-wise resume audits...</div>
+          <div className="p-8 text-center text-xs text-slate-400">Loading day-wise resume audits...</div>
         ) : records.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500">
+          <div className="rounded-2xl border border-dashed border-white/20 bg-white/[0.03] backdrop-blur-xl p-8 text-center text-xs text-slate-400">
             No resumes screened on {selectedDate} yet. Upload a candidate resume above to start.
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3">
+          <div className="grid grid-cols-1 gap-4">
             {records.map((rec) => (
               <div
                 key={rec.id}
-                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3"
+                className="rounded-2xl border border-white/15 bg-white/[0.05] backdrop-blur-2xl p-5 shadow-lg space-y-3"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <h4 className="font-extrabold text-slate-900 text-sm">{rec.fullName}</h4>
+                      <h4 className="font-extrabold text-white text-sm">{rec.fullName}</h4>
                       <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
                           rec.isShortlisted
-                            ? "bg-emerald-100 text-emerald-800"
+                            ? "bg-emerald-500/20 border border-emerald-400/40 text-emerald-200"
                             : rec.verdict === "NEEDS_REVIEW"
-                            ? "bg-amber-100 text-amber-800"
-                            : "bg-rose-100 text-rose-800"
+                            ? "bg-amber-500/20 border border-amber-400/40 text-amber-200"
+                            : "bg-rose-500/20 border border-rose-400/40 text-rose-200"
                         }`}
                       >
                         {rec.isShortlisted ? (
@@ -443,17 +452,12 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
                         {rec.verdict} · {rec.matchScore}% Match
                       </span>
                       {rec.applicationId && (
-                        <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold">
-                          Synced to Applicants
-                        </span>
-                      )}
-                      {rec.emailSent && (
-                        <span className="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 text-[10px] font-bold">
-                          Confirmation Emailed
+                        <span className="px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-[10px] font-bold">
+                          Synced to HR Applicants
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-600 mt-0.5">
+                    <p className="text-xs text-slate-300 mt-0.5">
                       {rec.appliedRole} ({rec.domain}) · {rec.email} {rec.phone ? `· ${rec.phone}` : ""}
                     </p>
                   </div>
@@ -463,7 +467,7 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
                       <>
                         <a
                           href={`tel:${rec.phone.replace(/\s+/g, "")}`}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold hover:bg-slate-800"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold border border-white/15"
                         >
                           <Phone className="h-3 w-3" /> Call
                         </a>
@@ -471,7 +475,7 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
                           href={formatWhatsAppUrl(rec.phone, rec.fullName, rec.appliedRole)}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold"
                         >
                           <MessageCircle className="h-3 w-3" /> WhatsApp Interview
                         </a>
@@ -482,7 +486,7 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
                         href={rec.resumeUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-700 text-[11px] font-bold hover:bg-slate-50"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-white/20 text-white text-[11px] font-bold hover:bg-white/10"
                       >
                         <Download className="h-3 w-3" /> Resume
                       </a>
@@ -492,33 +496,55 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
                       variant="ghost"
                       size="sm"
                       onClick={() => handleDeleteAudit(rec.id)}
-                      className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 h-7 px-2"
+                      className="text-rose-400 hover:text-rose-300 hover:bg-rose-500/20 h-7 px-2"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   </div>
                 </div>
 
-                <p className="text-xs text-slate-700 bg-slate-50 rounded-xl p-3 border border-slate-100">
+                <p className="text-xs text-slate-200 bg-black/40 rounded-xl p-3 border border-white/10">
                   {rec.summary}
                 </p>
 
-                {(rec.strengths?.length > 0 || rec.gaps?.length > 0) && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
-                    {rec.strengths?.length > 0 && (
-                      <div className="rounded-lg bg-emerald-50/60 border border-emerald-100 p-2.5">
-                        <span className="font-bold text-emerald-900">Key Strengths:</span>{" "}
-                        <span className="text-emerald-800">{rec.strengths.join(" · ")}</span>
-                      </div>
-                    )}
-                    {rec.gaps?.length > 0 && (
-                      <div className="rounded-lg bg-amber-50/60 border border-amber-100 p-2.5">
-                        <span className="font-bold text-amber-900">Gaps / Notes:</span>{" "}
-                        <span className="text-amber-800">{rec.gaps.join(" · ")}</span>
-                      </div>
+                {rec.marketTrends && (
+                  <div className="rounded-xl bg-indigo-500/10 border border-indigo-400/25 p-3 text-xs space-y-1">
+                    <div className="font-bold text-indigo-200 flex items-center gap-1.5">
+                      <TrendingUp className="h-3.5 w-3.5" /> Global IT Market Benchmark ({rec.appliedRole})
+                    </div>
+                    <p className="text-slate-200">{rec.marketTrends}</p>
+                    {rec.projectAlignmentNotes && (
+                      <p className="text-indigo-200/90 text-[11px] pt-1">
+                        <strong>Project Audit:</strong> {rec.projectAlignmentNotes}
+                      </p>
                     )}
                   </div>
                 )}
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-[11px]">
+                  {rec.strengths?.length > 0 && (
+                    <div className="rounded-xl bg-emerald-500/10 border border-emerald-400/25 p-2.5">
+                      <span className="font-bold text-emerald-200 block mb-1">Matched Strengths</span>
+                      <span className="text-slate-200">{rec.strengths.join(" · ")}</span>
+                    </div>
+                  )}
+                  {rec.requiredIndustrySkills && rec.requiredIndustrySkills.length > 0 && (
+                    <div className="rounded-xl bg-sky-500/10 border border-sky-400/25 p-2.5">
+                      <span className="font-bold text-sky-200 block mb-1">Industry Required Skills</span>
+                      <span className="text-slate-200">{rec.requiredIndustrySkills.join(" · ")}</span>
+                    </div>
+                  )}
+                  {(rec.missingSkills?.length || rec.gaps?.length) ? (
+                    <div className="rounded-xl bg-amber-500/10 border border-amber-400/25 p-2.5">
+                      <span className="font-bold text-amber-200 flex items-center gap-1 mb-1">
+                        <ShieldAlert className="h-3 w-3" /> Missing Skills &amp; Gaps
+                      </span>
+                      <span className="text-slate-200">
+                        {[...(rec.missingSkills || []), ...(rec.gaps || [])].join(" · ")}
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
               </div>
             ))}
           </div>

@@ -46,6 +46,7 @@ import { EmployeeMentorshipTaskPanel } from "@/components/employee-mentorship-ta
 import { InternChatView } from "@/components/intern-chat-view";
 import { AdminInternChatAuditView } from "@/components/admin-intern-chat-audit";
 import { EmployeeResumeScreener } from "@/components/employee-resume-screener";
+import { EmployeeTaskReview } from "@/components/employee-task-review";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -1371,6 +1372,7 @@ function EmployeeDashboard() {
     { id: "corporate_mail", label: "Corporate Mail (@vyntyra)", enabled: true },
     { id: "vyntyra_chat", label: "Vyntyra Chat & Monitor", enabled: true },
     { id: "resume_screener", label: "AI Resume Screener", enabled: true },
+    { id: "task_review", label: "Task Review & AI Audit", enabled: true },
     { id: "dataset-vault", label: "Enterprise Datasets", enabled: isModuleEnabled("dataset-vault") },
     { id: "announcements", label: `News`, badge: announcements.length, enabled: isModuleEnabled("announcements") },
     { id: "team", label: "Team & Kudos", enabled: isModuleEnabled("team") },
@@ -1382,18 +1384,18 @@ function EmployeeDashboard() {
   ].filter(t => t.enabled);
 
   return (
-    <div className="min-h-screen bg-[#07090E] text-slate-100 font-sans selection:bg-indigo-600 selection:text-white relative overflow-x-hidden">
+    <div className="employee-glass-portal min-h-screen bg-black text-white font-sans selection:bg-indigo-600 selection:text-white relative overflow-x-hidden">
       
-      {/* Ambient Executive Luxury Glow Lights */}
+      {/* Ambient Executive Glassmorphism Glow Lights */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-        <div className="absolute -top-32 -left-32 w-[600px] h-[600px] bg-indigo-600/10 rounded-full blur-[140px]" />
-        <div className="absolute top-1/4 -right-32 w-[600px] h-[600px] bg-purple-600/10 rounded-full blur-[140px]" />
-        <div className="absolute -bottom-40 left-1/3 w-[700px] h-[700px] bg-emerald-600/8 rounded-full blur-[160px]" />
-        <div className="absolute inset-0 bg-[radial-gradient(#ffffff08_1px,transparent_1px)] [background-size:28px_28px] opacity-40" />
+        <div className="absolute -top-32 -left-32 w-[600px] h-[600px] bg-indigo-500/12 rounded-full blur-[150px]" />
+        <div className="absolute top-1/4 -right-32 w-[600px] h-[600px] bg-purple-500/10 rounded-full blur-[150px]" />
+        <div className="absolute -bottom-40 left-1/3 w-[700px] h-[700px] bg-emerald-500/8 rounded-full blur-[160px]" />
+        <div className="absolute inset-0 bg-[radial-gradient(#ffffff0a_1px,transparent_1px)] [background-size:28px_28px] opacity-30" />
       </div>
 
       {/* Corporate Executive Top Header */}
-      <header className={`sticky top-0 z-40 transition-all duration-300 relative ${scrolled ? "bg-[#090D16]/95 backdrop-blur-2xl border-b border-slate-800/80 shadow-2xl shadow-black/60" : "bg-[#090D16] border-b border-slate-800"}`}>
+      <header className={`sticky top-0 z-40 transition-all duration-300 relative ${scrolled ? "bg-black/75 backdrop-blur-2xl border-b border-white/15 shadow-2xl shadow-black/80" : "bg-black/55 backdrop-blur-2xl border-b border-white/10"}`}>
         <div className="w-full max-w-[1800px] mx-auto px-3 sm:px-8 h-16 flex items-center justify-between gap-2 overflow-hidden">
           <div className="flex items-center gap-2.5 sm:gap-4 min-w-0 shrink">
             <div className="h-9 w-9 sm:h-10 sm:w-10 bg-gradient-to-br from-indigo-500 to-indigo-700 rounded-xl shadow-lg shadow-indigo-950/60 border border-indigo-400/40 flex items-center justify-center text-white font-black tracking-wider text-sm sm:text-base shrink-0">
@@ -3377,7 +3379,7 @@ function EmployeeDashboard() {
                 currentUserEmail={email}
                 currentUserAvatar={profile?.avatar_url}
               />
-              <div className="rounded-3xl bg-white p-4 sm:p-6 border border-slate-200 text-slate-900">
+              <div className="rounded-3xl bg-white/[0.05] backdrop-blur-2xl p-4 sm:p-6 border border-white/15 text-white">
                 <AdminInternChatAuditView />
               </div>
             </motion.div>
@@ -3386,6 +3388,12 @@ function EmployeeDashboard() {
           {activeTab === "resume_screener" && (
             <motion.div key="resume_screener" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="w-full">
               <EmployeeResumeScreener employeeName={displayName} />
+            </motion.div>
+          )}
+
+          {activeTab === "task_review" && (
+            <motion.div key="task_review" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="w-full">
+              <EmployeeTaskReview employeeName={displayName} interns={myInterns} />
             </motion.div>
           )}
 

@@ -24,6 +24,10 @@ export interface ResumeAuditRecord {
   summary: string;
   strengths: string[];
   gaps: string[];
+  marketTrends?: string;
+  requiredIndustrySkills?: string[];
+  missingSkills?: string[];
+  projectAlignmentNotes?: string;
   applicationId?: string | null;
   emailSent: boolean;
   screenedByName: string;
@@ -37,6 +41,10 @@ interface AiScreeningOutput {
   summary: string;
   strengths: string[];
   gaps: string[];
+  marketTrends: string;
+  requiredIndustrySkills: string[];
+  missingSkills: string[];
+  projectAlignmentNotes: string;
 }
 
 function getTodayIstDate(): string {
@@ -80,6 +88,10 @@ function deterministicFallbackScreening(
       : `Limited direct keyword overlap for ${appliedRole} (${domain}) in the extracted resume text; manual review recommended.`,
     strengths: matched.length ? matched.slice(0, 5).map((m) => `Relevant keyword/skill: ${m}`) : ["Profile submitted for evaluation"],
     gaps: isShortlisted ? [] : [`Verify hands-on experience in ${appliedRole}`],
+    marketTrends: `Current IT hiring demand for ${appliedRole} (${domain}) emphasizes production cloud deployment, CI/CD, API design, and verifiable real-world project architecture.`,
+    requiredIndustrySkills: [appliedRole, domain, "Git/CI-CD", "System Design", "Testing & Deployment"],
+    missingSkills: isShortlisted ? [] : [`Demonstrated ${appliedRole} production portfolio`],
+    projectAlignmentNotes: "Automated keyword benchmark completed; review candidate project repositories for production readiness.",
   };
 }
 
@@ -195,7 +207,7 @@ export const screenAndSaveResumeFn = createServerFn({ method: "POST" })
     // 1. Evaluate resume with AI Gateway
     let aiResult: AiScreeningOutput;
     try {
-      const prompt = `Evaluate this candidate's resume for the applied role and domain at Vyntyra Consultancy Services.
+      const prompt = `Evaluate this candidate's resume for the applied role and domain at Vyntyra Consultancy Services, benchmarked against current global IT & software industry hiring standards.
 
 APPLIED ROLE: ${data.appliedRole}
 APPLIED DOMAIN: ${data.domain}
@@ -204,14 +216,23 @@ CANDIDATE NAME: ${data.fullName}
 RESUME CONTENT:
 ${extractedText.slice(0, 12000) || `Filename: ${data.resumeFileName || "Resume"}`}
 
+Analyze thoroughly:
+1. How well the candidate's skills, experience, and projects match the applied role and domain.
+2. Current global IT/software market trends for "${data.appliedRole}" (what top IT companies expect in 2026).
+3. Required industry skills vs. missing skills in this candidate's resume/projects.
+
 Return strictly valid JSON with this exact schema:
 {
   "matchScore": <integer 0-100>,
   "isShortlisted": <boolean, true if matchScore >= 65 and core skills fit the role>,
   "verdict": <"SHORTLISTED" | "NEEDS_REVIEW" | "NOT_SUITABLE">,
-  "summary": "<concise 2-3 sentence accurate hiring assessment>",
-  "strengths": ["<strength 1>", "<strength 2>", "<strength 3>"],
-  "gaps": ["<gap 1>", "<gap 2>"]
+  "summary": "<comprehensive 3-4 sentence assessment covering role fit, technical depth, and hiring recommendation>",
+  "strengths": ["<strength 1>", "<strength 2>", "<strength 3>", "<strength 4>"],
+  "gaps": ["<gap 1>", "<gap 2>", "<gap 3>"],
+  "marketTrends": "<2-3 sentences on how IT companies globally are hiring for this role right now and emerging stack expectations>",
+  "requiredIndustrySkills": ["<must-have skill 1>", "<must-have skill 2>", "<must-have skill 3>", "<must-have skill 4>", "<must-have skill 5>"],
+  "missingSkills": ["<missing skill or tool 1>", "<missing skill or tool 2>", "<missing skill or tool 3>"],
+  "projectAlignmentNotes": "<2 sentences evaluating whether the candidate's listed projects demonstrate production-ready skills for this role or what project gaps exist>"
 }`;
 
       const res = await generateAiJson<AiScreeningOutput>({
@@ -220,7 +241,7 @@ Return strictly valid JSON with this exact schema:
         openRouterModel: "google/gemini-2.5-flash",
         temperature: 0.2,
         systemInstruction:
-          "You are an expert technical recruiter and ATS evaluator. Be objective, accurate, and strict about role-skill alignment.",
+          "You are an expert global IT technical recruiter, market intelligence analyst, and ATS evaluator. Benchmark every resume against real-world software/IT company hiring trends and explicitly identify missing skills and project gaps.",
         prompt,
       });
 
@@ -243,6 +264,14 @@ Return strictly valid JSON with this exact schema:
         summary: res.data?.summary || "Evaluation completed.",
         strengths: Array.isArray(res.data?.strengths) ? res.data.strengths.slice(0, 6) : [],
         gaps: Array.isArray(res.data?.gaps) ? res.data.gaps.slice(0, 6) : [],
+        marketTrends: res.data?.marketTrends || "",
+        requiredIndustrySkills: Array.isArray(res.data?.requiredIndustrySkills)
+          ? res.data.requiredIndustrySkills.slice(0, 8)
+          : [],
+        missingSkills: Array.isArray(res.data?.missingSkills)
+          ? res.data.missingSkills.slice(0, 8)
+          : [],
+        projectAlignmentNotes: res.data?.projectAlignmentNotes || "",
       };
     } catch (aiErr: any) {
       console.warn("[resume-screener] AI gateway fallback triggered:", aiErr?.message);
@@ -311,7 +340,7 @@ Return strictly valid JSON with this exact schema:
         }
       }
 
-      if (data.autoEmailOnShortlist !== false && applicationId) {
+      if (data.autoEmailOnShortlist === true && applicationId) {
         try {
           const { notifyAdminOfApplication } = await import("./notify.server");
           await notifyAdminOfApplication({
@@ -378,6 +407,10 @@ Return strictly valid JSON with this exact schema:
       summary: aiResult.summary,
       strengths: aiResult.strengths,
       gaps: aiResult.gaps,
+      marketTrends: aiResult.marketTrends,
+      requiredIndustrySkills: aiResult.requiredIndustrySkills,
+      missingSkills: aiResult.missingSkills,
+      projectAlignmentNotes: aiResult.projectAlignmentNotes,
       applicationId,
       emailSent,
       screenedByName: data.screenedByName || "Employee",

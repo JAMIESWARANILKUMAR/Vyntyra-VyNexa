@@ -264,3 +264,62 @@
   }
 }
 
+/* Pure Black Glassmorphism Theme for Employee Dashboard */
+.employee-glass-portal {
+  background-color: #000000 !important;
+  color: #ffffff !important;
+}
+
+.employee-glass-portal .bg-white,
+.employee-glass-portal .bg-slate-50,
+.employee-glass-portal .bg-slate-100,
+.employee-glass-portal .bg-card,
+.employee-glass-portal .bg-popover {
+  background: rgba(255, 255, 255, 0.05) !important;
+  backdrop-filter: blur(22px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(140%) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+}
+
+.employee-glass-portal .text-slate-900,
+.employee-glass-portal .text-slate-800,
+.employee-glass-portal .text-gray-900,
+.employee-glass-portal .text-gray-800,
+.employee-glass-portal .text-black {
+  color: #ffffff !important;
+}
+
+.employee-glass-portal .text-slate-700,
+.employee-glass-portal .text-slate-600,
+.employee-glass-portal .text-gray-700,
+.employee-glass-portal .text-gray-600 {
+  color: rgba(226, 232, 240, 0.9) !important;
+}
+
+.employee-glass-portal .text-slate-500,
+.employee-glass-portal .text-gray-500 {
+  color: rgba(203, 213, 225, 0.78) !important;
+}
+
+.employee-glass-portal .border-slate-200,
+.employee-glass-portal .border-slate-300,
+.employee-glass-portal .border-slate-100,
+.employee-glass-portal .border-gray-200 {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+.employee-glass-portal input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.employee-glass-portal textarea,
+.employee-glass-portal select {
+  background-color: rgba(0, 0, 0, 0.55) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+.employee-glass-portal input::placeholder,
+.employee-glass-portal textarea::placeholder {
+  color: rgba(148, 163, 184, 0.7) !important;
+}
+
+
