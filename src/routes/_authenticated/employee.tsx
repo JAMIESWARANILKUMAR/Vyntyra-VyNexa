@@ -93,9 +93,9 @@ const TASK_STATUS_STYLES: Record<string, { badge: string; label: string }> = {
 
 // Animation variants
 const pageVariants = {
-  initial: { opacity: 0, y: 15, filter: "blur(4px)" },
-  animate: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 0.5,  } },
-  exit: { opacity: 0, y: -10, filter: "blur(2px)", transition: { duration: 0.3,  } }
+  initial: { opacity: 0, y: 8 },
+  animate: { opacity: 1, y: 0, transition: { duration: 0.2 } },
+  exit: { opacity: 0, transition: { duration: 0.1 } }
 };
 
 const itemVariants = {
@@ -1674,7 +1674,7 @@ function EmployeeDashboard() {
       )}
 
       <main className="w-full max-w-[1800px] mx-auto px-4 sm:px-8 py-6 relative z-10">
-        <AnimatePresence mode="wait">
+        <AnimatePresence>
           
           {/* ─── OVERVIEW ─── */}
           {activeTab === "overview" && (
@@ -1819,21 +1819,21 @@ function EmployeeDashboard() {
                 </div>
               </motion.div>
 
-              {/* Stats Row - Pure Black Glassmorphism Cards + Color Scoreboard */}
+              {/* Stats Row - Clean Monochrome Carbon Cards */}
               <motion.div variants={staggerContainer} initial="initial" animate="animate" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {[
-                  { label: "Pending Sprint Tasks", value: pendingTasks.length, icon: <ClipboardList className="h-5 w-5 text-indigo-400" />, change: `${tasks.length} total`, numColor: "text-indigo-400" },
-                  { label: "Present Workdays", value: attendanceLogs.length, icon: <Fingerprint className="h-5 w-5 text-emerald-400" />, change: "100% attendance", numColor: "text-emerald-400" },
-                  { label: "Upcoming Meetings", value: meetings.filter(m => new Date(m.scheduled_at) >= new Date()).length, icon: <Video className="h-5 w-5 text-purple-400" />, change: "Sync scheduled", numColor: "text-purple-400" },
-                  { label: "Leave Requests", value: leaves.length, icon: <CalendarX2 className="h-5 w-5 text-amber-400" />, change: "View status", numColor: "text-amber-400" },
+                  { label: "Pending Sprint Tasks", value: pendingTasks.length, icon: <ClipboardList className="h-5 w-5 text-white" />, change: `${tasks.length} total` },
+                  { label: "Present Workdays", value: attendanceLogs.length, icon: <Fingerprint className="h-5 w-5 text-white" />, change: "Active attendance" },
+                  { label: "Upcoming Meetings", value: meetings.filter(m => new Date(m.scheduled_at) >= new Date()).length, icon: <Video className="h-5 w-5 text-white" />, change: "Sync scheduled" },
+                  { label: "Leave Requests", value: leaves.length, icon: <CalendarX2 className="h-5 w-5 text-white" />, change: "View status" },
                 ].map((s, i) => (
-                  <motion.div variants={itemVariants} whileHover={{ y: -3 }} key={i} className="group p-5 rounded-3xl bg-white/[0.04] border border-white/15 backdrop-blur-2xl shadow-xl hover:border-white/35 transition-all duration-300 relative overflow-hidden">
+                  <motion.div variants={itemVariants} whileHover={{ y: -2 }} key={i} className="group p-5 rounded-2xl bg-[#0f0f12] border border-zinc-800 hover:border-zinc-500 transition-all duration-200 relative overflow-hidden">
                     <div className="flex items-center justify-between mb-3">
-                      <div className="p-2.5 rounded-2xl bg-black/60 border border-white/15">{s.icon}</div>
-                      <span className="text-[10px] font-bold text-white/60 uppercase tracking-wider">{s.change}</span>
+                      <div className="p-2.5 rounded-xl bg-zinc-900 border border-zinc-700">{s.icon}</div>
+                      <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">{s.change}</span>
                     </div>
-                    <div className={`text-3xl font-black mb-1 ${s.numColor}`}>{s.value}</div>
-                    <div className="text-[11px] text-white/80 font-semibold">{s.label}</div>
+                    <div className="text-3xl font-black text-white mb-1">{s.value}</div>
+                    <div className="text-[11px] text-zinc-300 font-semibold">{s.label}</div>
                   </motion.div>
                 ))}
               </motion.div>
@@ -1867,7 +1867,7 @@ function EmployeeDashboard() {
                       title: "AI Resume Intake",
                       desc: "Market benchmark & HR shortlist",
                       tab: "resume_screener",
-                      accent: "text-cyan-400",
+                      accent: "text-white",
                       metric: "ATS + Market",
                     },
                     {
@@ -1875,7 +1875,7 @@ function EmployeeDashboard() {
                       title: "Mentorship & Tasks",
                       desc: "Assign sprints & review PDFs",
                       tab: "my_interns",
-                      accent: "text-indigo-400",
+                      accent: "text-zinc-200",
                       metric: `${myInterns.length} Mentees`,
                     },
                     {
@@ -1883,7 +1883,7 @@ function EmployeeDashboard() {
                       title: "80/20 Task Audit",
                       desc: "AI vs Manual + 2-day resubmit",
                       tab: "task_review",
-                      accent: "text-emerald-400",
+                      accent: "text-zinc-200",
                       metric: "80% Human Rule",
                     },
                     {
@@ -1891,7 +1891,7 @@ function EmployeeDashboard() {
                       title: "Corporate Mail Desk",
                       desc: "Direct @vyntyra outreach",
                       tab: "corporate_mail",
-                      accent: "text-amber-400",
+                      accent: "text-zinc-200",
                       metric: "Resend Live",
                     },
                   ].map((node, idx) => (
