@@ -282,24 +282,24 @@
   color: #fafafa !important;
 }
 
-/* High-contrast readable text on dark surfaces */
-.employee-glass-portal .text-slate-900:not(button):not(a):not(button *):not(a *),
-.employee-glass-portal .text-slate-800:not(button):not(a):not(button *):not(a *),
-.employee-glass-portal .text-gray-900:not(button):not(a):not(button *):not(a *),
-.employee-glass-portal .text-gray-800:not(button):not(a):not(button *):not(a *),
-.employee-glass-portal .text-black:not(button):not(a):not(button *):not(a *) {
+/* High-contrast readable text on dark surfaces (NEVER override elements inside .bg-white) */
+.employee-glass-portal .text-slate-900:not(button):not(a):not(button *):not(a *):not(.bg-white):not(.bg-white *),
+.employee-glass-portal .text-slate-800:not(button):not(a):not(button *):not(a *):not(.bg-white):not(.bg-white *),
+.employee-glass-portal .text-gray-900:not(button):not(a):not(button *):not(a *):not(.bg-white):not(.bg-white *),
+.employee-glass-portal .text-gray-800:not(button):not(a):not(button *):not(a *):not(.bg-white):not(.bg-white *),
+.employee-glass-portal .text-black:not(button):not(a):not(button *):not(a *):not(.bg-white):not(.bg-white *) {
   color: #fafafa !important;
 }
 
-.employee-glass-portal .text-slate-700:not(button *):not(a *),
-.employee-glass-portal .text-slate-600:not(button *):not(a *),
-.employee-glass-portal .text-gray-700:not(button *):not(a *),
-.employee-glass-portal .text-gray-600:not(button *):not(a *) {
+.employee-glass-portal .text-slate-700:not(button *):not(a *):not(.bg-white *),
+.employee-glass-portal .text-slate-600:not(button *):not(a *):not(.bg-white *),
+.employee-glass-portal .text-gray-700:not(button *):not(a *):not(.bg-white *),
+.employee-glass-portal .text-gray-600:not(button *):not(a *):not(.bg-white *) {
   color: #d4d4d8 !important;
 }
 
-.employee-glass-portal .text-slate-500:not(button *):not(a *),
-.employee-glass-portal .text-gray-500:not(button *):not(a *) {
+.employee-glass-portal .text-slate-500:not(button *):not(a *):not(.bg-white *),
+.employee-glass-portal .text-gray-500:not(button *):not(a *):not(.bg-white *) {
   color: #a1a1aa !important;
 }
 
@@ -311,15 +311,19 @@
   border-color: #27272a !important;
 }
 
-/* White buttons always have crisp black text */
+/* ANY white button, link, badge, or span MUST render crisp black text */
 .employee-glass-portal button.bg-white,
-.employee-glass-portal a.bg-white {
+.employee-glass-portal a.bg-white,
+.employee-glass-portal span.bg-white,
+.employee-glass-portal div.bg-white.text-black {
   background-color: #ffffff !important;
   color: #000000 !important;
   border-color: #ffffff !important;
 }
 .employee-glass-portal button.bg-white *,
-.employee-glass-portal a.bg-white * {
+.employee-glass-portal a.bg-white *,
+.employee-glass-portal span.bg-white *,
+.employee-glass-portal div.bg-white.text-black * {
   color: #000000 !important;
 }
 

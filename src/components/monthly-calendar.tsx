@@ -79,8 +79,158 @@ export function MonthlyCalendar({ events = [], holidays = [], variant = "light" 
   const isToday = (day: number) =>
     day === today.getDate() && current.month === today.getMonth() && current.year === today.getFullYear();
 
+  if (isGlass) {
+    return (
+      <div className="rounded-2xl border border-zinc-800 bg-[#0a0a0c] text-white shadow-2xl overflow-hidden">
+        {/* Modern Minimal Header */}
+        <div className="px-4 py-3.5 flex items-center justify-between border-b border-zinc-800/80 bg-zinc-950/80">
+          <div className="flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-xl bg-white text-black flex items-center justify-center shrink-0">
+              <CalendarIcon className="h-4 w-4 text-black" />
+            </div>
+            <div>
+              <h3 className="font-extrabold text-sm tracking-tight text-white leading-none">
+                {MONTHS[current.month]} {current.year}
+              </h3>
+              <p className="text-[10px] text-zinc-400 mt-0.5">
+                {events.length} scheduled · {holidays.length} holidays
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setCurrent({ year: today.getFullYear(), month: today.getMonth() });
+                setSelected(today.getDate());
+              }}
+              className="h-7 px-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[10px] font-bold text-white transition-colors cursor-pointer"
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              onClick={prev}
+              className="h-7 w-7 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+              title="Previous Month"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={next}
+              className="h-7 w-7 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+              title="Next Month"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Weekday Row */}
+        <div className="grid grid-cols-7 px-3 pt-3 pb-1.5">
+          {DAYS.map((d, i) => (
+            <div
+              key={d}
+              className={`text-center text-[10px] font-bold uppercase tracking-widest ${
+                i === 0 ? "text-zinc-200" : "text-zinc-500"
+              }`}
+            >
+              {d.slice(0, 2)}
+            </div>
+          ))}
+        </div>
+
+        {/* Floating Day Tiles */}
+        <div className="grid grid-cols-7 gap-1.5 px-3 pb-3">
+          {cells.map((cell, i) => {
+            const dayEvents = cell.cur ? eventsForDay(cell.day) : [];
+            const dayHolidays = cell.cur ? holidaysForDay(cell.day) : [];
+            const hasEvents = dayEvents.length > 0;
+            const hasHolidays = dayHolidays.length > 0;
+            const isSelected = cell.cur && selected === cell.day;
+            const todayFlag = cell.cur && isToday(cell.day);
+
+            return (
+              <button
+                key={i}
+                type="button"
+                disabled={!cell.cur}
+                onClick={() => cell.cur && setSelected(cell.day)}
+                className={`relative h-10 rounded-xl flex flex-col items-center justify-center text-xs transition-all ${
+                  !cell.cur
+                    ? "text-zinc-700 pointer-events-none"
+                    : todayFlag
+                    ? "bg-white text-black font-black shadow-md cursor-pointer"
+                    : isSelected
+                    ? "bg-zinc-800 text-white font-bold ring-1 ring-white/80 cursor-pointer"
+                    : hasHolidays
+                    ? "bg-amber-500/15 text-amber-200 border border-amber-500/40 font-semibold cursor-pointer hover:bg-amber-500/25"
+                    : "text-zinc-200 hover:bg-zinc-900 border border-transparent hover:border-zinc-700 cursor-pointer"
+                }`}
+              >
+                <span className={todayFlag ? "text-black font-black" : ""}>{cell.day}</span>
+                {(hasEvents || hasHolidays) && (
+                  <span className="flex items-center gap-0.5 mt-0.5">
+                    {hasEvents && (
+                      <span
+                        className={`h-1 w-1 rounded-full ${
+                          todayFlag ? "bg-black" : "bg-white"
+                        }`}
+                      />
+                    )}
+                    {hasHolidays && (
+                      <span
+                        className={`h-1 w-1 rounded-full ${
+                          todayFlag ? "bg-amber-600" : "bg-amber-400"
+                        }`}
+                      />
+                    )}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Selected Day Agenda Footer */}
+        <div className="px-4 py-3 border-t border-zinc-800/80 bg-zinc-950/60 min-h-[60px]">
+          {selectedEvents.length === 0 && selectedHolidays.length === 0 ? (
+            <p className="text-[11px] text-zinc-400 text-center py-1">
+              {selected !== null
+                ? `No events or holidays on ${MONTHS[current.month].slice(0, 3)} ${selected}`
+                : "Select a day to view agenda"}
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {selectedHolidays.map((h) => (
+                <div
+                  key={h.id}
+                  className="flex items-center gap-2 text-[11px] rounded-lg px-2.5 py-1.5 bg-amber-500/15 border border-amber-500/30 text-amber-200"
+                >
+                  <PartyPopper className="h-3.5 w-3.5 shrink-0" />
+                  <span className="font-bold truncate">{h.name}</span>
+                </div>
+              ))}
+              {selectedEvents.map((e) => (
+                <div
+                  key={e.id}
+                  className="flex items-center gap-2 text-[11px] rounded-lg px-2.5 py-1.5 bg-zinc-900 border border-zinc-700 text-white"
+                >
+                  <Video className="h-3.5 w-3.5 text-zinc-300 shrink-0" />
+                  <span className="font-semibold truncate">{e.title}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className={`rounded-2xl border overflow-hidden ${isGlass ? "border-white/15 bg-black/60 backdrop-blur-2xl text-white shadow-2xl" : "border-slate-200 bg-white shadow-xs text-slate-900"}`}>
+    <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden text-slate-900">
       {/* Header */}
       <div className={`px-5 py-3.5 flex items-center justify-between border-b ${isGlass ? "border-white/15 bg-white/[0.06]" : "border-slate-200 bg-slate-50/80"}`}>
         <button 
