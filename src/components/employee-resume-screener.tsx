@@ -20,7 +20,21 @@ import {
   TrendingUp,
   ShieldAlert,
   Lock,
+  ThumbsUp,
+  ThumbsDown,
+  BarChart3,
 } from "lucide-react";
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  PieChart,
+  Pie,
+  Cell,
+} from "recharts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -29,6 +43,7 @@ import {
   deleteResumeAuditFn,
   buildDailyResumeZipFn,
   sendDailyResumeZipToAdminFn,
+  updateResumeAuditDecisionFn,
 } from "@/lib/resume-screener.functions";
 
 function getTodayIstDate(): string {
@@ -67,6 +82,7 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
   const [adminEmailOverride, setAdminEmailOverride] = useState("");
   const [downloadingZip, setDownloadingZip] = useState(false);
   const [emailingAdmin, setEmailingAdmin] = useState(false);
+  const [decidingId, setDecidingId] = useState<string | null>(null);
 
   const auditsQ = useQuery({
     queryKey: ["daily-resume-audits", selectedDate],
@@ -75,6 +91,24 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
 
   const records = auditsQ.data?.records || [];
   const shortlistedCount = records.filter((r) => r.isShortlisted).length;
+  const approvedCount = records.filter((r) => r.hrDecision === "APPROVED" || (r.isShortlisted && r.hrDecision !== "REJECTED")).length;
+  const rejectedCount = records.filter((r) => r.hrDecision === "REJECTED" || (!r.isShortlisted && r.verdict === "NOT_SUITABLE")).length;
+  const pendingCount = Math.max(0, records.length - approvedCount - rejectedCount);
+  const avgMatchScore =
+    records.length > 0
+      ? Math.round(records.reduce((sum, r) => sum + Number(r.matchScore || 0), 0) / records.length)
+      : 0;
+
+  const pieData = [
+    { name: "Approved", value: approvedCount, color: "#10b981" },
+    { name: "Rejected", value: rejectedCount, color: "#f43f5e" },
+    { name: "Pending Review", value: pendingCount, color: "#f59e0b" },
+  ].filter((d) => d.value > 0);
+
+  const scoreChartData = records.slice(0, 10).map((r) => ({
+    name: r.fullName.split(" ")[0] || "Candidate",
+    score: Number(r.matchScore || 0),
+  }));
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -211,6 +245,31 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
     }
   };
 
+  const handleDecision = async (auditId: string, decision: "APPROVED" | "REJECTED") => {
+    setDecidingId(auditId);
+    try {
+      await updateResumeAuditDecisionFn({
+        data: {
+          date: selectedDate,
+          auditId,
+          decision,
+          reviewedByName: employeeName,
+        },
+      });
+      toast.success(
+        decision === "APPROVED"
+          ? "Applicant APPROVED and stored in database!"
+          : "Applicant REJECTED and updated in database."
+      );
+      await queryClient.invalidateQueries({ queryKey: ["daily-resume-audits", selectedDate] });
+      await queryClient.invalidateQueries({ queryKey: ["applications"] });
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to save decision.");
+    } finally {
+      setDecidingId(null);
+    }
+  };
+
   return (
     <div className="space-y-6 text-white">
       {/* Header Banner */}
@@ -251,6 +310,94 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
           </div>
         </div>
       </div>
+
+      {/* KPI Summary & Graphical Analytics */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="rounded-2xl border border-white/15 bg-white/[0.05] backdrop-blur-2xl p-4">
+          <div className="text-[11px] font-bold uppercase text-slate-300">Total Resumes Scanned</div>
+          <div className="text-2xl font-black text-white mt-1">{records.length}</div>
+          <div className="text-[10px] text-indigo-300 mt-0.5">Date: {selectedDate}</div>
+        </div>
+        <div className="rounded-2xl border border-emerald-400/25 bg-emerald-500/10 backdrop-blur-2xl p-4">
+          <div className="text-[11px] font-bold uppercase text-emerald-200">Approved (Saved to DB)</div>
+          <div className="text-2xl font-black text-emerald-300 mt-1">{approvedCount}</div>
+          <div className="text-[10px] text-emerald-200/80 mt-0.5">Synced to Applicants</div>
+        </div>
+        <div className="rounded-2xl border border-rose-400/25 bg-rose-500/10 backdrop-blur-2xl p-4">
+          <div className="text-[11px] font-bold uppercase text-rose-200">Rejected</div>
+          <div className="text-2xl font-black text-rose-300 mt-1">{rejectedCount}</div>
+          <div className="text-[10px] text-rose-200/80 mt-0.5">Archived in HR Audit</div>
+        </div>
+        <div className="rounded-2xl border border-indigo-400/25 bg-indigo-500/10 backdrop-blur-2xl p-4">
+          <div className="text-[11px] font-bold uppercase text-indigo-200">Avg AI Match Score</div>
+          <div className="text-2xl font-black text-white mt-1">{avgMatchScore}%</div>
+          <div className="text-[10px] text-indigo-200/80 mt-0.5">Pending Review: {pendingCount}</div>
+        </div>
+      </div>
+
+      {records.length > 0 && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="lg:col-span-2 rounded-2xl border border-white/15 bg-white/[0.05] backdrop-blur-2xl p-4">
+            <h3 className="text-xs font-extrabold text-white flex items-center gap-2 mb-3">
+              <BarChart3 className="h-4 w-4 text-indigo-400" />
+              AI Match Score by Candidate (%)
+            </h3>
+            <div className="h-52 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={scoreChartData}>
+                  <XAxis dataKey="name" stroke="#cbd5e1" fontSize={11} />
+                  <YAxis domain={[0, 100]} stroke="#cbd5e1" fontSize={11} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "rgba(0,0,0,0.9)",
+                      borderColor: "rgba(255,255,255,0.2)",
+                      borderRadius: "10px",
+                      color: "#fff",
+                      fontSize: "12px",
+                    }}
+                  />
+                  <Bar dataKey="score" fill="#6366f1" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-white/15 bg-white/[0.05] backdrop-blur-2xl p-4">
+            <h3 className="text-xs font-extrabold text-white mb-3">
+              Screening Decision Breakdown
+            </h3>
+            <div className="h-52 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={pieData}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={42}
+                    outerRadius={72}
+                    paddingAngle={4}
+                  >
+                    {pieData.map((entry, idx) => (
+                      <Cell key={idx} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "rgba(0,0,0,0.9)",
+                      borderColor: "rgba(255,255,255,0.2)",
+                      borderRadius: "10px",
+                      color: "#fff",
+                      fontSize: "12px",
+                    }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Screen New Candidate Form */}
       <form
@@ -453,7 +600,18 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
                       </span>
                       {rec.applicationId && (
                         <span className="px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-[10px] font-bold">
-                          Synced to HR Applicants
+                          Synced to DB Applicants
+                        </span>
+                      )}
+                      {rec.hrDecision && rec.hrDecision !== "PENDING" && (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                            rec.hrDecision === "APPROVED"
+                              ? "bg-emerald-600/30 border border-emerald-400/40 text-emerald-200"
+                              : "bg-rose-600/30 border border-rose-400/40 text-rose-200"
+                          }`}
+                        >
+                          HR {rec.hrDecision}
                         </span>
                       )}
                     </div>
@@ -463,6 +621,26 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={decidingId === rec.id}
+                      onClick={() => handleDecision(rec.id, "APPROVED")}
+                      className="h-7 px-2.5 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white gap-1"
+                    >
+                      {decidingId === rec.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <ThumbsUp className="h-3 w-3" />}
+                      Approve &amp; Add
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={decidingId === rec.id}
+                      onClick={() => handleDecision(rec.id, "REJECTED")}
+                      className="h-7 px-2.5 text-[11px] font-bold bg-rose-600 hover:bg-rose-500 text-white gap-1"
+                    >
+                      <ThumbsDown className="h-3 w-3" />
+                      Reject
+                    </Button>
                     {rec.phone && (
                       <>
                         <a

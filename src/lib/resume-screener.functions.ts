@@ -29,6 +29,9 @@ export interface ResumeAuditRecord {
   missingSkills?: string[];
   projectAlignmentNotes?: string;
   applicationId?: string | null;
+  hrDecision?: "APPROVED" | "REJECTED" | "PENDING";
+  hrReviewedBy?: string;
+  hrReviewedAt?: string;
   emailSent: boolean;
   screenedByName: string;
   screenedAt: string;
@@ -413,6 +416,7 @@ Return strictly valid JSON with this exact schema:
       projectAlignmentNotes: aiResult.projectAlignmentNotes,
       applicationId,
       emailSent,
+      hrDecision: aiResult.isShortlisted ? "PENDING" : "PENDING",
       screenedByName: data.screenedByName || "Employee",
       screenedAt: new Date().toISOString(),
     };
@@ -618,5 +622,110 @@ export const sendDailyResumeZipToAdminFn = createServerFn({ method: "POST" })
       fileName: archive.fileName,
       totalCount: archive.totalCount,
       shortlistedCount: archive.shortlistedCount,
+    };
+  });
+
+export const updateResumeAuditDecisionFn = createServerFn({ method: "POST" })
+  .inputValidator(
+    (d: {
+      date: string;
+      auditId: string;
+      decision: "APPROVED" | "REJECTED";
+      reviewedByName?: string;
+    }) => d
+  )
+  .handler(async ({ data }) => {
+    const admin = getAdminClient();
+    const settingId = `resume_audits_${data.date}`;
+    const { data: row } = await admin
+      .from("site_settings")
+      .select("value")
+      .eq("id", settingId)
+      .maybeSingle();
+
+    if (!row?.value) {
+      throw new Error(`No resume audits found for ${data.date}.`);
+    }
+
+    let records: ResumeAuditRecord[] = [];
+    try {
+      records = JSON.parse(row.value);
+    } catch {}
+
+    const target = records.find((r) => r.id === data.auditId);
+    if (!target) {
+      throw new Error("Resume audit record not found.");
+    }
+
+    const appStatus = data.decision === "APPROVED" ? "shortlisted" : "rejected";
+    let applicationId = target.applicationId || null;
+
+    if (applicationId) {
+      await admin
+        .from("applications")
+        .update({ status: appStatus })
+        .eq("id", applicationId);
+    } else {
+      applicationId = crypto.randomUUID();
+      const fullInsert: Record<string, any> = {
+        id: applicationId,
+        full_name: target.fullName,
+        email: target.email,
+        phone: target.phone || "N/A",
+        role_applied: target.appliedRole,
+        position: target.appliedRole,
+        domain: target.domain || target.appliedRole,
+        sub_domain: target.appliedRole,
+        resume_path: target.resumeUrl || target.resumeFileName || null,
+        status: appStatus,
+        skills: (target.strengths || []).join(", "),
+        experience_summary: `[AI Screened ${target.matchScore}% · HR ${data.decision}] ${target.summary}`,
+      };
+      const { error: insErr } = await admin.from("applications").insert([fullInsert]);
+      if (insErr) {
+        const { error: minErr } = await admin.from("applications").insert([
+          {
+            id: applicationId,
+            full_name: target.fullName,
+            email: target.email,
+            phone: target.phone || "N/A",
+            role_applied: target.appliedRole,
+            position: target.appliedRole,
+            status: appStatus,
+          },
+        ]);
+        if (minErr) applicationId = null;
+      }
+    }
+
+    const updatedRecords = records.map((r) =>
+      r.id === data.auditId
+        ? {
+            ...r,
+            applicationId,
+            hrDecision: data.decision,
+            hrReviewedBy: data.reviewedByName || "HR / Employee",
+            hrReviewedAt: new Date().toISOString(),
+            isShortlisted: data.decision === "APPROVED",
+            verdict: (data.decision === "APPROVED" ? "SHORTLISTED" : "NOT_SUITABLE") as ResumeAuditRecord["verdict"],
+          }
+        : r
+    );
+
+    const { error: saveErr } = await admin.from("site_settings").upsert(
+      {
+        id: settingId,
+        enabled: true,
+        value: JSON.stringify(updatedRecords),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "id" }
+    );
+    if (saveErr) throw new Error(saveErr.message);
+
+    return {
+      success: true,
+      decision: data.decision,
+      applicationId,
     };
   });
