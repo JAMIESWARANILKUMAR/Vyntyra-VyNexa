@@ -271,27 +271,72 @@
   -webkit-font-smoothing: antialiased;
 }
 
-.employee-glass-portal .bg-white:not(button):not(a),
+/* Convert all light or colored card/panel surfaces into unified frosted black glass */
+.employee-glass-portal .bg-white:not(button):not(a):not(img),
 .employee-glass-portal .bg-slate-50:not(button),
 .employee-glass-portal .bg-slate-100:not(button),
+.employee-glass-portal .bg-slate-900:not(button),
 .employee-glass-portal .bg-card,
-.employee-glass-portal .bg-popover {
-  background: rgba(255, 255, 255, 0.04) !important;
-  backdrop-filter: blur(22px) saturate(130%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(130%) !important;
+.employee-glass-portal .bg-popover,
+.employee-glass-portal [class*="bg-[#0"]:not(header),
+.employee-glass-portal [class*="bg-indigo-"]:not(button):not(a):not(span),
+.employee-glass-portal [class*="bg-purple-"]:not(button):not(a):not(span),
+.employee-glass-portal [class*="bg-emerald-"]:not(button):not(a):not(span),
+.employee-glass-portal [class*="bg-amber-"]:not(button):not(a):not(span),
+.employee-glass-portal [class*="bg-rose-"]:not(button):not(a):not(span),
+.employee-glass-portal [class*="bg-sky-"]:not(button):not(a):not(span),
+.employee-glass-portal [class*="bg-blue-"]:not(button):not(a):not(span),
+.employee-glass-portal [class*="from-indigo-"],
+.employee-glass-portal [class*="from-purple-"],
+.employee-glass-portal [class*="from-emerald-"] {
+  background: rgba(255, 255, 255, 0.045) !important;
+  background-image: none !important;
+  backdrop-filter: blur(24px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(140%) !important;
   border-color: rgba(255, 255, 255, 0.14) !important;
-  color: #ffffff !important;
 }
 
-/* White buttons must always render crisp black text */
+/* White buttons -> Crisp White background + Black text */
 .employee-glass-portal button.bg-white,
-.employee-glass-portal a.bg-white {
-  background-color: #ffffff !important;
+.employee-glass-portal a.bg-white,
+.employee-glass-portal button[class*="bg-indigo-"],
+.employee-glass-portal button[class*="bg-purple-"],
+.employee-glass-portal button[class*="bg-blue-"],
+.employee-glass-portal button[class*="bg-emerald-"],
+.employee-glass-portal button[class*="bg-amber-"],
+.employee-glass-portal button[class*="bg-gradient-"],
+.employee-glass-portal input[type="file"]::file-selector-button {
+  background: #ffffff !important;
+  background-image: none !important;
   color: #000000 !important;
+  border-color: #ffffff !important;
 }
 .employee-glass-portal button.bg-white *,
-.employee-glass-portal a.bg-white * {
+.employee-glass-portal a.bg-white *,
+.employee-glass-portal button[class*="bg-indigo-"] *,
+.employee-glass-portal button[class*="bg-purple-"] *,
+.employee-glass-portal button[class*="bg-blue-"] *,
+.employee-glass-portal button[class*="bg-emerald-"] *,
+.employee-glass-portal button[class*="bg-amber-"] *,
+.employee-glass-portal button[class*="bg-gradient-"] * {
   color: #000000 !important;
+}
+
+/* Dark / Glassy buttons -> Frosted Black Glass + Crisp White text */
+.employee-glass-portal button[class*="bg-black"],
+.employee-glass-portal button[class*="bg-slate-9"],
+.employee-glass-portal button[class*="bg-rose-"],
+.employee-glass-portal button[class*="bg-white/"] {
+  background: rgba(255, 255, 255, 0.08) !important;
+  backdrop-filter: blur(16px) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+}
+.employee-glass-portal button[class*="bg-black"] *,
+.employee-glass-portal button[class*="bg-slate-9"] *,
+.employee-glass-portal button[class*="bg-rose-"] *,
+.employee-glass-portal button[class*="bg-white/"] * {
+  color: #ffffff !important;
 }
 
 .employee-glass-portal .text-slate-900:not(.bg-white):not(.bg-white *),

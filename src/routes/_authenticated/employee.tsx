@@ -53,6 +53,7 @@ import {
   Area,
   BarChart,
   Bar,
+  Cell,
   XAxis,
   YAxis,
   Tooltip,
@@ -1612,7 +1613,7 @@ function EmployeeDashboard() {
                       }}
                       className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
                         isActive
-                          ? "bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 text-white shadow-lg shadow-indigo-950/60 border border-indigo-400/40"
+                          ? "bg-white text-black shadow-lg border border-white"
                           : "bg-slate-900/60 text-slate-300 border border-slate-800/80 hover:bg-slate-800 hover:text-white"
                       }`}
                     >
@@ -1818,21 +1819,21 @@ function EmployeeDashboard() {
                 </div>
               </motion.div>
 
-              {/* Stats Row - Pure Black Glassmorphism Cards */}
+              {/* Stats Row - Pure Black Glassmorphism Cards + Color Scoreboard */}
               <motion.div variants={staggerContainer} initial="initial" animate="animate" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {[
-                  { label: "Pending Sprint Tasks", value: pendingTasks.length, icon: <ClipboardList className="h-5 w-5 text-white" />, change: `${tasks.length} total` },
-                  { label: "Present Workdays", value: attendanceLogs.length, icon: <Fingerprint className="h-5 w-5 text-white" />, change: "100% attendance" },
-                  { label: "Upcoming Meetings", value: meetings.filter(m => new Date(m.scheduled_at) >= new Date()).length, icon: <Video className="h-5 w-5 text-white" />, change: "Sync scheduled" },
-                  { label: "Leave Requests", value: leaves.length, icon: <CalendarX2 className="h-5 w-5 text-white" />, change: "View status" },
+                  { label: "Pending Sprint Tasks", value: pendingTasks.length, icon: <ClipboardList className="h-5 w-5 text-indigo-400" />, change: `${tasks.length} total`, numColor: "text-indigo-400" },
+                  { label: "Present Workdays", value: attendanceLogs.length, icon: <Fingerprint className="h-5 w-5 text-emerald-400" />, change: "100% attendance", numColor: "text-emerald-400" },
+                  { label: "Upcoming Meetings", value: meetings.filter(m => new Date(m.scheduled_at) >= new Date()).length, icon: <Video className="h-5 w-5 text-purple-400" />, change: "Sync scheduled", numColor: "text-purple-400" },
+                  { label: "Leave Requests", value: leaves.length, icon: <CalendarX2 className="h-5 w-5 text-amber-400" />, change: "View status", numColor: "text-amber-400" },
                 ].map((s, i) => (
                   <motion.div variants={itemVariants} whileHover={{ y: -3 }} key={i} className="group p-5 rounded-3xl bg-white/[0.04] border border-white/15 backdrop-blur-2xl shadow-xl hover:border-white/35 transition-all duration-300 relative overflow-hidden">
                     <div className="flex items-center justify-between mb-3">
                       <div className="p-2.5 rounded-2xl bg-black/60 border border-white/15">{s.icon}</div>
                       <span className="text-[10px] font-bold text-white/60 uppercase tracking-wider">{s.change}</span>
                     </div>
-                    <div className="text-3xl font-black text-white mb-1">{s.value}</div>
-                    <div className="text-[11px] text-white/75 font-semibold">{s.label}</div>
+                    <div className={`text-3xl font-black mb-1 ${s.numColor}`}>{s.value}</div>
+                    <div className="text-[11px] text-white/80 font-semibold">{s.label}</div>
                   </motion.div>
                 ))}
               </motion.div>
@@ -1848,7 +1849,7 @@ function EmployeeDashboard() {
                   <div className="flex items-center justify-between mb-3">
                     <div>
                       <h3 className="text-xs font-extrabold uppercase tracking-wider text-white flex items-center gap-2">
-                        <BarChart3 className="h-4 w-4 text-white" />
+                        <BarChart3 className="h-4 w-4 text-cyan-400" />
                         Executive Operations Telemetry
                       </h3>
                       <p className="text-[11px] text-white/60 mt-0.5">Live counts across Tasks, Mentees, Attendance &amp; Meetings</p>
@@ -1859,12 +1860,12 @@ function EmployeeDashboard() {
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
                         data={[
-                          { metric: "Tasks", count: tasks.length },
-                          { metric: "Pending", count: pendingTasks.length },
-                          { metric: "Mentees", count: myInterns.length },
-                          { metric: "Workdays", count: attendanceLogs.length },
-                          { metric: "Meetings", count: meetings.length },
-                          { metric: "Leaves", count: leaves.length },
+                          { metric: "Tasks", count: tasks.length, color: "#6366f1" },
+                          { metric: "Pending", count: pendingTasks.length, color: "#f59e0b" },
+                          { metric: "Mentees", count: myInterns.length, color: "#06b6d4" },
+                          { metric: "Workdays", count: attendanceLogs.length, color: "#10b981" },
+                          { metric: "Meetings", count: meetings.length, color: "#a855f7" },
+                          { metric: "Leaves", count: leaves.length, color: "#f43f5e" },
                         ]}
                       >
                         <XAxis dataKey="metric" stroke="#a3a3a3" fontSize={11} />
@@ -1878,7 +1879,11 @@ function EmployeeDashboard() {
                             fontSize: "12px",
                           }}
                         />
-                        <Bar dataKey="count" fill="#ffffff" radius={[6, 6, 0, 0]} />
+                        <Bar dataKey="count" radius={[6, 6, 0, 0]}>
+                          {["#6366f1", "#f59e0b", "#06b6d4", "#10b981", "#a855f7", "#f43f5e"].map((col, idx) => (
+                            <Cell key={idx} fill={col} />
+                          ))}
+                        </Bar>
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
@@ -1893,12 +1898,12 @@ function EmployeeDashboard() {
                   <div className="flex items-center justify-between mb-3">
                     <div>
                       <h3 className="text-xs font-extrabold uppercase tracking-wider text-white flex items-center gap-2">
-                        <TrendingUp className="h-4 w-4 text-white" />
+                        <TrendingUp className="h-4 w-4 text-emerald-400" />
                         Weekly Velocity &amp; Shift Momentum
                       </h3>
                       <p className="text-[11px] text-white/60 mt-0.5">Workday consistency &amp; mentorship sprint activity</p>
                     </div>
-                    <span className="text-xs font-black text-white">{progress}% Velocity</span>
+                    <span className="text-xs font-black text-emerald-400">{progress}% Velocity</span>
                   </div>
                   <div className="h-52 w-full">
                     <ResponsiveContainer width="100%" height="100%">
@@ -1914,8 +1919,8 @@ function EmployeeDashboard() {
                       >
                         <defs>
                           <linearGradient id="whiteVelocityGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#ffffff" stopOpacity={0.38} />
-                            <stop offset="95%" stopColor="#ffffff" stopOpacity={0.02} />
+                            <stop offset="5%" stopColor="#10b981" stopOpacity={0.45} />
+                            <stop offset="95%" stopColor="#06b6d4" stopOpacity={0.03} />
                           </linearGradient>
                         </defs>
                         <XAxis dataKey="day" stroke="#a3a3a3" fontSize={11} />
@@ -1929,7 +1934,7 @@ function EmployeeDashboard() {
                             fontSize: "12px",
                           }}
                         />
-                        <Area type="monotone" dataKey="score" stroke="#ffffff" strokeWidth={2.5} fill="url(#whiteVelocityGrad)" />
+                        <Area type="monotone" dataKey="score" stroke="#10b981" strokeWidth={2.5} fill="url(#whiteVelocityGrad)" />
                       </AreaChart>
                     </ResponsiveContainer>
                   </div>
