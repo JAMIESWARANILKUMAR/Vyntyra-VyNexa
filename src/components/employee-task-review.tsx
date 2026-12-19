@@ -16,7 +16,18 @@ import {
   AlertTriangle,
   FileText,
   Scale,
+  Download,
+  Search,
+  BarChart3,
 } from "lucide-react";
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+} from "recharts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -62,6 +73,8 @@ export function EmployeeTaskReview({
   const [csvText, setCsvText] = useState("");
   const [csvFileName, setCsvFileName] = useState("");
   const [processingCsv, setProcessingCsv] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [decisionFilter, setDecisionFilter] = useState<"ALL" | "APPROVED" | "REJECTED" | "CSV_BATCH">("ALL");
 
   const reviewsQ = useQuery({
     queryKey: ["task-review-audits"],
@@ -69,6 +82,52 @@ export function EmployeeTaskReview({
   });
 
   const records = reviewsQ.data?.records || [];
+  const filteredRecords = records.filter((r) => {
+    const q = searchQuery.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      r.internName.toLowerCase().includes(q) ||
+      r.internEmail.toLowerCase().includes(q) ||
+      r.internId.toLowerCase().includes(q) ||
+      r.taskTitle.toLowerCase().includes(q);
+    const matchesFilter =
+      decisionFilter === "ALL" ||
+      (decisionFilter === "APPROVED" && r.finalDecision === "APPROVED") ||
+      (decisionFilter === "REJECTED" && r.finalDecision === "REJECTED") ||
+      (decisionFilter === "CSV_BATCH" && r.source === "CSV_BATCH");
+    return matchesSearch && matchesFilter;
+  });
+
+  const handleExportTaskCsv = () => {
+    if (filteredRecords.length === 0) return;
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = [
+      ["Intern ID", "Intern Name", "Intern Email", "Task Title", "Human %", "AI %", "Final Decision", "Resubmit Due", "Summary"].map(esc).join(","),
+      ...filteredRecords.map((r) =>
+        [
+          r.internId,
+          r.internName,
+          r.internEmail,
+          r.taskTitle,
+          r.humanPercent,
+          r.aiPercent,
+          r.finalDecision,
+          r.resubmitDueAt || "",
+          r.aiAnalyticsSummary,
+        ]
+          .map(esc)
+          .join(",")
+      ),
+    ];
+    const blob = new Blob([rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Vyntyra_Task_Reviews_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${filteredRecords.length} task audits.`);
+  };
   const approvedCount = records.filter((r) => r.finalDecision === "APPROVED").length;
   const rejectedCount = records.filter((r) => r.finalDecision === "REJECTED").length;
   const avgHuman =
@@ -376,9 +435,9 @@ export function EmployeeTaskReview({
           <Button
             type="submit"
             disabled={auditing}
-            className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold gap-2 shadow-lg shadow-indigo-950/60"
+            className="bg-white hover:bg-neutral-200 text-black font-black gap-2 shadow-lg"
           >
-            {auditing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+            {auditing ? <Loader2 className="h-4 w-4 animate-spin text-black" /> : <Sparkles className="h-4 w-4 text-black" />}
             {auditing ? "Analyzing & Cross-Checking..." : "Analyze Task & Compare with Manual Review"}
           </Button>
         </div>
@@ -429,21 +488,92 @@ export function EmployeeTaskReview({
         </div>
       </div>
 
+      {/* Authenticity Chart */}
+      {records.length > 0 && (
+        <div className="rounded-2xl border border-white/15 bg-white/[0.04] backdrop-blur-2xl p-5">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-white flex items-center gap-2 mb-3">
+            <BarChart3 className="h-4 w-4 text-white" />
+            Human vs. AI Authorship Analytics (80% Threshold)
+          </h3>
+          <div className="h-48 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={records.slice(0, 10).map((r) => ({
+                  name: r.internName.split(" ")[0] || "Intern",
+                  Human: r.humanPercent,
+                  AI: r.aiPercent,
+                }))}
+              >
+                <XAxis dataKey="name" stroke="#a3a3a3" fontSize={11} />
+                <YAxis domain={[0, 100]} stroke="#a3a3a3" fontSize={11} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "#000000",
+                    borderColor: "rgba(255,255,255,0.25)",
+                    borderRadius: "10px",
+                    color: "#ffffff",
+                    fontSize: "12px",
+                  }}
+                />
+                <Bar dataKey="Human" fill="#10b981" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="AI" fill="#f43f5e" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      )}
+
       {/* Audited Tasks History */}
       <div className="space-y-3">
-        <h3 className="text-sm font-extrabold text-white">
-          Task Review &amp; Analytics History ({records.length})
-        </h3>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <h3 className="text-sm font-extrabold text-white">
+            Task Review &amp; Analytics History ({filteredRecords.length} of {records.length})
+          </h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="h-3.5 w-3.5 text-white/60 absolute left-2.5 top-2.5" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search intern, ID, task..."
+                className="h-8 pl-8 w-52 text-xs bg-black/70 text-white border-white/20"
+              />
+            </div>
+            {(["ALL", "APPROVED", "REJECTED", "CSV_BATCH"] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setDecisionFilter(f)}
+                className={`h-8 px-2.5 rounded-lg text-[11px] font-bold cursor-pointer transition-all ${
+                  decisionFilter === f
+                    ? "bg-white text-black"
+                    : "bg-white/10 text-white hover:bg-white/20 border border-white/15"
+                }`}
+              >
+                {f}
+              </button>
+            ))}
+            <Button
+              type="button"
+              size="sm"
+              disabled={filteredRecords.length === 0}
+              onClick={handleExportTaskCsv}
+              className="h-8 bg-white hover:bg-neutral-200 text-black font-black text-[11px] gap-1"
+            >
+              <Download className="h-3 w-3 text-black" /> Export CSV
+            </Button>
+          </div>
+        </div>
 
         {reviewsQ.isLoading ? (
           <div className="p-8 text-center text-xs text-slate-400">Loading task reviews...</div>
-        ) : records.length === 0 ? (
+        ) : filteredRecords.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-white/20 bg-white/[0.03] p-8 text-center text-xs text-slate-400">
-            No task reviews recorded yet. Upload a task &amp; manual review above to begin.
+            No matching task reviews found.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4">
-            {records.map((rec) => (
+            {filteredRecords.map((rec) => (
               <div
                 key={rec.id}
                 className="rounded-2xl border border-white/15 bg-white/[0.05] backdrop-blur-2xl p-5 shadow-lg space-y-3"

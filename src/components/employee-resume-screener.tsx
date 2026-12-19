@@ -23,6 +23,7 @@ import {
   ThumbsUp,
   ThumbsDown,
   BarChart3,
+  Search,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -83,6 +84,8 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
   const [downloadingZip, setDownloadingZip] = useState(false);
   const [emailingAdmin, setEmailingAdmin] = useState(false);
   const [decidingId, setDecidingId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "APPROVED" | "REJECTED" | "SHORTLISTED">("ALL");
 
   const auditsQ = useQuery({
     queryKey: ["daily-resume-audits", selectedDate],
@@ -90,6 +93,53 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
   });
 
   const records = auditsQ.data?.records || [];
+  const filteredRecords = records.filter((r) => {
+    const q = searchQuery.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      r.fullName.toLowerCase().includes(q) ||
+      r.email.toLowerCase().includes(q) ||
+      r.appliedRole.toLowerCase().includes(q) ||
+      r.domain.toLowerCase().includes(q);
+    const matchesStatus =
+      statusFilter === "ALL" ||
+      (statusFilter === "APPROVED" && r.hrDecision === "APPROVED") ||
+      (statusFilter === "REJECTED" && (r.hrDecision === "REJECTED" || r.verdict === "NOT_SUITABLE")) ||
+      (statusFilter === "SHORTLISTED" && r.isShortlisted);
+    return matchesSearch && matchesStatus;
+  });
+
+  const handleExportCsv = () => {
+    if (records.length === 0) return;
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = [
+      ["Name", "Email", "Phone", "Role", "Domain", "Match %", "HR Decision", "Verdict", "Missing Skills", "Summary"].map(esc).join(","),
+      ...filteredRecords.map((r) =>
+        [
+          r.fullName,
+          r.email,
+          r.phone,
+          r.appliedRole,
+          r.domain,
+          r.matchScore,
+          r.hrDecision || "PENDING",
+          r.verdict,
+          (r.missingSkills || []).join(" | "),
+          r.summary,
+        ]
+          .map(esc)
+          .join(",")
+      ),
+    ];
+    const blob = new Blob([rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Vyntyra_Resume_Audit_${selectedDate}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${filteredRecords.length} resume audits to CSV.`);
+  };
   const shortlistedCount = records.filter((r) => r.isShortlisted).length;
   const approvedCount = records.filter((r) => r.hrDecision === "APPROVED" || (r.isShortlisted && r.hrDecision !== "REJECTED")).length;
   const rejectedCount = records.filter((r) => r.hrDecision === "REJECTED" || (!r.isShortlisted && r.verdict === "NOT_SUITABLE")).length;
@@ -516,9 +566,9 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
           <Button
             type="submit"
             disabled={screening}
-            className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold gap-2 shadow-lg shadow-indigo-950/50"
+            className="bg-white hover:bg-neutral-200 text-black font-black gap-2 shadow-lg"
           >
-            {screening ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+            {screening ? <Loader2 className="h-4 w-4 animate-spin text-black" /> : <Sparkles className="h-4 w-4 text-black" />}
             {screening ? "Benchmarking with AI..." : "Screen with AI & Save"}
           </Button>
         </div>
@@ -557,21 +607,55 @@ export function EmployeeResumeScreener({ employeeName }: { employeeName: string 
 
       {/* Audited Resumes List for Selected Day */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <h3 className="text-sm font-extrabold text-white">
-            HR Resume Audit Log for {selectedDate} ({records.length})
+            HR Resume Audit Log for {selectedDate} ({filteredRecords.length} of {records.length})
           </h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="h-3.5 w-3.5 text-white/60 absolute left-2.5 top-2.5" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search name, role, email..."
+                className="h-8 pl-8 w-52 text-xs bg-black/70 text-white border-white/20"
+              />
+            </div>
+            {(["ALL", "APPROVED", "REJECTED", "SHORTLISTED"] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setStatusFilter(f)}
+                className={`h-8 px-2.5 rounded-lg text-[11px] font-bold cursor-pointer transition-all ${
+                  statusFilter === f
+                    ? "bg-white text-black"
+                    : "bg-white/10 text-white hover:bg-white/20 border border-white/15"
+                }`}
+              >
+                {f}
+              </button>
+            ))}
+            <Button
+              type="button"
+              size="sm"
+              disabled={filteredRecords.length === 0}
+              onClick={handleExportCsv}
+              className="h-8 bg-white hover:bg-neutral-200 text-black font-black text-[11px] gap-1"
+            >
+              <Download className="h-3 w-3 text-black" /> Export CSV
+            </Button>
+          </div>
         </div>
 
         {auditsQ.isLoading ? (
           <div className="p-8 text-center text-xs text-slate-400">Loading day-wise resume audits...</div>
-        ) : records.length === 0 ? (
+        ) : filteredRecords.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-white/20 bg-white/[0.03] backdrop-blur-xl p-8 text-center text-xs text-slate-400">
-            No resumes screened on {selectedDate} yet. Upload a candidate resume above to start.
+            No matching resumes found for {selectedDate}.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4">
-            {records.map((rec) => (
+            {filteredRecords.map((rec) => (
               <div
                 key={rec.id}
                 className="rounded-2xl border border-white/15 bg-white/[0.05] backdrop-blur-2xl p-5 shadow-lg space-y-3"

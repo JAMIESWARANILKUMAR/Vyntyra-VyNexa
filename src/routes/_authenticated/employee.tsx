@@ -47,6 +47,16 @@ import { InternChatView } from "@/components/intern-chat-view";
 import { AdminInternChatAuditView } from "@/components/admin-intern-chat-audit";
 import { EmployeeResumeScreener } from "@/components/employee-resume-screener";
 import { EmployeeTaskReview } from "@/components/employee-task-review";
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+} from "recharts";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -1386,29 +1396,30 @@ function EmployeeDashboard() {
   return (
     <div className="employee-glass-portal min-h-screen bg-black text-white font-sans selection:bg-indigo-600 selection:text-white relative overflow-x-hidden">
       
-      {/* Ambient Executive Glassmorphism Glow Lights */}
+      {/* Ambient Pure Black Corporate Spotlight */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-        <div className="absolute -top-32 -left-32 w-[600px] h-[600px] bg-indigo-500/12 rounded-full blur-[150px]" />
-        <div className="absolute top-1/4 -right-32 w-[600px] h-[600px] bg-purple-500/10 rounded-full blur-[150px]" />
-        <div className="absolute -bottom-40 left-1/3 w-[700px] h-[700px] bg-emerald-500/8 rounded-full blur-[160px]" />
-        <div className="absolute inset-0 bg-[radial-gradient(#ffffff0a_1px,transparent_1px)] [background-size:28px_28px] opacity-30" />
+        <div className="absolute -top-40 -left-32 w-[620px] h-[620px] bg-white/[0.03] rounded-full blur-[160px]" />
+        <div className="absolute top-1/3 -right-40 w-[560px] h-[560px] bg-white/[0.025] rounded-full blur-[160px]" />
+        <div className="absolute inset-0 bg-[radial-gradient(#ffffff12_1px,transparent_1px)] [background-size:28px_28px] opacity-25" />
       </div>
 
-      {/* Corporate Executive Top Header */}
-      <header className={`sticky top-0 z-40 transition-all duration-300 relative ${scrolled ? "bg-black/75 backdrop-blur-2xl border-b border-white/15 shadow-2xl shadow-black/80" : "bg-black/55 backdrop-blur-2xl border-b border-white/10"}`}>
+      {/* Corporate Executive Top Header (Logo + Hamburger Drawer Toggle Only) */}
+      <header className={`sticky top-0 z-40 transition-all duration-300 relative ${scrolled ? "bg-black/85 backdrop-blur-2xl border-b border-white/15 shadow-2xl shadow-black" : "bg-black/70 backdrop-blur-2xl border-b border-white/10"}`}>
         <div className="w-full max-w-[1800px] mx-auto px-3 sm:px-8 h-16 flex items-center justify-between gap-2 overflow-hidden">
-          <div className="flex items-center gap-2.5 sm:gap-4 min-w-0 shrink">
-            <div className="h-9 w-9 sm:h-10 sm:w-10 bg-gradient-to-br from-indigo-500 to-indigo-700 rounded-xl shadow-lg shadow-indigo-950/60 border border-indigo-400/40 flex items-center justify-center text-white font-black tracking-wider text-sm sm:text-base shrink-0">
-              V
-            </div>
+          <div className="flex items-center gap-3 min-w-0 shrink">
+            <img
+              src="/icon-512.png"
+              alt="Vyntyra Consultancy Services"
+              className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-white p-1 object-contain shadow-lg border border-white/30 shrink-0"
+            />
             <div className="hidden sm:flex flex-col min-w-0">
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <span className="text-xs sm:text-sm font-bold text-white tracking-tight leading-tight truncate">Vyntyra Ops</span>
-                <span className="bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 text-[8px] sm:text-[9px] font-extrabold px-1.5 sm:px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0">
+              <div className="flex items-center gap-2">
+                <span className="text-xs sm:text-sm font-extrabold text-white tracking-tight leading-tight truncate">Vyntyra Consultancy Services</span>
+                <span className="bg-white text-black text-[8px] sm:text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0">
                   Executive
                 </span>
               </div>
-              <span className="hidden md:block text-[10px] text-slate-400 font-medium truncate">Employee &amp; Mentorship Portal</span>
+              <span className="hidden md:block text-[10px] text-white/60 font-medium truncate">Employee &amp; Mentorship Command Portal</span>
             </div>
           </div>
 
@@ -1468,48 +1479,17 @@ function EmployeeDashboard() {
               <span className="hidden sm:inline">Sign Out</span>
             </Button>
 
-            {/* ── HAMBURGER MENU BUTTON ── */}
+            {/* ── HAMBURGER MENU BUTTON (WHITE PILL / BLACK TEXT) ── */}
             <button
               type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="h-9 px-3 rounded-2xl bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 hover:from-indigo-700 hover:to-purple-700 text-white border border-indigo-400/40 shadow-md shadow-indigo-950/60 flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer shrink-0"
-              aria-label="Open Employee Navigation Menu"
-              title="Open Executive Operations Directory"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              className="h-9 px-3.5 rounded-xl bg-white hover:bg-neutral-200 text-black border border-white shadow-lg flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer shrink-0"
+              aria-label="Toggle Employee Navigation Menu"
+              title="Toggle Executive Operations Directory"
             >
-              <Menu className="h-4.5 w-4.5 text-white stroke-[2.5]" />
-              <span className="text-xs font-black tracking-wider uppercase hidden sm:inline text-white">Menu</span>
+              <Menu className="h-4 w-4 text-black stroke-[2.5]" />
+              <span className="text-xs font-black tracking-wider uppercase hidden sm:inline text-black">Menu</span>
             </button>
-          </div>
-        </div>
-        
-        {/* Executive Animated Tabs Navigation */}
-        <div className="w-full px-4 sm:px-8 overflow-x-auto hide-scrollbar border-t border-slate-800/80 bg-[#050811]/90">
-          <div className="w-full max-w-[1800px] mx-auto flex items-center gap-1.5 py-2.5 relative">
-            {TABS.map((t) => {
-              const isActive = activeTab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  onClick={() => setActiveTab(t.id)}
-                  className={`relative flex items-center shrink-0 px-3.5 py-1.5 text-[12px] font-bold rounded-xl transition-all duration-200 cursor-pointer ${
-                    isActive 
-                      ? "text-white bg-indigo-600 shadow-lg shadow-indigo-950/60 border border-indigo-400/30" 
-                      : "text-slate-400 hover:text-slate-100 hover:bg-slate-800/60"
-                  }`}
-                >
-                  <span className="relative z-10 flex items-center gap-1.5">
-                    {t.label}
-                    {('badge' in t && t.badge !== undefined) && (t as any).badge > 0 && (
-                      <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-black ${
-                        isActive ? "bg-white/30 text-white" : "bg-slate-800 text-indigo-300 border border-slate-700"
-                      }`}>
-                        {t.badge}
-                      </span>
-                    )}
-                  </span>
-                </button>
-              );
-            })}
           </div>
         </div>
       </header>
@@ -1524,22 +1504,24 @@ function EmployeeDashboard() {
           />
 
           {/* Slide-in Drawer Container */}
-          <div className="relative w-full max-w-sm sm:max-w-md bg-[#090D16] border-l border-slate-800 shadow-2xl h-full flex flex-col z-10 animate-in slide-in-from-right duration-300 text-white">
+          <div className="relative w-full max-w-sm sm:max-w-md bg-black/95 backdrop-blur-2xl border-l border-white/15 shadow-2xl h-full flex flex-col z-10 animate-in slide-in-from-right duration-300 text-white">
             
             {/* Drawer Header */}
-            <div className="p-4 sm:p-5 border-b border-slate-800 bg-gradient-to-r from-indigo-950 via-[#0E131F] to-indigo-950 flex items-center justify-between shadow-md">
+            <div className="p-4 sm:p-5 border-b border-white/15 bg-black/80 flex items-center justify-between shadow-md">
               <div className="flex items-center gap-2.5">
-                <div className="h-9 w-9 bg-gradient-to-br from-indigo-500 to-indigo-700 rounded-xl shadow-lg border border-indigo-400/40 flex items-center justify-center text-white font-black text-sm">
-                  V
-                </div>
+                <img
+                  src="/icon-512.png"
+                  alt="Vyntyra Consultancy Services"
+                  className="h-9 w-9 rounded-xl bg-white p-1 object-contain shadow-lg border border-white/30"
+                />
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="font-bold text-sm text-white">Vyntyra Ops</h3>
-                    <span className="bg-indigo-500/20 text-indigo-300 text-[8px] font-extrabold px-1.5 py-0.5 rounded-full border border-indigo-500/40 uppercase">
+                    <span className="bg-white text-black text-[8px] font-black px-1.5 py-0.5 rounded-full uppercase">
                       Executive
                     </span>
                   </div>
-                  <p className="text-[10px] text-slate-400">Employee &amp; Mentorship Directory</p>
+                  <p className="text-[10px] text-white/60">Employee &amp; Mentorship Directory</p>
                 </div>
               </div>
 
@@ -1697,139 +1679,270 @@ function EmployeeDashboard() {
           {activeTab === "overview" && (
             <motion.div key="overview" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="space-y-6">
               
-              {/* Executive Hero Banner */}
-              <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0B101E] via-[#111827] to-[#080C16] text-white border border-slate-800 p-6 sm:p-8 shadow-2xl shadow-black/60">
-                <div className="absolute top-0 right-0 p-40 bg-gradient-to-bl from-indigo-500/20 via-purple-500/10 to-transparent rounded-full blur-3xl pointer-events-none" />
-                <div className="absolute bottom-0 left-1/3 p-32 bg-gradient-to-tr from-emerald-500/15 to-transparent rounded-full blur-2xl pointer-events-none" />
+              {/* Executive Command Banner (Pure Black + White CTAs) */}
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35 }}
+                className="relative overflow-hidden rounded-3xl bg-white/[0.04] backdrop-blur-2xl text-white border border-white/15 p-6 sm:p-8 shadow-[0_16px_48px_rgba(0,0,0,0.85)]"
+              >
+                <div className="absolute -top-24 -right-24 w-72 h-72 bg-white/[0.05] rounded-full blur-3xl pointer-events-none" />
                 
                 <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-8">
                   <div className="space-y-3 max-w-2xl">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="bg-indigo-500/20 border border-indigo-400/40 text-indigo-300 text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">
+                      <span className="bg-white text-black text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-wider">
                         {profile?.department || "Operations & Engineering"}
                       </span>
-                      <span className="bg-slate-800/90 border border-slate-700 text-slate-300 text-[10px] font-mono px-3 py-1 rounded-full">
+                      <span className="bg-black/60 border border-white/20 text-white text-[10px] font-mono px-3 py-1 rounded-full">
                         {profile?.intern_id || "EMP-OPERATIONS"}
                       </span>
                     </div>
 
-                    <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-                      Welcome back, <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-300 via-purple-200 to-white">{displayName.split(' ')[0]}</span>.
+                    <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white">
+                      Welcome back, {displayName.split(' ')[0]}.
                     </h1>
 
-                    <p className="text-slate-300 text-xs sm:text-sm font-normal flex flex-wrap items-center gap-4">
-                      <span className="flex items-center gap-1.5 text-slate-400">
-                        <CalendarDays className="h-4 w-4 text-indigo-400" />
+                    <p className="text-white/75 text-xs sm:text-sm font-normal flex flex-wrap items-center gap-4">
+                      <span className="flex items-center gap-1.5">
+                        <CalendarDays className="h-4 w-4 text-white" />
                         {new Date().toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
                       </span>
-                      <span className="text-slate-600">•</span>
-                      <span className="text-slate-400">Sprint Velocity: <strong className="text-emerald-400">{progress}%</strong></span>
+                      <span className="text-white/30">•</span>
+                      <span>Sprint Velocity: <strong className="text-white">{progress}%</strong></span>
                     </p>
+
+                    {/* Primary White CTA Buttons with Crisp Black Text */}
+                    <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("resume_screener")}
+                        className="bg-white hover:bg-neutral-200 text-black font-black text-xs px-4 py-2.5 rounded-xl shadow-lg transition-all active:scale-95 cursor-pointer flex items-center gap-1.5"
+                      >
+                        <Sparkles className="h-3.5 w-3.5 text-black" />
+                        AI Resume Screener
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("task_review")}
+                        className="bg-white hover:bg-neutral-200 text-black font-black text-xs px-4 py-2.5 rounded-xl shadow-lg transition-all active:scale-95 cursor-pointer flex items-center gap-1.5"
+                      >
+                        <CheckSquare className="h-3.5 w-3.5 text-black" />
+                        Task Review &amp; AI Audit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("corporate_mail")}
+                        className="bg-white/10 hover:bg-white/20 text-white font-bold text-xs px-4 py-2.5 rounded-xl border border-white/25 transition-all cursor-pointer flex items-center gap-1.5"
+                      >
+                        <Mail className="h-3.5 w-3.5 text-white" />
+                        Corporate Mail
+                      </button>
+                    </div>
                   </div>
                   
                   {/* Executive KPI Counter Ring */}
-                  <div className="flex items-center gap-6 bg-slate-900/90 p-5 rounded-2xl border border-slate-700/80 backdrop-blur-md shadow-inner shrink-0">
+                  <div className="flex items-center gap-6 bg-black/60 p-5 rounded-2xl border border-white/15 backdrop-blur-md shadow-inner shrink-0">
                     <div className="text-center px-3">
                       <div className="text-3xl font-black tracking-tight text-white">{tasks.length}</div>
-                      <div className="text-[10px] text-slate-400 uppercase tracking-wider mt-1 font-bold">Assigned Tasks</div>
+                      <div className="text-[10px] text-white/60 uppercase tracking-wider mt-1 font-bold">Assigned Tasks</div>
                     </div>
-                    <div className="w-px h-10 bg-slate-800" />
+                    <div className="w-px h-10 bg-white/15" />
                     <div className="text-center px-3">
-                      <div className="text-3xl font-black tracking-tight text-indigo-400">{myInterns.length}</div>
-                      <div className="text-[10px] text-slate-400 uppercase tracking-wider mt-1 font-bold">Mentees</div>
+                      <div className="text-3xl font-black tracking-tight text-white">{myInterns.length}</div>
+                      <div className="text-[10px] text-white/60 uppercase tracking-wider mt-1 font-bold">Mentees</div>
                     </div>
-                    <div className="w-px h-10 bg-slate-800" />
+                    <div className="w-px h-10 bg-white/15" />
                     <div className="text-center px-3">
-                      <div className="text-3xl font-black tracking-tight text-emerald-400">{attendanceLogs.length}</div>
-                      <div className="text-[10px] text-slate-400 uppercase tracking-wider mt-1 font-bold">Workdays</div>
+                      <div className="text-3xl font-black tracking-tight text-white">{attendanceLogs.length}</div>
+                      <div className="text-[10px] text-white/60 uppercase tracking-wider mt-1 font-bold">Workdays</div>
                     </div>
                   </div>
                 </div>
 
-                {/* Quick Corporate Action Buttons */}
-                <div className="mt-8 pt-6 border-t border-slate-800/80 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                {/* Quick Corporate Shortcuts */}
+                <div className="mt-7 pt-5 border-t border-white/10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
                   <button
                     onClick={() => setActiveTab("tasks")}
-                    className="p-3 rounded-xl bg-slate-900/80 hover:bg-indigo-600/30 border border-slate-800 hover:border-indigo-500/50 text-left transition-all group cursor-pointer"
+                    className="p-3 rounded-xl bg-black/50 hover:bg-white hover:text-black border border-white/15 text-left transition-all group cursor-pointer"
                   >
-                    <ClipboardList className="h-4 w-4 text-indigo-400 group-hover:text-white mb-1.5 transition-colors" />
-                    <div className="text-xs font-bold text-slate-200 group-hover:text-white">Tasks Hub</div>
-                    <div className="text-[10px] text-slate-400">{pendingTasks.length} pending</div>
+                    <ClipboardList className="h-4 w-4 text-white group-hover:text-black mb-1.5 transition-colors" />
+                    <div className="text-xs font-bold text-white group-hover:text-black">Tasks Hub</div>
+                    <div className="text-[10px] text-white/60 group-hover:text-black/70">{pendingTasks.length} pending</div>
                   </button>
 
                   <button
                     onClick={() => setActiveTab("my_interns")}
-                    className="p-3 rounded-xl bg-slate-900/80 hover:bg-purple-600/30 border border-slate-800 hover:border-purple-500/50 text-left transition-all group cursor-pointer"
+                    className="p-3 rounded-xl bg-black/50 hover:bg-white hover:text-black border border-white/15 text-left transition-all group cursor-pointer"
                   >
-                    <GraduationCap className="h-4 w-4 text-purple-400 group-hover:text-white mb-1.5 transition-colors" />
-                    <div className="text-xs font-bold text-slate-200 group-hover:text-white">Mentorship</div>
-                    <div className="text-[10px] text-slate-400">{myInterns.length} active</div>
+                    <GraduationCap className="h-4 w-4 text-white group-hover:text-black mb-1.5 transition-colors" />
+                    <div className="text-xs font-bold text-white group-hover:text-black">Mentorship</div>
+                    <div className="text-[10px] text-white/60 group-hover:text-black/70">{myInterns.length} active</div>
                   </button>
 
                   <button
                     onClick={() => setActiveTab("attendance")}
-                    className="p-3 rounded-xl bg-slate-900/80 hover:bg-emerald-600/30 border border-slate-800 hover:border-emerald-500/50 text-left transition-all group cursor-pointer"
+                    className="p-3 rounded-xl bg-black/50 hover:bg-white hover:text-black border border-white/15 text-left transition-all group cursor-pointer"
                   >
-                    <Fingerprint className="h-4 w-4 text-emerald-400 group-hover:text-white mb-1.5 transition-colors" />
-                    <div className="text-xs font-bold text-slate-200 group-hover:text-white">Biometric Shift</div>
-                    <div className="text-[10px] text-slate-400">{todayAttendance ? "Logged today" : "Pending clock-in"}</div>
+                    <Fingerprint className="h-4 w-4 text-white group-hover:text-black mb-1.5 transition-colors" />
+                    <div className="text-xs font-bold text-white group-hover:text-black">Biometric Shift</div>
+                    <div className="text-[10px] text-white/60 group-hover:text-black/70">{todayAttendance ? "Logged today" : "Pending clock-in"}</div>
                   </button>
 
                   <button
                     onClick={() => setActiveTab("campaigns")}
-                    className="p-3 rounded-xl bg-slate-900/80 hover:bg-cyan-600/30 border border-slate-800 hover:border-cyan-500/50 text-left transition-all group cursor-pointer"
+                    className="p-3 rounded-xl bg-black/50 hover:bg-white hover:text-black border border-white/15 text-left transition-all group cursor-pointer"
                   >
-                    <Mail className="h-4 w-4 text-cyan-400 group-hover:text-white mb-1.5 transition-colors" />
-                    <div className="text-xs font-bold text-slate-200 group-hover:text-white">Campaigns</div>
-                    <div className="text-[10px] text-slate-400">Promotions &amp; Outreach</div>
+                    <Mail className="h-4 w-4 text-white group-hover:text-black mb-1.5 transition-colors" />
+                    <div className="text-xs font-bold text-white group-hover:text-black">Campaigns</div>
+                    <div className="text-[10px] text-white/60 group-hover:text-black/70">Promotions &amp; Outreach</div>
                   </button>
 
                   <button
                     onClick={() => setActiveTab("payouts")}
-                    className="p-3 rounded-xl bg-slate-900/80 hover:bg-amber-600/30 border border-slate-800 hover:border-amber-500/50 text-left transition-all group cursor-pointer"
+                    className="p-3 rounded-xl bg-black/50 hover:bg-white hover:text-black border border-white/15 text-left transition-all group cursor-pointer"
                   >
-                    <CreditCard className="h-4 w-4 text-amber-400 group-hover:text-white mb-1.5 transition-colors" />
-                    <div className="text-xs font-bold text-slate-200 group-hover:text-white">Payouts</div>
-                    <div className="text-[10px] text-slate-400">Claims &amp; Salary Slip</div>
+                    <CreditCard className="h-4 w-4 text-white group-hover:text-black mb-1.5 transition-colors" />
+                    <div className="text-xs font-bold text-white group-hover:text-black">Payouts</div>
+                    <div className="text-[10px] text-white/60 group-hover:text-black/70">Claims &amp; Salary Slip</div>
                   </button>
 
                   <button
                     onClick={() => setActiveTab("refer")}
-                    className="p-3 rounded-xl bg-slate-900/80 hover:bg-rose-600/30 border border-slate-800 hover:border-rose-500/50 text-left transition-all group cursor-pointer"
+                    className="p-3 rounded-xl bg-black/50 hover:bg-white hover:text-black border border-white/15 text-left transition-all group cursor-pointer"
                   >
-                    <Coins className="h-4 w-4 text-rose-400 group-hover:text-white mb-1.5 transition-colors" />
-                    <div className="text-xs font-bold text-slate-200 group-hover:text-white">Refer &amp; Earn</div>
-                    <div className="text-[10px] text-slate-400">Live Commission</div>
+                    <Coins className="h-4 w-4 text-white group-hover:text-black mb-1.5 transition-colors" />
+                    <div className="text-xs font-bold text-white group-hover:text-black">Refer &amp; Earn</div>
+                    <div className="text-[10px] text-white/60 group-hover:text-black/70">Live Commission</div>
                   </button>
                 </div>
-              </div>
+              </motion.div>
 
-              {/* Stats Row - High-Density Glassmorphism Cards */}
+              {/* Stats Row - Pure Black Glassmorphism Cards */}
               <motion.div variants={staggerContainer} initial="initial" animate="animate" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {[
-                  { label: "Pending Sprint Tasks", value: pendingTasks.length, icon: <ClipboardList className="h-5 w-5 text-indigo-400" />, change: `${tasks.length} total`, color: "indigo" },
-                  { label: "Present Workdays", value: attendanceLogs.length, icon: <Fingerprint className="h-5 w-5 text-emerald-400" />, change: "100% attendance", color: "emerald" },
-                  { label: "Upcoming Meetings", value: meetings.filter(m => new Date(m.scheduled_at) >= new Date()).length, icon: <Video className="h-5 w-5 text-purple-400" />, change: "Sync scheduled", color: "purple" },
-                  { label: "Leave Requests", value: leaves.length, icon: <CalendarX2 className="h-5 w-5 text-amber-400" />, change: "View status", color: "amber" },
+                  { label: "Pending Sprint Tasks", value: pendingTasks.length, icon: <ClipboardList className="h-5 w-5 text-white" />, change: `${tasks.length} total` },
+                  { label: "Present Workdays", value: attendanceLogs.length, icon: <Fingerprint className="h-5 w-5 text-white" />, change: "100% attendance" },
+                  { label: "Upcoming Meetings", value: meetings.filter(m => new Date(m.scheduled_at) >= new Date()).length, icon: <Video className="h-5 w-5 text-white" />, change: "Sync scheduled" },
+                  { label: "Leave Requests", value: leaves.length, icon: <CalendarX2 className="h-5 w-5 text-white" />, change: "View status" },
                 ].map((s, i) => (
-                  <motion.div variants={itemVariants} key={i} className="group p-5 rounded-3xl bg-[#0E131F]/90 border border-slate-800/80 backdrop-blur-xl shadow-xl hover:border-slate-700 transition-all duration-300 relative overflow-hidden">
+                  <motion.div variants={itemVariants} whileHover={{ y: -3 }} key={i} className="group p-5 rounded-3xl bg-white/[0.04] border border-white/15 backdrop-blur-2xl shadow-xl hover:border-white/35 transition-all duration-300 relative overflow-hidden">
                     <div className="flex items-center justify-between mb-3">
-                      <div className="p-2.5 rounded-2xl bg-slate-900/90 border border-slate-700/80">{s.icon}</div>
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{s.change}</span>
+                      <div className="p-2.5 rounded-2xl bg-black/60 border border-white/15">{s.icon}</div>
+                      <span className="text-[10px] font-bold text-white/60 uppercase tracking-wider">{s.change}</span>
                     </div>
                     <div className="text-3xl font-black text-white mb-1">{s.value}</div>
-                    <div className="text-[11px] text-slate-400 font-semibold">{s.label}</div>
+                    <div className="text-[11px] text-white/75 font-semibold">{s.label}</div>
                   </motion.div>
                 ))}
               </motion.div>
+
+              {/* Executive Graphical Telemetry Row */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.1 }}
+                  className="rounded-3xl bg-white/[0.04] border border-white/15 backdrop-blur-2xl p-5 shadow-xl"
+                >
+                  <div className="flex items-center justify-between mb-3">
+                    <div>
+                      <h3 className="text-xs font-extrabold uppercase tracking-wider text-white flex items-center gap-2">
+                        <BarChart3 className="h-4 w-4 text-white" />
+                        Executive Operations Telemetry
+                      </h3>
+                      <p className="text-[11px] text-white/60 mt-0.5">Live counts across Tasks, Mentees, Attendance &amp; Meetings</p>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full bg-white text-black text-[10px] font-black uppercase">Live</span>
+                  </div>
+                  <div className="h-52 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={[
+                          { metric: "Tasks", count: tasks.length },
+                          { metric: "Pending", count: pendingTasks.length },
+                          { metric: "Mentees", count: myInterns.length },
+                          { metric: "Workdays", count: attendanceLogs.length },
+                          { metric: "Meetings", count: meetings.length },
+                          { metric: "Leaves", count: leaves.length },
+                        ]}
+                      >
+                        <XAxis dataKey="metric" stroke="#a3a3a3" fontSize={11} />
+                        <YAxis stroke="#a3a3a3" fontSize={11} allowDecimals={false} />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: "#000000",
+                            borderColor: "rgba(255,255,255,0.25)",
+                            borderRadius: "10px",
+                            color: "#ffffff",
+                            fontSize: "12px",
+                          }}
+                        />
+                        <Bar dataKey="count" fill="#ffffff" radius={[6, 6, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </motion.div>
+
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.15 }}
+                  className="rounded-3xl bg-white/[0.04] border border-white/15 backdrop-blur-2xl p-5 shadow-xl"
+                >
+                  <div className="flex items-center justify-between mb-3">
+                    <div>
+                      <h3 className="text-xs font-extrabold uppercase tracking-wider text-white flex items-center gap-2">
+                        <TrendingUp className="h-4 w-4 text-white" />
+                        Weekly Velocity &amp; Shift Momentum
+                      </h3>
+                      <p className="text-[11px] text-white/60 mt-0.5">Workday consistency &amp; mentorship sprint activity</p>
+                    </div>
+                    <span className="text-xs font-black text-white">{progress}% Velocity</span>
+                  </div>
+                  <div className="h-52 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart
+                        data={[
+                          { day: "Mon", score: Math.min(100, 45 + attendanceLogs.length * 3) },
+                          { day: "Tue", score: Math.min(100, 52 + attendanceLogs.length * 3) },
+                          { day: "Wed", score: Math.min(100, 60 + myInterns.length * 4) },
+                          { day: "Thu", score: Math.min(100, 68 + myInterns.length * 4) },
+                          { day: "Fri", score: Math.min(100, 74 + progress * 0.25) },
+                          { day: "Sat", score: Math.max(progress, Math.min(100, 80 + attendanceLogs.length)) },
+                        ]}
+                      >
+                        <defs>
+                          <linearGradient id="whiteVelocityGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#ffffff" stopOpacity={0.38} />
+                            <stop offset="95%" stopColor="#ffffff" stopOpacity={0.02} />
+                          </linearGradient>
+                        </defs>
+                        <XAxis dataKey="day" stroke="#a3a3a3" fontSize={11} />
+                        <YAxis domain={[0, 100]} stroke="#a3a3a3" fontSize={11} />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: "#000000",
+                            borderColor: "rgba(255,255,255,0.25)",
+                            borderRadius: "10px",
+                            color: "#ffffff",
+                            fontSize: "12px",
+                          }}
+                        />
+                        <Area type="monotone" dataKey="score" stroke="#ffffff" strokeWidth={2.5} fill="url(#whiteVelocityGrad)" />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                </motion.div>
+              </div>
               
               {/* Split Corporate Grid */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <motion.div variants={itemVariants} initial="initial" animate="animate" className="lg:col-span-1 space-y-6">
-                  <div className="bg-[#0E131F]/90 rounded-3xl border border-slate-800/80 shadow-xl backdrop-blur-xl p-5">
+                  <div className="bg-white/[0.04] rounded-3xl border border-white/15 shadow-xl backdrop-blur-2xl p-5">
                     <div className="flex items-center justify-between mb-4">
-                      <div className="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-2">
-                        <Calendar className="h-4 w-4 text-indigo-400" /> Corporate Calendar
+                      <div className="text-xs font-bold uppercase tracking-wider text-white flex items-center gap-2">
+                        <Calendar className="h-4 w-4 text-white" /> Corporate Calendar
                       </div>
                       <span className="text-[10px] font-bold text-indigo-300 bg-indigo-950/80 border border-indigo-500/30 px-2.5 py-0.5 rounded-full">
                         {holidaysQ.data?.length || 0} Holidays

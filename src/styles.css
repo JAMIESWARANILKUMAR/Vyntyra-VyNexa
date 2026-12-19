@@ -264,29 +264,41 @@
   }
 }
 
-/* Pure Black Glassmorphism Theme for Employee Dashboard */
+/* Pure Black Corporate Glassmorphism Theme for Employee Dashboard */
 .employee-glass-portal {
   background-color: #000000 !important;
   color: #ffffff !important;
+  -webkit-font-smoothing: antialiased;
 }
 
-.employee-glass-portal .bg-white,
-.employee-glass-portal .bg-slate-50,
-.employee-glass-portal .bg-slate-100,
+.employee-glass-portal .bg-white:not(button):not(a),
+.employee-glass-portal .bg-slate-50:not(button),
+.employee-glass-portal .bg-slate-100:not(button),
 .employee-glass-portal .bg-card,
 .employee-glass-portal .bg-popover {
-  background: rgba(255, 255, 255, 0.05) !important;
-  backdrop-filter: blur(22px) saturate(140%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(140%) !important;
-  border-color: rgba(255, 255, 255, 0.12) !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  backdrop-filter: blur(22px) saturate(130%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(130%) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
   color: #ffffff !important;
 }
 
-.employee-glass-portal .text-slate-900,
-.employee-glass-portal .text-slate-800,
-.employee-glass-portal .text-gray-900,
-.employee-glass-portal .text-gray-800,
-.employee-glass-portal .text-black {
+/* White buttons must always render crisp black text */
+.employee-glass-portal button.bg-white,
+.employee-glass-portal a.bg-white {
+  background-color: #ffffff !important;
+  color: #000000 !important;
+}
+.employee-glass-portal button.bg-white *,
+.employee-glass-portal a.bg-white * {
+  color: #000000 !important;
+}
+
+.employee-glass-portal .text-slate-900:not(.bg-white):not(.bg-white *),
+.employee-glass-portal .text-slate-800:not(.bg-white):not(.bg-white *),
+.employee-glass-portal .text-gray-900:not(.bg-white):not(.bg-white *),
+.employee-glass-portal .text-gray-800:not(.bg-white):not(.bg-white *),
+.employee-glass-portal .text-black:not(.bg-white):not(.bg-white *) {
   color: #ffffff !important;
 }
 
@@ -294,32 +306,34 @@
 .employee-glass-portal .text-slate-600,
 .employee-glass-portal .text-gray-700,
 .employee-glass-portal .text-gray-600 {
-  color: rgba(226, 232, 240, 0.9) !important;
+  color: rgba(255, 255, 255, 0.88) !important;
 }
 
 .employee-glass-portal .text-slate-500,
+.employee-glass-portal .text-slate-400,
 .employee-glass-portal .text-gray-500 {
-  color: rgba(203, 213, 225, 0.78) !important;
+  color: rgba(255, 255, 255, 0.68) !important;
 }
 
 .employee-glass-portal .border-slate-200,
 .employee-glass-portal .border-slate-300,
 .employee-glass-portal .border-slate-100,
+.employee-glass-portal .border-slate-800,
 .employee-glass-portal .border-gray-200 {
-  border-color: rgba(255, 255, 255, 0.12) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
 }
 
 .employee-glass-portal input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 .employee-glass-portal textarea,
 .employee-glass-portal select {
-  background-color: rgba(0, 0, 0, 0.55) !important;
+  background-color: rgba(10, 10, 10, 0.85) !important;
   color: #ffffff !important;
-  border-color: rgba(255, 255, 255, 0.18) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
 }
 
 .employee-glass-portal input::placeholder,
 .employee-glass-portal textarea::placeholder {
-  color: rgba(148, 163, 184, 0.7) !important;
+  color: rgba(255, 255, 255, 0.45) !important;
 }
 
 
