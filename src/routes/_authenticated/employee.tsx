@@ -1838,6 +1838,92 @@ function EmployeeDashboard() {
                 ))}
               </motion.div>
 
+              {/* Animated Executive Workflow Flowchart */}
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.08 }}
+                className="rounded-3xl border border-white/15 bg-white/[0.04] backdrop-blur-2xl p-5 shadow-xl"
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-white flex items-center gap-2">
+                      <Zap className="h-4 w-4 text-amber-400 animate-pulse" />
+                      Interactive Operations &amp; AI Audit Flowchart
+                    </h3>
+                    <p className="text-[11px] text-white/60 mt-0.5">
+                      Click any stage in the pipeline to jump straight to that command module
+                    </p>
+                  </div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                    ● Pipeline Active
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-stretch">
+                  {[
+                    {
+                      step: "01",
+                      title: "AI Resume Intake",
+                      desc: "Market benchmark & HR shortlist",
+                      tab: "resume_screener",
+                      accent: "text-cyan-400",
+                      metric: "ATS + Market",
+                    },
+                    {
+                      step: "02",
+                      title: "Mentorship & Tasks",
+                      desc: "Assign sprints & review PDFs",
+                      tab: "my_interns",
+                      accent: "text-indigo-400",
+                      metric: `${myInterns.length} Mentees`,
+                    },
+                    {
+                      step: "03",
+                      title: "80/20 Task Audit",
+                      desc: "AI vs Manual + 2-day resubmit",
+                      tab: "task_review",
+                      accent: "text-emerald-400",
+                      metric: "80% Human Rule",
+                    },
+                    {
+                      step: "04",
+                      title: "Corporate Mail Desk",
+                      desc: "Direct @vyntyra outreach",
+                      tab: "corporate_mail",
+                      accent: "text-amber-400",
+                      metric: "Resend Live",
+                    },
+                  ].map((node, idx) => (
+                    <motion.button
+                      key={node.step}
+                      type="button"
+                      whileHover={{ y: -4, scale: 1.015 }}
+                      whileTap={{ scale: 0.98 }}
+                      initial={{ opacity: 0, x: -10 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: 0.1 + idx * 0.08 }}
+                      onClick={() => setActiveTab(node.tab)}
+                      className="relative text-left rounded-2xl border border-white/15 bg-black/55 hover:border-white/40 p-4 transition-all cursor-pointer flex flex-col justify-between gap-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className={`text-[10px] font-black uppercase tracking-widest ${node.accent}`}>
+                          Stage {node.step}
+                        </span>
+                        <ChevronRight className="h-3.5 w-3.5 text-white/50" />
+                      </div>
+                      <div>
+                        <div className="text-sm font-extrabold text-white">{node.title}</div>
+                        <div className="text-[11px] text-white/65 mt-0.5">{node.desc}</div>
+                      </div>
+                      <div className={`text-[10px] font-bold font-mono ${node.accent} pt-1 border-t border-white/10`}>
+                        {node.metric}
+                      </div>
+                    </motion.button>
+                  ))}
+                </div>
+              </motion.div>
+
               {/* Executive Graphical Telemetry Row */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <motion.div
@@ -1953,7 +2039,7 @@ function EmployeeDashboard() {
                         {holidaysQ.data?.length || 0} Holidays
                       </span>
                     </div>
-                    <MonthlyCalendar events={[...schedules, ...meetings]} holidays={holidaysQ.data || []} />
+                    <MonthlyCalendar events={[...schedules, ...meetings]} holidays={holidaysQ.data || []} variant="glass" />
                   </div>
                 </motion.div>
 

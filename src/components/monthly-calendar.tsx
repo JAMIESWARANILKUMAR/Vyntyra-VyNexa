@@ -27,6 +27,7 @@ export interface CalendarHoliday {
 interface MonthlyCalendarProps {
   events?: CalendarEvent[];
   holidays?: CalendarHoliday[];
+  variant?: "light" | "glass";
 }
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -35,7 +36,8 @@ const MONTHS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-export function MonthlyCalendar({ events = [], holidays = [] }: MonthlyCalendarProps) {
+export function MonthlyCalendar({ events = [], holidays = [], variant = "light" }: MonthlyCalendarProps) {
+  const isGlass = variant === "glass";
   const today = new Date();
   const [current, setCurrent] = useState({ year: today.getFullYear(), month: today.getMonth() });
   const [selected, setSelected] = useState<number | null>(today.getDate());
@@ -78,27 +80,27 @@ export function MonthlyCalendar({ events = [], holidays = [] }: MonthlyCalendarP
     day === today.getDate() && current.month === today.getMonth() && current.year === today.getFullYear();
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden text-slate-900">
+    <div className={`rounded-2xl border overflow-hidden ${isGlass ? "border-white/15 bg-black/60 backdrop-blur-2xl text-white shadow-2xl" : "border-slate-200 bg-white shadow-xs text-slate-900"}`}>
       {/* Header */}
-      <div className="px-5 py-3.5 flex items-center justify-between border-b border-slate-200 bg-slate-50/80">
+      <div className={`px-5 py-3.5 flex items-center justify-between border-b ${isGlass ? "border-white/15 bg-white/[0.06]" : "border-slate-200 bg-slate-50/80"}`}>
         <button 
           onClick={prev} 
-          className="p-1.5 rounded-lg hover:bg-slate-200/60 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer border border-transparent"
+          className={`p-1.5 rounded-lg transition-colors cursor-pointer border border-transparent ${isGlass ? "hover:bg-white/15 text-white/80 hover:text-white" : "hover:bg-slate-200/60 text-slate-600 hover:text-slate-900"}`}
           title="Previous Month"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
         <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-slate-900 text-white flex items-center justify-center">
-            <CalendarIcon className="h-4 w-4 text-white" />
+          <div className={`p-1.5 rounded-lg flex items-center justify-center ${isGlass ? "bg-white text-black" : "bg-slate-900 text-white"}`}>
+            <CalendarIcon className={`h-4 w-4 ${isGlass ? "text-black" : "text-white"}`} />
           </div>
-          <h3 className="font-extrabold text-sm tracking-tight text-slate-900">
+          <h3 className={`font-extrabold text-sm tracking-tight ${isGlass ? "text-white" : "text-slate-900"}`}>
             {MONTHS[current.month]} {current.year}
           </h3>
         </div>
         <button 
           onClick={next} 
-          className="p-1.5 rounded-lg hover:bg-slate-200/60 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer border border-transparent"
+          className={`p-1.5 rounded-lg transition-colors cursor-pointer border border-transparent ${isGlass ? "hover:bg-white/15 text-white/80 hover:text-white" : "hover:bg-slate-200/60 text-slate-600 hover:text-slate-900"}`}
           title="Next Month"
         >
           <ChevronRight className="h-4 w-4" />
@@ -106,16 +108,16 @@ export function MonthlyCalendar({ events = [], holidays = [] }: MonthlyCalendarP
       </div>
 
       {/* Day Labels */}
-      <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/40">
+      <div className={`grid grid-cols-7 border-b ${isGlass ? "border-white/10 bg-white/[0.03]" : "border-slate-200 bg-slate-50/40"}`}>
         {DAYS.map((d, i) => (
-          <div key={d} className={`py-2 text-center text-[10px] font-black uppercase tracking-wider ${i === 0 ? "text-slate-900 font-black" : "text-slate-600"}`}>
+          <div key={d} className={`py-2 text-center text-[10px] font-black uppercase tracking-wider ${isGlass ? (i === 0 ? "text-white font-black" : "text-white/60") : (i === 0 ? "text-slate-900 font-black" : "text-slate-600")}`}>
             {d}
           </div>
         ))}
       </div>
 
       {/* Grid */}
-      <div className="grid grid-cols-7 divide-x divide-y divide-slate-100 border-b border-slate-200">
+      <div className={`grid grid-cols-7 divide-x divide-y border-b ${isGlass ? "divide-white/10 border-white/10" : "divide-slate-100 border-slate-200"}`}>
         {cells.map((cell, i) => {
           const dayEvents = cell.cur ? eventsForDay(cell.day) : [];
           const dayHolidays = cell.cur ? holidaysForDay(cell.day) : [];
@@ -128,16 +130,18 @@ export function MonthlyCalendar({ events = [], holidays = [] }: MonthlyCalendarP
               key={i}
               onClick={() => cell.cur && setSelected(cell.day)}
               className={`relative py-2.5 text-sm text-center transition-all min-h-[50px] ${
-                !cell.cur ? "text-slate-300 pointer-events-none" : "cursor-pointer hover:bg-slate-100/70"
-              } ${isSelected ? "bg-slate-100/80" : ""}`}
+                !cell.cur
+                  ? (isGlass ? "text-white/20 pointer-events-none" : "text-slate-300 pointer-events-none")
+                  : (isGlass ? "cursor-pointer text-white hover:bg-white/10" : "cursor-pointer hover:bg-slate-100/70")
+              } ${isSelected ? (isGlass ? "bg-white/10" : "bg-slate-100/80") : ""}`}
             >
               <span className={`inline-flex h-7 w-7 items-center justify-center rounded-xl text-xs transition-all ${
                 isToday(cell.day) && cell.cur
-                  ? "bg-slate-900 text-white font-black shadow-xs"
+                  ? (isGlass ? "bg-white text-black font-black shadow-md" : "bg-slate-900 text-white font-black shadow-xs")
                   : hasHolidays && cell.cur
-                  ? "bg-slate-800 text-white font-bold"
+                  ? (isGlass ? "bg-amber-400/25 text-amber-200 border border-amber-400/40 font-bold" : "bg-slate-800 text-white font-bold")
                   : isSelected
-                  ? "font-extrabold text-slate-900 ring-2 ring-slate-900 bg-white"
+                  ? (isGlass ? "font-extrabold text-white ring-2 ring-white/70 bg-white/15" : "font-extrabold text-slate-900 ring-2 ring-slate-900 bg-white")
                   : cell.cur
                   ? "font-bold text-slate-800 hover:text-slate-900"
                   : "text-slate-300"

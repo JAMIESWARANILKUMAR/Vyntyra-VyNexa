@@ -264,14 +264,14 @@
   }
 }
 
-/* Pure Black Corporate Glassmorphism Theme for Employee Dashboard */
+/* Pure Black Liquid Obsidian Glassmorphism Theme for Employee Dashboard */
 .employee-glass-portal {
   background-color: #000000 !important;
   color: #ffffff !important;
   -webkit-font-smoothing: antialiased;
 }
 
-/* Convert all light or colored card/panel surfaces into unified frosted black glass */
+/* Liquid Obsidian Glass cards with specular top-edge sheen */
 .employee-glass-portal .bg-white:not(button):not(a):not(img),
 .employee-glass-portal .bg-slate-50:not(button),
 .employee-glass-portal .bg-slate-100:not(button),
@@ -289,11 +289,12 @@
 .employee-glass-portal [class*="from-indigo-"],
 .employee-glass-portal [class*="from-purple-"],
 .employee-glass-portal [class*="from-emerald-"] {
-  background: rgba(255, 255, 255, 0.045) !important;
-  background-image: none !important;
-  backdrop-filter: blur(24px) saturate(140%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(140%) !important;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%) !important;
+  backdrop-filter: blur(26px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(150%) !important;
   border-color: rgba(255, 255, 255, 0.14) !important;
+  border-top-color: rgba(255, 255, 255, 0.24) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 18px 44px rgba(0, 0, 0, 0.85) !important;
 }
 
 /* White buttons -> Crisp White background + Black text */
@@ -310,6 +311,7 @@
   background-image: none !important;
   color: #000000 !important;
   border-color: #ffffff !important;
+  box-shadow: 0 6px 20px rgba(255, 255, 255, 0.15) !important;
 }
 .employee-glass-portal button.bg-white *,
 .employee-glass-portal a.bg-white *,
@@ -327,10 +329,10 @@
 .employee-glass-portal button[class*="bg-slate-9"],
 .employee-glass-portal button[class*="bg-rose-"],
 .employee-glass-portal button[class*="bg-white/"] {
-  background: rgba(255, 255, 255, 0.08) !important;
+  background: rgba(255, 255, 255, 0.09) !important;
   backdrop-filter: blur(16px) !important;
   color: #ffffff !important;
-  border-color: rgba(255, 255, 255, 0.22) !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
 }
 .employee-glass-portal button[class*="bg-black"] *,
 .employee-glass-portal button[class*="bg-slate-9"] *,
@@ -351,13 +353,13 @@
 .employee-glass-portal .text-slate-600,
 .employee-glass-portal .text-gray-700,
 .employee-glass-portal .text-gray-600 {
-  color: rgba(255, 255, 255, 0.88) !important;
+  color: rgba(255, 255, 255, 0.9) !important;
 }
 
 .employee-glass-portal .text-slate-500,
 .employee-glass-portal .text-slate-400,
 .employee-glass-portal .text-gray-500 {
-  color: rgba(255, 255, 255, 0.68) !important;
+  color: rgba(255, 255, 255, 0.72) !important;
 }
 
 .employee-glass-portal .border-slate-200,
@@ -371,14 +373,19 @@
 .employee-glass-portal input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 .employee-glass-portal textarea,
 .employee-glass-portal select {
-  background-color: rgba(10, 10, 10, 0.85) !important;
+  background-color: rgba(12, 12, 14, 0.9) !important;
   color: #ffffff !important;
-  border-color: rgba(255, 255, 255, 0.2) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+}
+
+.employee-glass-portal select option {
+  background-color: #09090b !important;
+  color: #ffffff !important;
 }
 
 .employee-glass-portal input::placeholder,
 .employee-glass-portal textarea::placeholder {
-  color: rgba(255, 255, 255, 0.45) !important;
+  color: rgba(255, 255, 255, 0.5) !important;
 }
 
 
