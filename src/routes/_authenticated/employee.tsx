@@ -1404,136 +1404,195 @@ function EmployeeDashboard() {
         <div className="absolute inset-0 bg-[radial-gradient(#ffffff12_1px,transparent_1px)] [background-size:28px_28px] opacity-25" />
       </div>
 
-      {/* Corporate Executive Top Header (Logo + Hamburger Drawer Toggle Only) */}
-      <header className={`sticky top-0 z-40 transition-all duration-300 relative ${scrolled ? "bg-black/85 backdrop-blur-2xl border-b border-white/15 shadow-2xl shadow-black" : "bg-black/70 backdrop-blur-2xl border-b border-white/10"}`}>
-        <div className="w-full max-w-[1800px] mx-auto px-3 sm:px-8 h-16 flex items-center justify-between gap-2 overflow-hidden">
+      {/* Floating 2026 Obsidian Command Navbar */}
+      <header className="sticky top-0 z-40 px-3 sm:px-6 pt-3">
+        <div
+          className={`w-full max-w-[1800px] mx-auto px-3 sm:px-5 h-16 rounded-2xl flex items-center justify-between gap-2 transition-all duration-300 border ${
+            scrolled
+              ? "bg-[#09090d]/90 backdrop-blur-2xl border-white/[0.14] shadow-[0_20px_50px_-15px_rgba(0,0,0,0.95)]"
+              : "bg-[#0b0b0f]/75 backdrop-blur-2xl border-white/[0.09] shadow-[0_12px_36px_-12px_rgba(0,0,0,0.85)]"
+          }`}
+        >
+          {/* Left: Official Vyntyra Branding */}
           <div className="flex items-center gap-3 min-w-0 shrink">
-            <img
-              src="/icon-512.png"
-              alt="Vyntyra Consultancy Services"
-              className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-white p-1 object-contain shadow-lg border border-white/30 shrink-0"
-            />
+            <motion.div
+              whileHover={{ rotate: 4, scale: 1.05 }}
+              transition={{ type: "spring", stiffness: 400, damping: 20 }}
+              className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-white p-1 shadow-[0_0_24px_rgba(255,255,255,0.18)] border border-white/40 flex items-center justify-center shrink-0"
+            >
+              <img
+                src="/icon-512.png"
+                alt="Vyntyra Consultancy Services"
+                className="h-full w-full object-contain"
+              />
+            </motion.div>
             <div className="hidden sm:flex flex-col min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-xs sm:text-sm font-extrabold text-white tracking-tight leading-tight truncate">Vyntyra Consultancy Services</span>
-                <span className="bg-white text-black text-[8px] sm:text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0">
+                <span className="text-xs sm:text-sm font-black text-white tracking-tight leading-tight truncate">
+                  Vyntyra Consultancy Services
+                </span>
+                <span className="inline-flex items-center gap-1 bg-white text-black text-[8px] sm:text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   Executive
                 </span>
               </div>
-              <span className="hidden md:block text-[10px] text-white/60 font-medium truncate">Employee &amp; Mentorship Command Portal</span>
+              <span className="hidden md:block text-[10px] text-zinc-400 font-medium truncate">
+                Employee &amp; Mentorship Command Portal
+              </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-            {/* Quick Shift Biometric Status Badge (Desktop) */}
-            <div className="hidden lg:flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-900/90 border border-slate-700/80 text-xs shadow-inner">
+          {/* Right: Shift Capsule + Profile Pill + Sign Out + Animated Hamburger */}
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            {/* Minimal Biometric Shift Capsule */}
+            <div className="hidden lg:flex items-center gap-2 pl-3 pr-1.5 py-1 rounded-full bg-black/50 border border-white/[0.1] text-xs">
               <span className="relative flex h-2 w-2">
-                <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${todayAttendance?.clock_out_time ? 'bg-amber-400' : todayAttendance ? 'bg-emerald-400' : 'bg-slate-400'}`}></span>
-                <span className={`relative inline-flex rounded-full h-2 w-2 ${todayAttendance?.clock_out_time ? 'bg-amber-500' : todayAttendance ? 'bg-emerald-500' : 'bg-slate-500'}`}></span>
+                <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${todayAttendance?.clock_out_time ? "bg-amber-400" : todayAttendance ? "bg-emerald-400" : "bg-zinc-500"}`} />
+                <span className={`relative inline-flex rounded-full h-2 w-2 ${todayAttendance?.clock_out_time ? "bg-amber-400" : todayAttendance ? "bg-emerald-400" : "bg-zinc-400"}`} />
               </span>
-              <span className="text-[11px] font-semibold text-slate-300">
+              <span className="text-[11px] font-semibold text-zinc-200">
                 {todayAttendance?.clock_out_time ? "Shift Ended" : todayAttendance ? "On Shift" : "Clocked Out"}
               </span>
               {!todayAttendance ? (
                 <button
                   onClick={handleClockIn}
-                  className="ml-1 text-[10px] bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold px-2.5 py-0.5 rounded-full transition-all shadow-md flex items-center gap-1 cursor-pointer"
+                  className="text-[10px] bg-white hover:bg-zinc-200 text-black font-black px-2.5 py-1 rounded-full transition-all flex items-center gap-1 cursor-pointer"
                 >
-                  <Fingerprint className="h-3 w-3" /> Fingerprint In
+                  <Fingerprint className="h-3 w-3 text-black" /> Clock In
                 </button>
               ) : !todayAttendance.clock_out_time ? (
                 <button
                   onClick={handleClockOut}
-                  className="ml-1 text-[10px] bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white font-bold px-2.5 py-0.5 rounded-full transition-all shadow-md flex items-center gap-1 cursor-pointer"
+                  className="text-[10px] bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold px-2.5 py-1 rounded-full transition-all flex items-center gap-1 cursor-pointer"
                 >
-                  <Fingerprint className="h-3 w-3" /> Fingerprint Out
+                  <Fingerprint className="h-3 w-3" /> Clock Out
                 </button>
               ) : null}
             </div>
 
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
-              <div className="hidden sm:flex flex-col text-right">
-                <span className="text-xs font-bold text-white max-w-[120px] truncate">{displayName}</span>
-                <span className="text-[10px] text-slate-400 font-mono max-w-[120px] truncate">{email}</span>
+            {/* Unified Profile Pill */}
+            <div className="flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-full bg-black/50 border border-white/[0.1]">
+              <ProfileAvatar
+                url={profile?.avatar_url}
+                name={displayName}
+                className="h-7 w-7 sm:h-8 sm:w-8 ring-1 ring-indigo-400/50 shrink-0"
+              />
+              <div className="hidden sm:flex flex-col text-left leading-tight">
+                <span className="text-[11px] font-bold text-white max-w-[115px] truncate">{displayName}</span>
+                <span className="text-[9px] text-zinc-400 font-mono max-w-[115px] truncate">
+                  {profile?.intern_id || "EXECUTIVE"}
+                </span>
               </div>
-              <ProfileAvatar url={profile?.avatar_url} name={displayName} className="h-8 w-8 sm:h-9 sm:w-9 ring-2 ring-indigo-500/40 shadow-sm shrink-0" />
-              <Button
-                variant="outline"
-                size="sm"
+              <button
+                type="button"
                 onClick={() => setProfileModalOpen(true)}
-                className="h-8 px-2 sm:px-2.5 text-xs font-bold rounded-xl border-slate-700 bg-zinc-900/90 text-slate-200 hover:bg-slate-800 hover:text-white gap-1 shadow-2xs shrink-0 cursor-pointer"
-                title="Edit Details"
+                className="h-7 w-7 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                title="Profile Settings"
               >
-                <User className="h-3.5 w-3.5 text-indigo-400" />
-                <span className="hidden sm:inline">Settings</span>
-              </Button>
+                <User className="h-3.5 w-3.5" />
+              </button>
             </div>
-            
-            <Button
-              variant="ghost"
-              size="sm"
+
+            {/* Sign Out Pill */}
+            <button
+              type="button"
               onClick={handleSignOut}
-              className="h-8 px-2 sm:px-3 text-rose-400 hover:text-rose-300 bg-rose-950/30 hover:bg-rose-950/50 border border-rose-500/30 rounded-xl transition-colors text-xs font-bold shrink-0 flex items-center gap-1 cursor-pointer"
+              className="h-9 px-3 rounded-full bg-zinc-900/90 hover:bg-rose-500/15 border border-white/[0.1] hover:border-rose-400/40 text-zinc-200 hover:text-rose-200 transition-all text-xs font-bold shrink-0 flex items-center gap-1.5 cursor-pointer"
               title="Sign Out"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Sign Out</span>
-            </Button>
+            </button>
 
-            {/* ── HAMBURGER MENU BUTTON (WHITE PILL / BLACK TEXT) ── */}
-            <button
+            {/* Animated Morphing Hamburger Toggle */}
+            <motion.button
               type="button"
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.94 }}
               onClick={() => setMobileMenuOpen((v) => !v)}
-              className="h-9 px-3.5 rounded-xl bg-white hover:bg-neutral-200 text-black border border-white shadow-lg flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer shrink-0"
+              className="h-9 px-3.5 rounded-full bg-white hover:bg-zinc-200 text-black border border-white shadow-[0_0_24px_rgba(255,255,255,0.2)] flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
               aria-label="Toggle Employee Navigation Menu"
               title="Toggle Executive Operations Directory"
             >
-              <Menu className="h-4 w-4 text-black stroke-[2.5]" />
-              <span className="text-xs font-black tracking-wider uppercase hidden sm:inline text-black">Menu</span>
-            </button>
+              <span className="relative flex flex-col justify-center items-center w-4 h-4 gap-[3px]">
+                <motion.span
+                  animate={mobileMenuOpen ? { rotate: 45, y: 4.5 } : { rotate: 0, y: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="block w-4 h-[2px] bg-black rounded-full origin-center"
+                />
+                <motion.span
+                  animate={mobileMenuOpen ? { opacity: 0, scaleX: 0 } : { opacity: 1, scaleX: 1 }}
+                  transition={{ duration: 0.15 }}
+                  className="block w-3 h-[2px] bg-black rounded-full self-end"
+                />
+                <motion.span
+                  animate={mobileMenuOpen ? { rotate: -45, y: -4.5 } : { rotate: 0, y: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="block w-4 h-[2px] bg-black rounded-full origin-center"
+                />
+              </span>
+              <span className="text-[11px] font-black tracking-widest uppercase hidden sm:inline text-black">
+                {mobileMenuOpen ? "Close" : "Menu"}
+              </span>
+            </motion.button>
           </div>
         </div>
       </header>
 
-      {/* ── EMPLOYEE MOBILE SLIDE-IN NAVIGATION DRAWER ── */}
+      {/* ── ANIMATED COMMAND SLIDE-IN NAVIGATION DRAWER ── */}
+      <AnimatePresence>
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-[100] flex justify-end">
           {/* Backdrop Overlay */}
-          <div 
-            className="fixed inset-0 bg-black/80 backdrop-blur-md transition-opacity duration-300 animate-in fade-in"
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 bg-black/75 backdrop-blur-md"
             onClick={() => setMobileMenuOpen(false)}
           />
 
           {/* Slide-in Drawer Container */}
-          <div className="relative w-full max-w-sm sm:max-w-md bg-black/95 backdrop-blur-2xl border-l border-white/15 shadow-2xl h-full flex flex-col z-10 animate-in slide-in-from-right duration-300 text-white">
+          <motion.div
+            initial={{ x: "100%" }}
+            animate={{ x: 0 }}
+            exit={{ x: "100%" }}
+            transition={{ type: "spring", stiffness: 320, damping: 32 }}
+            className="relative w-full max-w-sm sm:max-w-md bg-[#09090d]/95 backdrop-blur-2xl border-l border-white/[0.12] shadow-[0_0_60px_rgba(0,0,0,0.9)] h-full flex flex-col z-10 text-white"
+          >
             
             {/* Drawer Header */}
-            <div className="p-4 sm:p-5 border-b border-white/15 bg-black/80 flex items-center justify-between shadow-md">
-              <div className="flex items-center gap-2.5">
-                <img
-                  src="/icon-512.png"
-                  alt="Vyntyra Consultancy Services"
-                  className="h-9 w-9 rounded-xl bg-white p-1 object-contain shadow-lg border border-white/30"
-                />
+            <div className="p-4 sm:p-5 border-b border-white/[0.09] bg-black/50 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="h-9 w-9 rounded-xl bg-white p-1 shadow-[0_0_18px_rgba(255,255,255,0.18)]">
+                  <img
+                    src="/icon-512.png"
+                    alt="Vyntyra Consultancy Services"
+                    className="h-full w-full object-contain"
+                  />
+                </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="font-bold text-sm text-white">Vyntyra Ops</h3>
+                    <h3 className="font-black text-sm text-white">Vyntyra Ops</h3>
                     <span className="bg-white text-black text-[8px] font-black px-1.5 py-0.5 rounded-full uppercase">
                       Executive
                     </span>
                   </div>
-                  <p className="text-[10px] text-white/60">Employee &amp; Mentorship Directory</p>
+                  <p className="text-[10px] text-zinc-400">Command Navigation Directory</p>
                 </div>
               </div>
 
-              <button
+              <motion.button
+                whileHover={{ rotate: 90 }}
+                whileTap={{ scale: 0.9 }}
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="h-8 w-8 rounded-full bg-slate-900 border border-slate-700 text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer"
+                className="h-8 w-8 rounded-full bg-zinc-900 border border-white/15 text-zinc-300 hover:text-white hover:bg-zinc-800 flex items-center justify-center transition-colors cursor-pointer"
                 aria-label="Close Navigation Menu"
               >
                 <X className="h-4 w-4" />
-              </button>
+              </motion.button>
             </div>
 
             {/* Employee Profile Card inside Drawer */}
@@ -1629,7 +1688,7 @@ function EmployeeDashboard() {
                             {tab.badge}
                           </span>
                         )}
-                        <ChevronRight className={`h-3.5 w-3.5 ${isActive ? "text-white" : "text-slate-500"}`} />
+                        <ChevronRight className={`h-3.5 w-3.5 ${isActive ? "text-black" : "text-zinc-500"}`} />
                       </div>
                     </button>
                   );
@@ -1638,25 +1697,26 @@ function EmployeeDashboard() {
             </div>
 
             {/* Drawer Footer */}
-            <div className="p-4 border-t border-zinc-800 bg-[#060912] space-y-3">
+            <div className="p-4 border-t border-white/[0.08] bg-[#060608] space-y-3">
               <Button
                 variant="ghost"
                 onClick={() => {
                   setMobileMenuOpen(false);
                   handleSignOut();
                 }}
-                className="w-full h-10 rounded-xl bg-rose-950/40 hover:bg-rose-900/60 border border-rose-500/40 text-rose-300 hover:text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer"
+                className="w-full h-10 rounded-xl bg-zinc-900 hover:bg-rose-500/15 border border-white/15 hover:border-rose-400/40 text-zinc-200 hover:text-rose-200 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
               >
-                <LogOut className="h-4 w-4 text-rose-400" />
+                <LogOut className="h-4 w-4" />
                 <span>Sign Out from Executive Portal</span>
               </Button>
-              <p className="text-center text-[10px] text-slate-500 font-medium">
+              <p className="text-center text-[10px] text-zinc-500 font-medium">
                 Vyntyra Ops · Project VyNexa Directorate
               </p>
             </div>
-          </div>
+          </motion.div>
         </div>
       )}
+      </AnimatePresence>
 
       {/* Marquee Notifications (Corporate broadcast ticker) */}
       {announcements.length > 0 && (
