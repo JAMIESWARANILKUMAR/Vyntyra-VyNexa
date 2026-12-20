@@ -497,9 +497,9 @@ Return strictly valid JSON:
 }`;
 
       const out = await generateAiJson<any>({
-        provider: gwConfig.hasOpenAi ? "openai" : "auto",
-        model: gwConfig.hasOpenAi ? "gpt-4o-mini" : "gemini-2.5-flash",
-        openRouterModel: "openai/gpt-4o-mini",
+        provider: gwConfig.hasSecondary ? "openrouter" : "auto",
+        model: "gemini-2.5-flash",
+        openRouterModel: "meta-llama/llama-3.3-70b-instruct",
         temperature: 0.15,
         systemInstruction:
           "You are a strict corporate QA auditor. Evaluate tasks strictly against the provided handbook and enforce the 80% Human / 20% AI authorship rule.",
