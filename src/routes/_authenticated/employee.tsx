@@ -260,7 +260,7 @@ function BankAdCard({
             </div>
 
             {/* Instruction Grid Panel */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 bg-slate-900/90 backdrop-blur-md p-4 rounded-2xl border border-slate-800">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 bg-zinc-900/90 backdrop-blur-md p-4 rounded-2xl border border-zinc-800">
               <div className="space-y-0.5">
                 <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Account Type</div>
                 <div className="text-xs font-bold text-white">{accountType}</div>
@@ -271,17 +271,17 @@ function BankAdCard({
                 <div className="text-xs font-bold text-emerald-400">{activeAd.feature}</div>
               </div>
 
-              <div className="space-y-0.5 border-t border-slate-800 pt-2">
+              <div className="space-y-0.5 border-t border-zinc-800 pt-2">
                 <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Official Helpline</div>
                 <div className="text-xs font-semibold text-slate-200">{bankSupport}</div>
               </div>
 
-              <div className="space-y-0.5 border-t border-slate-800 pt-2">
+              <div className="space-y-0.5 border-t border-zinc-800 pt-2">
                 <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Vyntyra Fin Desk Contact</div>
                 <div className="text-xs font-semibold text-indigo-300">{vyntyraManager}</div>
               </div>
 
-              <div className="space-y-0.5 md:col-span-2 border-t border-slate-800 pt-2 mt-0.5">
+              <div className="space-y-0.5 md:col-span-2 border-t border-zinc-800 pt-2 mt-0.5">
                 <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Available Branch Hubs</div>
                 <div className="text-xs text-slate-300 font-medium leading-relaxed">
                   {branches.join(", ")}
@@ -1426,7 +1426,7 @@ function EmployeeDashboard() {
 
           <div className="flex items-center gap-2 sm:gap-4 shrink-0">
             {/* Quick Shift Biometric Status Badge (Desktop) */}
-            <div className="hidden lg:flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/90 border border-slate-700/80 text-xs shadow-inner">
+            <div className="hidden lg:flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-900/90 border border-slate-700/80 text-xs shadow-inner">
               <span className="relative flex h-2 w-2">
                 <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${todayAttendance?.clock_out_time ? 'bg-amber-400' : todayAttendance ? 'bg-emerald-400' : 'bg-slate-400'}`}></span>
                 <span className={`relative inline-flex rounded-full h-2 w-2 ${todayAttendance?.clock_out_time ? 'bg-amber-500' : todayAttendance ? 'bg-emerald-500' : 'bg-slate-500'}`}></span>
@@ -1461,7 +1461,7 @@ function EmployeeDashboard() {
                 variant="outline"
                 size="sm"
                 onClick={() => setProfileModalOpen(true)}
-                className="h-8 px-2 sm:px-2.5 text-xs font-bold rounded-xl border-slate-700 bg-slate-900/90 text-slate-200 hover:bg-slate-800 hover:text-white gap-1 shadow-2xs shrink-0 cursor-pointer"
+                className="h-8 px-2 sm:px-2.5 text-xs font-bold rounded-xl border-slate-700 bg-zinc-900/90 text-slate-200 hover:bg-slate-800 hover:text-white gap-1 shadow-2xs shrink-0 cursor-pointer"
                 title="Edit Details"
               >
                 <User className="h-3.5 w-3.5 text-indigo-400" />
@@ -1537,7 +1537,7 @@ function EmployeeDashboard() {
             </div>
 
             {/* Employee Profile Card inside Drawer */}
-            <div className="p-4 bg-slate-900/90 border-b border-slate-800 space-y-3">
+            <div className="p-4 bg-zinc-900/90 border-b border-zinc-800 space-y-3">
               <div className="flex items-center gap-3">
                 <ProfileAvatar url={profile?.avatar_url} name={displayName} className="h-12 w-12 rounded-2xl ring-2 ring-indigo-500/40 shadow-md shrink-0" />
                 <div className="min-w-0 flex-1">
@@ -1552,7 +1552,7 @@ function EmployeeDashboard() {
               </div>
 
               {/* Shift Biometric Action */}
-              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800">
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-800">
                 {!todayAttendance ? (
                   <Button
                     size="sm"
@@ -1576,7 +1576,7 @@ function EmployeeDashboard() {
                     <Fingerprint className="h-3.5 w-3.5 text-rose-400" /> Clock Out
                   </Button>
                 ) : (
-                  <div className="px-2.5 py-2 rounded-xl bg-slate-900 text-center text-[10px] font-bold text-slate-400 border border-slate-800">
+                  <div className="px-2.5 py-2 rounded-xl bg-slate-900 text-center text-[10px] font-bold text-slate-400 border border-zinc-800">
                     ✓ Shift Ended
                   </div>
                 )}
@@ -1614,7 +1614,7 @@ function EmployeeDashboard() {
                       className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
                         isActive
                           ? "bg-white text-black shadow-lg border border-white"
-                          : "bg-slate-900/60 text-slate-300 border border-slate-800/80 hover:bg-slate-800 hover:text-white"
+                          : "bg-slate-900/60 text-slate-300 border border-white/[0.08] hover:bg-slate-800 hover:text-white"
                       }`}
                     >
                       <div className="flex items-center gap-2.5">
@@ -1638,7 +1638,7 @@ function EmployeeDashboard() {
             </div>
 
             {/* Drawer Footer */}
-            <div className="p-4 border-t border-slate-800 bg-[#060912] space-y-3">
+            <div className="p-4 border-t border-zinc-800 bg-[#060912] space-y-3">
               <Button
                 variant="ghost"
                 onClick={() => {
@@ -1660,7 +1660,7 @@ function EmployeeDashboard() {
 
       {/* Marquee Notifications (Corporate broadcast ticker) */}
       {announcements.length > 0 && (
-        <div className="bg-[#04060C] border-b border-slate-800/80 text-slate-300 text-[11px] uppercase tracking-wider py-2 overflow-hidden flex whitespace-nowrap relative z-10">
+        <div className="bg-[#060608] border-b border-white/[0.08] text-slate-300 text-[11px] uppercase tracking-wider py-2 overflow-hidden flex whitespace-nowrap relative z-10">
           <div className="animate-marquee flex gap-12 shrink-0 min-w-full px-6">
             {announcements.map((a: any) => (
               <span key={a.id} className="inline-flex items-center gap-2.5">
@@ -1965,8 +1965,8 @@ function EmployeeDashboard() {
                             fontSize: "12px",
                           }}
                         />
-                        <Bar dataKey="count" radius={[6, 6, 0, 0]}>
-                          {["#6366f1", "#f59e0b", "#06b6d4", "#10b981", "#a855f7", "#f43f5e"].map((col, idx) => (
+                        <Bar dataKey="count" radius={[8, 8, 0, 0]}>
+                          {["#818cf8", "#a5b4fc", "#22d3ee", "#34d399", "#6366f1", "#67e8f9"].map((col, idx) => (
                             <Cell key={idx} fill={col} />
                           ))}
                         </Bar>
@@ -2005,22 +2005,22 @@ function EmployeeDashboard() {
                       >
                         <defs>
                           <linearGradient id="whiteVelocityGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#10b981" stopOpacity={0.45} />
-                            <stop offset="95%" stopColor="#06b6d4" stopOpacity={0.03} />
+                            <stop offset="5%" stopColor="#818cf8" stopOpacity={0.42} />
+                            <stop offset="95%" stopColor="#22d3ee" stopOpacity={0.02} />
                           </linearGradient>
                         </defs>
-                        <XAxis dataKey="day" stroke="#a3a3a3" fontSize={11} />
-                        <YAxis domain={[0, 100]} stroke="#a3a3a3" fontSize={11} />
+                        <XAxis dataKey="day" stroke="#71717a" fontSize={11} />
+                        <YAxis domain={[0, 100]} stroke="#71717a" fontSize={11} />
                         <Tooltip
                           contentStyle={{
-                            backgroundColor: "#000000",
-                            borderColor: "rgba(255,255,255,0.25)",
+                            backgroundColor: "#09090b",
+                            borderColor: "rgba(255,255,255,0.16)",
                             borderRadius: "10px",
                             color: "#ffffff",
                             fontSize: "12px",
                           }}
                         />
-                        <Area type="monotone" dataKey="score" stroke="#10b981" strokeWidth={2.5} fill="url(#whiteVelocityGrad)" />
+                        <Area type="monotone" dataKey="score" stroke="#818cf8" strokeWidth={2.5} fill="url(#whiteVelocityGrad)" />
                       </AreaChart>
                     </ResponsiveContainer>
                   </div>
@@ -2044,8 +2044,8 @@ function EmployeeDashboard() {
                 </motion.div>
 
                 <motion.div variants={itemVariants} initial="initial" animate="animate" className="lg:col-span-2 space-y-6">
-                  <div className="bg-[#0E131F]/90 rounded-3xl border border-slate-800/80 shadow-xl backdrop-blur-xl p-6">
-                    <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-800">
+                  <div className="bg-[#0b0b0f] rounded-3xl border border-white/[0.08] shadow-xl backdrop-blur-xl p-6">
+                    <div className="flex items-center justify-between mb-4 pb-3 border-b border-zinc-800">
                       <div>
                         <h3 className="text-sm font-bold text-white uppercase tracking-wide flex items-center gap-2">
                           <Target className="h-4 w-4 text-indigo-400" /> Active Priority Tasks
@@ -2083,7 +2083,7 @@ function EmployeeDashboard() {
                   {/* Assigned Assets & Onboarding Grid */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Assigned Hardware & Credentials */}
-                    <div className="p-6 bg-[#0E131F]/90 border border-slate-800/80 rounded-3xl shadow-xl backdrop-blur-xl space-y-4">
+                    <div className="p-6 bg-[#0b0b0f] border border-white/[0.08] rounded-3xl shadow-xl backdrop-blur-xl space-y-4">
                       <div className="flex items-center justify-between">
                         <div className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
                           <Laptop className="h-4 w-4 text-indigo-400" /> Assigned Hardware
@@ -2091,7 +2091,7 @@ function EmployeeDashboard() {
                         <span className="text-[10px] bg-emerald-950/80 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full font-bold">Active</span>
                       </div>
                       <div className="space-y-2.5 text-xs">
-                        <div className="p-3 bg-slate-900/80 rounded-2xl border border-slate-800 flex items-center justify-between">
+                        <div className="p-3 bg-zinc-900/80 rounded-2xl border border-zinc-800 flex items-center justify-between">
                           <div className="flex items-center gap-2.5">
                             <Laptop className="h-4 w-4 text-slate-400" />
                             <div>
@@ -2101,7 +2101,7 @@ function EmployeeDashboard() {
                           </div>
                           <span className="text-[10px] text-slate-400 font-bold">Assigned</span>
                         </div>
-                        <div className="p-3 bg-slate-900/80 rounded-2xl border border-slate-800 flex items-center justify-between">
+                        <div className="p-3 bg-zinc-900/80 rounded-2xl border border-zinc-800 flex items-center justify-between">
                           <div className="flex items-center gap-2.5">
                             <Shield className="h-4 w-4 text-indigo-400" />
                             <div>
@@ -2115,7 +2115,7 @@ function EmployeeDashboard() {
                     </div>
 
                     {/* Onboarding Checklist */}
-                    <div className="p-6 bg-[#0E131F]/90 border border-slate-800/80 rounded-3xl shadow-xl backdrop-blur-xl space-y-4">
+                    <div className="p-6 bg-[#0b0b0f] border border-white/[0.08] rounded-3xl shadow-xl backdrop-blur-xl space-y-4">
                       <div className="flex items-center justify-between">
                         <div className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
                           <ShieldCheck className="h-4 w-4 text-emerald-400" /> Compliance &amp; Security
@@ -2141,7 +2141,7 @@ function EmployeeDashboard() {
               </div>
 
               {/* Partner Banking Ads Card Row */}
-              <div className="pt-4 border-t border-slate-800/80">
+              <div className="pt-4 border-t border-white/[0.08]">
                 <BankAdsSection />
               </div>
             </motion.div>
@@ -2150,7 +2150,7 @@ function EmployeeDashboard() {
           {/* ─── TASKS ─── */}
           {activeTab === "tasks" && (
             <motion.div key="tasks" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="w-full max-w-7xl mx-auto space-y-6">
-              <div className="bg-[#0E131F]/90 rounded-3xl border border-slate-800/80 p-6 shadow-xl backdrop-blur-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="bg-[#0b0b0f] rounded-3xl border border-white/[0.08] p-6 shadow-xl backdrop-blur-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
                     <ClipboardList className="h-5 w-5 text-indigo-400" /> Sprint Task Management
@@ -2172,7 +2172,7 @@ function EmployeeDashboard() {
 
               <motion.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-3">
                 {tasks.length === 0 ? (
-                  <div className="p-16 text-center text-slate-400 font-light bg-[#0E131F]/80 rounded-3xl border border-dashed border-slate-800 shadow-xl backdrop-blur-xl">
+                  <div className="p-16 text-center text-slate-400 font-light bg-[#0b0b0f] rounded-3xl border border-dashed border-zinc-800 shadow-xl backdrop-blur-xl">
                     <ClipboardList className="h-10 w-10 text-slate-500 mx-auto mb-3 opacity-60" />
                     <p className="text-sm font-semibold text-slate-300">No sprint tasks assigned.</p>
                     <p className="text-xs text-slate-400 mt-1">New tasks assigned by administrators or team leads will appear here.</p>
@@ -2184,7 +2184,7 @@ function EmployeeDashboard() {
                       <motion.div
                         variants={itemVariants}
                         key={task.id}
-                        className="p-5 bg-[#0E131F]/90 border border-slate-800/80 rounded-2xl shadow-xl backdrop-blur-xl hover:border-indigo-500/50 transition-all duration-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 group"
+                        className="p-5 bg-[#0b0b0f] border border-white/[0.08] rounded-2xl shadow-xl backdrop-blur-xl hover:border-indigo-500/50 transition-all duration-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 group"
                       >
                         <div className="space-y-1.5 flex-1 min-w-0">
                           <div className="flex items-center gap-2.5 flex-wrap">
@@ -2288,7 +2288,7 @@ function EmployeeDashboard() {
           {/* ─── ATTENDANCE ─── */}
           {activeTab === "attendance" && (
             <motion.div key="attendance" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="w-full max-w-7xl mx-auto space-y-6">
-              <div className="bg-[#0E131F]/90 rounded-3xl border border-slate-800/80 p-6 shadow-xl backdrop-blur-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="bg-[#0b0b0f] rounded-3xl border border-white/[0.08] p-6 shadow-xl backdrop-blur-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
                     <Fingerprint className="h-5 w-5 text-indigo-400" /> Biometric Time &amp; Attendance Desk
@@ -2305,7 +2305,7 @@ function EmployeeDashboard() {
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-1 space-y-6">
                   {/* Shift Clock Card */}
-                  <div className="p-6 border border-slate-800/80 rounded-3xl bg-gradient-to-b from-[#0F172A] to-[#0A0E1A] shadow-2xl backdrop-blur-xl text-center relative overflow-hidden">
+                  <div className="p-6 border border-white/[0.08] rounded-3xl bg-gradient-to-b from-[#0F172A] to-[#0A0E1A] shadow-2xl backdrop-blur-xl text-center relative overflow-hidden">
                     <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-indigo-500 via-purple-500 to-emerald-400" />
                     
                     <div className="inline-flex p-4 rounded-2xl bg-indigo-950/80 border border-indigo-500/30 text-indigo-400 mb-4 shadow-inner">
@@ -2348,12 +2348,12 @@ function EmployeeDashboard() {
                     )}
                     
                     {todayAttendance && (
-                      <div className="text-xs font-medium text-slate-400 space-y-2.5 mt-5 bg-slate-900/90 border border-slate-800 p-4 rounded-2xl shadow-inner">
+                      <div className="text-xs font-medium text-slate-400 space-y-2.5 mt-5 bg-zinc-900/90 border border-zinc-800 p-4 rounded-2xl shadow-inner">
                         <div className="flex justify-between items-center text-slate-400">
                           <span>Clock In Time:</span>
                           <span className="font-bold text-white font-mono">{todayAttendance.clock_in ? new Date(todayAttendance.clock_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "—"}</span>
                         </div>
-                        <div className="flex justify-between items-center text-slate-400 border-t border-slate-800 pt-2">
+                        <div className="flex justify-between items-center text-slate-400 border-t border-zinc-800 pt-2">
                           <span>Clock Out Time:</span>
                           <span className="font-bold text-white font-mono">{todayAttendance.clock_out ? new Date(todayAttendance.clock_out).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "In Progress"}</span>
                         </div>
@@ -2363,7 +2363,7 @@ function EmployeeDashboard() {
                 </div>
 
                 <div className="lg:col-span-2 space-y-4">
-                  <div className="bg-[#0E131F]/90 rounded-3xl shadow-xl border border-slate-800/80 backdrop-blur-xl p-6">
+                  <div className="bg-[#0b0b0f] rounded-3xl shadow-xl border border-white/[0.08] backdrop-blur-xl p-6">
                     <h3 className="text-sm font-bold text-white uppercase tracking-wide mb-4 flex items-center gap-2">
                       <BarChart3 className="h-4 w-4 text-indigo-400" /> Historical Attendance Registry
                     </h3>
@@ -2401,7 +2401,7 @@ function EmployeeDashboard() {
           {/* ─── LEAVES ─── */}
           {activeTab === "leave" && (
             <motion.div key="leave" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="w-full max-w-7xl mx-auto space-y-6">
-              <div className="bg-[#0E131F]/90 rounded-3xl border border-slate-800/80 p-6 shadow-xl backdrop-blur-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="bg-[#0b0b0f] rounded-3xl border border-white/[0.08] p-6 shadow-xl backdrop-blur-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
                     <CalendarX2 className="h-5 w-5 text-indigo-400" /> Leave &amp; Time-Off Management
@@ -2417,7 +2417,7 @@ function EmployeeDashboard() {
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-1">
-                  <div className="bg-[#0E131F]/90 p-6 rounded-3xl border border-slate-800/80 shadow-xl backdrop-blur-xl">
+                  <div className="bg-[#0b0b0f] p-6 rounded-3xl border border-white/[0.08] shadow-xl backdrop-blur-xl">
                     <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-5 flex items-center gap-2">
                       <Plus className="h-4 w-4 text-indigo-400" /> Request Time Off
                     </h3>
@@ -2442,17 +2442,17 @@ function EmployeeDashboard() {
                 </div>
 
                 <div className="lg:col-span-2">
-                  <div className="bg-[#0E131F]/90 rounded-3xl border border-slate-800/80 shadow-xl backdrop-blur-xl p-6 space-y-4">
+                  <div className="bg-[#0b0b0f] rounded-3xl border border-white/[0.08] shadow-xl backdrop-blur-xl p-6 space-y-4">
                     <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
                       <Clock className="h-4 w-4 text-indigo-400" /> Leave Application History
                     </h3>
                     
                     <div className="space-y-3">
                       {leaves.length === 0 ? (
-                        <div className="py-12 bg-slate-900/60 rounded-2xl border border-slate-800 text-center text-slate-400 font-light text-xs">No leave applications submitted yet.</div>
+                        <div className="py-12 bg-slate-900/60 rounded-2xl border border-zinc-800 text-center text-slate-400 font-light text-xs">No leave applications submitted yet.</div>
                       ) : (
                         leaves.map((leave: any) => (
-                          <motion.div variants={itemVariants} initial="initial" animate="animate" key={leave.id} className="p-4 bg-slate-900/80 border border-slate-800/80 rounded-2xl hover:border-slate-700 transition-all space-y-2">
+                          <motion.div variants={itemVariants} initial="initial" animate="animate" key={leave.id} className="p-4 bg-zinc-900/80 border border-white/[0.08] rounded-2xl hover:border-slate-700 transition-all space-y-2">
                             <div className="flex items-center justify-between">
                               <div className="text-xs font-bold text-white">
                                 {new Date(leave.start_date).toLocaleDateString("en-US", { month: "short", day: "numeric" })} <span className="mx-1 text-slate-400 font-normal">to</span> {new Date(leave.end_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
@@ -2477,7 +2477,7 @@ function EmployeeDashboard() {
           {/* ─── PAYOUTS & EXPENSES ─── */}
           {activeTab === "payouts" && (
             <motion.div key="payouts" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="w-full max-w-7xl mx-auto space-y-6">
-              <div className="bg-[#0E131F]/90 rounded-3xl border border-slate-800/80 p-6 shadow-xl backdrop-blur-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="bg-[#0b0b0f] rounded-3xl border border-white/[0.08] p-6 shadow-xl backdrop-blur-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
                     <CreditCard className="h-5 w-5 text-indigo-400" /> Payroll, Compensation &amp; Payslips
@@ -2490,8 +2490,8 @@ function EmployeeDashboard() {
               </div>
 
               {/* Expense Claim Submission Form */}
-              <div className="bg-[#0E131F]/90 p-6 rounded-3xl border border-slate-800/80 shadow-xl backdrop-blur-xl space-y-5">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div className="bg-[#0b0b0f] p-6 rounded-3xl border border-white/[0.08] shadow-xl backdrop-blur-xl space-y-5">
+                <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
                     <Receipt className="h-4 w-4 text-emerald-400" />
                     Submit Out-of-Pocket Expense Claim
@@ -2509,12 +2509,12 @@ function EmployeeDashboard() {
                   <div>
                     <Label className="text-xs font-bold text-slate-300">Category</Label>
                     <select value={expenseForm.category} onChange={e => setExpenseForm({...expenseForm, category: e.target.value as any})} className="w-full h-10 px-3 mt-1 bg-[#131B2E] border border-slate-700 text-white rounded-xl text-xs font-medium">
-                      <option value="Travel" className="bg-[#0E131F]">Travel &amp; Fuel</option>
-                      <option value="Food" className="bg-[#0E131F]">Meals &amp; Subsistence</option>
-                      <option value="Office Supplies" className="bg-[#0E131F]">Hardware &amp; Equipment</option>
-                      <option value="Internet" className="bg-[#0E131F]">Internet &amp; Connectivity</option>
-                      <option value="Medical" className="bg-[#0E131F]">Medical Insurance</option>
-                      <option value="Other" className="bg-[#0E131F]">Other Expenses</option>
+                      <option value="Travel" className="bg-[#0b0b0f]">Travel &amp; Fuel</option>
+                      <option value="Food" className="bg-[#0b0b0f]">Meals &amp; Subsistence</option>
+                      <option value="Office Supplies" className="bg-[#0b0b0f]">Hardware &amp; Equipment</option>
+                      <option value="Internet" className="bg-[#0b0b0f]">Internet &amp; Connectivity</option>
+                      <option value="Medical" className="bg-[#0b0b0f]">Medical Insurance</option>
+                      <option value="Other" className="bg-[#0b0b0f]">Other Expenses</option>
                     </select>
                   </div>
                   <div>
@@ -2543,11 +2543,11 @@ function EmployeeDashboard() {
 
                 {/* Submitted Expenses List */}
                 {expenses.length > 0 && (
-                  <div className="pt-4 border-t border-slate-800 space-y-3">
+                  <div className="pt-4 border-t border-zinc-800 space-y-3">
                     <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Submitted Reimbursements</h4>
                     <div className="space-y-2">
                       {expenses.map((exp: any) => (
-                        <div key={exp.id} className="p-3.5 bg-slate-900/80 rounded-2xl border border-slate-800 flex items-center justify-between text-xs">
+                        <div key={exp.id} className="p-3.5 bg-zinc-900/80 rounded-2xl border border-zinc-800 flex items-center justify-between text-xs">
                           <div>
                             <div className="font-bold text-white">{exp.title} <span className="text-slate-400 font-normal">({exp.category})</span></div>
                             <div className="text-[11px] text-slate-400 font-light mt-0.5">{new Date(exp.date).toLocaleDateString("en-IN")} • {exp.notes || 'No notes'}</div>
@@ -2570,7 +2570,7 @@ function EmployeeDashboard() {
                 </h3>
 
                 {payouts.length === 0 ? (
-                  <div className="py-12 bg-[#0E131F]/90 rounded-3xl border border-slate-800 shadow-xl text-center space-y-3 p-6">
+                  <div className="py-12 bg-[#0b0b0f] rounded-3xl border border-zinc-800 shadow-xl text-center space-y-3 p-6">
                     <div className="text-slate-400 text-xs">No historical payout vouchers recorded yet.</div>
                     <Button onClick={() => openPayslipModal()} variant="outline" className="rounded-xl text-xs gap-2 border-indigo-500/40 text-indigo-300 bg-indigo-950/40">
                       <FileText className="h-4 w-4 text-indigo-400" /> Generate &amp; View Current Month Statement
@@ -2578,7 +2578,7 @@ function EmployeeDashboard() {
                   </div>
                 ) : (
                   payouts.map((payout: any) => (
-                    <motion.div variants={itemVariants} initial="initial" animate="animate" key={payout.id} className="p-5 bg-[#0E131F]/90 border border-slate-800/80 rounded-2xl shadow-xl backdrop-blur-xl flex items-center justify-between group hover:border-slate-700 transition-all">
+                    <motion.div variants={itemVariants} initial="initial" animate="animate" key={payout.id} className="p-5 bg-[#0b0b0f] border border-white/[0.08] rounded-2xl shadow-xl backdrop-blur-xl flex items-center justify-between group hover:border-slate-700 transition-all">
                       <div className="flex items-center gap-4">
                         <div className="h-11 w-11 rounded-2xl bg-emerald-950/80 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/30">
                           <IndianRupee className="h-5 w-5" />
@@ -2603,7 +2603,7 @@ function EmployeeDashboard() {
               </div>
 
               {/* Partner Banking Ads & Account Benefits */}
-              <div className="pt-6 border-t border-slate-800/80">
+              <div className="pt-6 border-t border-white/[0.08]">
                 <BankAdsSection />
               </div>
             </motion.div>
@@ -2619,7 +2619,7 @@ function EmployeeDashboard() {
           {/* ─── MY INTERNS & MENTORSHIP ─── */}
           {activeTab === "my_interns" && (
             <motion.div key="my_interns" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="space-y-6 max-w-7xl mx-auto">
-              <div className="bg-[#0E131F]/90 rounded-3xl border border-slate-800/80 p-6 shadow-xl backdrop-blur-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="bg-[#0b0b0f] rounded-3xl border border-white/[0.08] p-6 shadow-xl backdrop-blur-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="p-1.5 bg-indigo-950/80 border border-indigo-500/30 rounded-xl text-indigo-400">
@@ -2670,10 +2670,10 @@ function EmployeeDashboard() {
                 </div>
               </div>
 
-              <div className="bg-[#0E131F]/90 border border-slate-800/80 rounded-3xl shadow-xl backdrop-blur-xl overflow-hidden">
+              <div className="bg-[#0b0b0f] border border-white/[0.08] rounded-3xl shadow-xl backdrop-blur-xl overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs text-left min-w-[400px]">
-                    <thead className="bg-slate-900/90 text-slate-300 font-bold border-b border-slate-800 uppercase text-[11px] tracking-wider">
+                    <thead className="bg-zinc-900/90 text-slate-300 font-bold border-b border-zinc-800 uppercase text-[11px] tracking-wider">
                       <tr>
                         <th className="px-5 py-4 w-10">
                           <input 
@@ -2859,7 +2859,7 @@ function EmployeeDashboard() {
           {/* ─── TEAM & KUDOS ─── */}
           {activeTab === "team" && (
             <motion.div key="team" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="space-y-6 max-w-7xl mx-auto">
-              <div className="bg-[#0E131F]/90 rounded-3xl border border-slate-800/80 p-6 shadow-xl backdrop-blur-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="bg-[#0b0b0f] rounded-3xl border border-white/[0.08] p-6 shadow-xl backdrop-blur-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
                     <Users className="h-5 w-5 text-indigo-400" /> Team Directory &amp; Peer Recognition
@@ -2874,8 +2874,8 @@ function EmployeeDashboard() {
               </div>
 
               {/* Give Kudos Section */}
-              <div className="bg-[#0E131F]/90 p-6 rounded-3xl border border-slate-800/80 shadow-xl backdrop-blur-xl space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div className="bg-[#0b0b0f] p-6 rounded-3xl border border-white/[0.08] shadow-xl backdrop-blur-xl space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
                     <Award className="h-4 w-4 text-amber-400" />
                     Recognize a Colleague (Send Peer Kudos)
@@ -2889,20 +2889,20 @@ function EmployeeDashboard() {
                   <div>
                     <Label className="text-xs font-bold text-slate-300">Team Colleague</Label>
                     <select value={kudosForm.receiver_id} onChange={e => setKudosForm({...kudosForm, receiver_id: e.target.value})} required className="w-full h-10 px-3 mt-1 bg-[#131B2E] border border-slate-700 text-white rounded-xl text-xs font-medium">
-                      <option value="" className="bg-[#0E131F]">Select team member...</option>
+                      <option value="" className="bg-[#0b0b0f]">Select team member...</option>
                       {team.map((m: any) => (
-                        <option key={m.id} value={m.id} className="bg-[#0E131F]">{m.full_name} ({m.role})</option>
+                        <option key={m.id} value={m.id} className="bg-[#0b0b0f]">{m.full_name} ({m.role})</option>
                       ))}
                     </select>
                   </div>
                   <div>
                     <Label className="text-xs font-bold text-slate-300">Merit Badge</Label>
                     <select value={kudosForm.badge} onChange={e => setKudosForm({...kudosForm, badge: e.target.value as any})} className="w-full h-10 px-3 mt-1 bg-[#131B2E] border border-slate-700 text-white rounded-xl text-xs font-medium">
-                      <option value="Star Performer" className="bg-[#0E131F]">⭐ Star Performer</option>
-                      <option value="Team Player" className="bg-[#0E131F]">🤝 Team Player</option>
-                      <option value="Problem Solver" className="bg-[#0E131F]">💡 Problem Solver</option>
-                      <option value="Innovation Champion" className="bg-[#0E131F]">🚀 Innovation Champion</option>
-                      <option value="Customer Delight" className="bg-[#0E131F]">❤️ Customer Delight</option>
+                      <option value="Star Performer" className="bg-[#0b0b0f]">⭐ Star Performer</option>
+                      <option value="Team Player" className="bg-[#0b0b0f]">🤝 Team Player</option>
+                      <option value="Problem Solver" className="bg-[#0b0b0f]">💡 Problem Solver</option>
+                      <option value="Innovation Champion" className="bg-[#0b0b0f]">🚀 Innovation Champion</option>
+                      <option value="Customer Delight" className="bg-[#0b0b0f]">❤️ Customer Delight</option>
                     </select>
                   </div>
                   <div className="sm:col-span-3">
@@ -2923,10 +2923,10 @@ function EmployeeDashboard() {
                 <h3 className="text-sm font-bold text-white uppercase tracking-wider">Corporate Directory</h3>
                 <motion.div variants={staggerContainer} initial="initial" animate="animate" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                   {team.length === 0 ? (
-                    <div className="col-span-full py-12 bg-[#0E131F]/90 rounded-3xl border border-slate-800 shadow-xl text-center text-slate-400 font-light text-xs">Directory is currently updating.</div>
+                    <div className="col-span-full py-12 bg-[#0b0b0f] rounded-3xl border border-zinc-800 shadow-xl text-center text-slate-400 font-light text-xs">Directory is currently updating.</div>
                   ) : (
                     team.map((m: any) => (
-                      <motion.div variants={itemVariants} key={m.id} className="p-6 bg-[#0E131F]/90 border border-slate-800/80 rounded-3xl shadow-xl flex flex-col items-center text-center hover:border-indigo-500/50 transition-all duration-200">
+                      <motion.div variants={itemVariants} key={m.id} className="p-6 bg-[#0b0b0f] border border-white/[0.08] rounded-3xl shadow-xl flex flex-col items-center text-center hover:border-indigo-500/50 transition-all duration-200">
                         <ProfileAvatar url={m.avatar_url} name={m.full_name} className="h-16 w-16 text-xl mb-3 ring-2 ring-indigo-500/30 shadow-lg" />
                         <h4 className="font-bold text-white text-sm">{m.full_name}</h4>
                         <div className="text-[11px] text-slate-400 font-mono mt-0.5 truncate max-w-full">{m.email}</div>
@@ -2950,7 +2950,7 @@ function EmployeeDashboard() {
                 myInterns={myInterns}
               />
 
-              <div className="bg-[#0E131F]/90 rounded-3xl border border-slate-800/80 p-6 shadow-xl backdrop-blur-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="bg-[#0b0b0f] rounded-3xl border border-white/[0.08] p-6 shadow-xl backdrop-blur-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
                     <Video className="h-5 w-5 text-indigo-400" /> Candidate Interviews &amp; Evaluation Desk
@@ -2963,7 +2963,7 @@ function EmployeeDashboard() {
               </div>
 
               {assignedInterviews.length === 0 ? (
-                <div className="rounded-3xl border border-slate-800 bg-[#0E131F]/90 p-12 text-center text-slate-400 text-xs shadow-xl">
+                <div className="rounded-3xl border border-zinc-800 bg-[#0b0b0f] p-12 text-center text-slate-400 text-xs shadow-xl">
                   No interviews assigned to you currently. Any scheduled candidate interviews where you are the interviewer will appear here.
                 </div>
               ) : (
@@ -2973,7 +2973,7 @@ function EmployeeDashboard() {
                     const feedback = interviewsFeedback[app.id] || { summary: "", remarks: "" };
                     
                     return (
-                      <div key={app.id} className="rounded-3xl border border-slate-800/80 bg-[#0E131F]/90 p-6 shadow-xl space-y-4 hover:border-slate-700 transition-all">
+                      <div key={app.id} className="rounded-3xl border border-white/[0.08] bg-[#0b0b0f] p-6 shadow-xl space-y-4 hover:border-slate-700 transition-all">
                         <div className="flex flex-wrap items-start justify-between gap-4">
                           <div>
                             <h3 className="text-base font-bold text-white">{app.full_name}</h3>
@@ -2992,7 +2992,7 @@ function EmployeeDashboard() {
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs border-y border-slate-800 py-3">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs border-y border-zinc-800 py-3">
                           <div>
                             <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Interview Time</span>
                             <span className="font-bold text-white mt-0.5 block">
@@ -3068,7 +3068,7 @@ function EmployeeDashboard() {
                             </div>
                           </div>
                         ) : (
-                          <div className="bg-slate-900/80 rounded-2xl p-4 border border-slate-800 space-y-2 text-xs">
+                          <div className="bg-zinc-900/80 rounded-2xl p-4 border border-zinc-800 space-y-2 text-xs">
                             <h4 className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Your Submitted Evaluation</h4>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                               <div>
@@ -3093,7 +3093,7 @@ function EmployeeDashboard() {
           {/* ─── ASSIGNED INTERN SUPPORT QUERIES ─── */}
           {activeTab === "resolver_support" && (
             <motion.div key="resolver_support" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="w-full max-w-7xl mx-auto space-y-6">
-              <div className="bg-[#0E131F]/90 rounded-3xl border border-slate-800/80 p-6 shadow-xl backdrop-blur-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="bg-[#0b0b0f] rounded-3xl border border-white/[0.08] p-6 shadow-xl backdrop-blur-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
                     <MessageSquare className="h-5 w-5 text-indigo-400" /> Intern Support Resolver Panel
@@ -3105,7 +3105,7 @@ function EmployeeDashboard() {
                 </span>
               </div>
 
-              <div className="bg-[#0E131F]/90 border border-slate-800/80 rounded-3xl shadow-xl backdrop-blur-xl overflow-hidden divide-y divide-slate-800/60">
+              <div className="bg-[#0b0b0f] border border-white/[0.08] rounded-3xl shadow-xl backdrop-blur-xl overflow-hidden divide-y divide-slate-800/60">
                 {assignedSupportQueries.length === 0 ? (
                   <div className="p-16 text-center text-slate-400 text-xs font-light">
                     <MessageSquare className="h-10 w-10 mx-auto mb-3 opacity-30 text-indigo-400" />
@@ -3136,7 +3136,7 @@ function EmployeeDashboard() {
                               <span>Domain: <strong className="text-white capitalize">{q.intern?.department || "General"}</strong></span>
                             </div>
 
-                            <p className="text-slate-300 text-xs leading-relaxed bg-slate-900/80 p-3 rounded-2xl border border-slate-800 mt-2">{q.description}</p>
+                            <p className="text-slate-300 text-xs leading-relaxed bg-zinc-900/80 p-3 rounded-2xl border border-zinc-800 mt-2">{q.description}</p>
                           </div>
                           
                           <div className="shrink-0 flex flex-col items-end gap-2">
@@ -3183,7 +3183,7 @@ function EmployeeDashboard() {
                         </div>
 
                         {q.progress_notes && (
-                          <div className="text-xs text-slate-400 border-t border-slate-800 pt-2 flex flex-col gap-0.5">
+                          <div className="text-xs text-slate-400 border-t border-zinc-800 pt-2 flex flex-col gap-0.5">
                             <span className="font-bold text-slate-300 text-[10px] uppercase">Active Resolution Notes:</span>
                             <p className="text-slate-400 italic">"{q.progress_notes}"</p>
                           </div>
@@ -3199,7 +3199,7 @@ function EmployeeDashboard() {
           {/* ─── MEETINGS ─── */}
           {activeTab === "meetings" && (
             <motion.div key="meetings" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="w-full max-w-7xl mx-auto space-y-6">
-              <div className="bg-[#0E131F]/90 rounded-3xl border border-slate-800/80 shadow-xl backdrop-blur-xl overflow-hidden">
+              <div className="bg-[#0b0b0f] rounded-3xl border border-white/[0.08] shadow-xl backdrop-blur-xl overflow-hidden">
                 <VyntyraMeetAdmin role="employee" />
               </div>
             </motion.div>
@@ -3208,7 +3208,7 @@ function EmployeeDashboard() {
           {/* ─── ANNOUNCEMENTS ─── */}
           {activeTab === "announcements" && (
             <motion.div key="announcements" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="w-full max-w-7xl mx-auto space-y-6">
-              <div className="bg-[#0E131F]/90 rounded-3xl border border-slate-800/80 p-6 shadow-xl backdrop-blur-xl">
+              <div className="bg-[#0b0b0f] rounded-3xl border border-white/[0.08] p-6 shadow-xl backdrop-blur-xl">
                 <h2 className="text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
                   <Bell className="h-5 w-5 text-indigo-400" /> Company News &amp; Broadcast Updates
                 </h2>
@@ -3216,14 +3216,14 @@ function EmployeeDashboard() {
               </div>
 
               {announcements.length === 0 ? (
-                <div className="p-16 bg-[#0E131F]/90 rounded-3xl border border-slate-800 shadow-xl text-center text-slate-400 text-xs font-light">
+                <div className="p-16 bg-[#0b0b0f] rounded-3xl border border-zinc-800 shadow-xl text-center text-slate-400 text-xs font-light">
                   <Bell className="h-10 w-10 mx-auto mb-3 opacity-30 text-indigo-400" />
                   No news or announcements posted yet.
                 </div>
               ) : (
                 <motion.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-4">
                   {announcements.map((a: any) => (
-                    <motion.div variants={itemVariants} key={a.id} className="p-6 bg-[#0E131F]/90 rounded-3xl border border-slate-800/80 shadow-xl hover:border-slate-700 transition-all space-y-3">
+                    <motion.div variants={itemVariants} key={a.id} className="p-6 bg-[#0b0b0f] rounded-3xl border border-white/[0.08] shadow-xl hover:border-slate-700 transition-all space-y-3">
                       <div className="flex items-center justify-between gap-3">
                         <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{new Date(a.created_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}</div>
                         <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-indigo-950/80 border border-indigo-500/30 text-indigo-300 font-bold uppercase tracking-wider">
@@ -3244,7 +3244,7 @@ function EmployeeDashboard() {
           {/* ─── RESOURCES & LMS ─── */}
           {activeTab === "resources" && (
             <motion.div key="resources" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="w-full max-w-7xl mx-auto space-y-6">
-              <div className="bg-[#0E131F]/90 rounded-3xl border border-slate-800/80 p-6 shadow-xl backdrop-blur-xl">
+              <div className="bg-[#0b0b0f] rounded-3xl border border-white/[0.08] p-6 shadow-xl backdrop-blur-xl">
                 <h2 className="text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
                   <GraduationCap className="h-5 w-5 text-indigo-400" /> Knowledge Base &amp; LMS Learning Academy
                 </h2>
@@ -3263,7 +3263,7 @@ function EmployeeDashboard() {
                     { title: "Enterprise Cloud Architecture & Governance", cat: "Technical Certification", progress: 75, status: "In Progress", badge: "☁️ Tech Explorer" },
                     { title: "Agile Engineering & Development SOPs", cat: "Operations SOP", progress: 50, status: "In Progress", badge: "🚀 Agile Practitioner" },
                   ].map((c, i) => (
-                    <div key={i} className="p-6 bg-[#0E131F]/90 border border-slate-800/80 rounded-3xl shadow-xl space-y-3">
+                    <div key={i} className="p-6 bg-[#0b0b0f] border border-white/[0.08] rounded-3xl shadow-xl space-y-3">
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{c.cat}</span>
@@ -3277,12 +3277,12 @@ function EmployeeDashboard() {
                           <span>Completion</span>
                           <span className="text-emerald-400">{c.progress}%</span>
                         </div>
-                        <div className="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+                        <div className="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-zinc-800">
                           <div className="h-full bg-emerald-500 rounded-full transition-all duration-500 shadow-[0_0_8px_#10b981]" style={{ width: `${c.progress}%` }} />
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between pt-2 border-t border-slate-800 text-xs">
+                      <div className="flex items-center justify-between pt-2 border-t border-zinc-800 text-xs">
                         <span className="text-slate-400 font-medium">{c.badge}</span>
                         <Button variant="ghost" size="sm" className="h-7 text-xs text-indigo-400 hover:text-indigo-300 p-0 font-bold">
                           {c.status === 'Certified' ? "View Certificate ↗" : "Continue Course →"}
@@ -3298,7 +3298,7 @@ function EmployeeDashboard() {
           {/* ─── HELPDESK TICKETS ─── */}
           {activeTab === "support" && (
             <motion.div key="support" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="w-full max-w-7xl mx-auto space-y-6">
-              <div className="bg-[#0E131F]/90 rounded-3xl border border-slate-800/80 p-6 shadow-xl backdrop-blur-xl">
+              <div className="bg-[#0b0b0f] rounded-3xl border border-white/[0.08] p-6 shadow-xl backdrop-blur-xl">
                 <h2 className="text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
                   <LifeBuoy className="h-5 w-5 text-indigo-400" /> IT &amp; Administrative Service Desk
                 </h2>
@@ -3306,7 +3306,7 @@ function EmployeeDashboard() {
               </div>
 
               {/* Create Ticket Form */}
-              <div className="bg-[#0E131F]/90 p-6 rounded-3xl border border-slate-800/80 shadow-xl backdrop-blur-xl space-y-4">
+              <div className="bg-[#0b0b0f] p-6 rounded-3xl border border-white/[0.08] shadow-xl backdrop-blur-xl space-y-4">
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <LifeBuoy className="h-4 w-4 text-indigo-400" /> Raise New Ticket
                 </h3>
@@ -3315,20 +3315,20 @@ function EmployeeDashboard() {
                     <div>
                       <Label className="text-xs font-bold text-slate-300">Category</Label>
                       <select value={ticketForm.category} onChange={e => setTicketForm({...ticketForm, category: e.target.value as any})} className="w-full h-10 px-3 mt-1 bg-[#131B2E] border border-slate-700 text-white rounded-xl text-xs font-medium">
-                        <option value="IT Support" className="bg-[#0E131F]">IT Support (Hardware/Software)</option>
-                        <option value="HR Inquiry" className="bg-[#0E131F]">HR Inquiry (Policies/Verification)</option>
-                        <option value="Payroll & Finance" className="bg-[#0E131F]">Payroll &amp; Finance (Salary/Tax)</option>
-                        <option value="Admin & Workplace" className="bg-[#0E131F]">Admin &amp; Workplace (Access/Badge)</option>
-                        <option value="Other" className="bg-[#0E131F]">Other Query</option>
+                        <option value="IT Support" className="bg-[#0b0b0f]">IT Support (Hardware/Software)</option>
+                        <option value="HR Inquiry" className="bg-[#0b0b0f]">HR Inquiry (Policies/Verification)</option>
+                        <option value="Payroll & Finance" className="bg-[#0b0b0f]">Payroll &amp; Finance (Salary/Tax)</option>
+                        <option value="Admin & Workplace" className="bg-[#0b0b0f]">Admin &amp; Workplace (Access/Badge)</option>
+                        <option value="Other" className="bg-[#0b0b0f]">Other Query</option>
                       </select>
                     </div>
                     <div>
                       <Label className="text-xs font-bold text-slate-300">Priority</Label>
                       <select value={ticketForm.priority} onChange={e => setTicketForm({...ticketForm, priority: e.target.value as any})} className="w-full h-10 px-3 mt-1 bg-[#131B2E] border border-slate-700 text-white rounded-xl text-xs font-medium">
-                        <option value="Low" className="bg-[#0E131F]">Low</option>
-                        <option value="Medium" className="bg-[#0E131F]">Medium</option>
-                        <option value="High" className="bg-[#0E131F]">High</option>
-                        <option value="Urgent" className="bg-[#0E131F]">Urgent (Blocker)</option>
+                        <option value="Low" className="bg-[#0b0b0f]">Low</option>
+                        <option value="Medium" className="bg-[#0b0b0f]">Medium</option>
+                        <option value="High" className="bg-[#0b0b0f]">High</option>
+                        <option value="Urgent" className="bg-[#0b0b0f]">Urgent (Blocker)</option>
                       </select>
                     </div>
                   </div>
@@ -3353,10 +3353,10 @@ function EmployeeDashboard() {
               <div className="space-y-3">
                 <h3 className="text-sm font-bold text-white uppercase tracking-wider">My Active Tickets</h3>
                 {tickets.length === 0 ? (
-                  <div className="py-12 bg-[#0E131F]/90 rounded-3xl border border-slate-800 shadow-xl text-center text-slate-400 text-xs font-light">No support tickets raised yet.</div>
+                  <div className="py-12 bg-[#0b0b0f] rounded-3xl border border-zinc-800 shadow-xl text-center text-slate-400 text-xs font-light">No support tickets raised yet.</div>
                 ) : (
                   tickets.map((ticket: any) => (
-                    <div key={ticket.id} className="p-5 bg-[#0E131F]/90 border border-slate-800/80 rounded-2xl shadow-xl space-y-2">
+                    <div key={ticket.id} className="p-5 bg-[#0b0b0f] border border-white/[0.08] rounded-2xl shadow-xl space-y-2">
                       <div className="flex items-start justify-between gap-4">
                         <div>
                           <div className="flex items-center gap-2">
@@ -3378,7 +3378,7 @@ function EmployeeDashboard() {
           {/* ─── DOCUMENT LOCKER ─── */}
           {activeTab === "locker" && (
             <motion.div key="locker" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="w-full max-w-7xl mx-auto space-y-6">
-              <div className="bg-[#0E131F]/90 rounded-3xl border border-slate-800/80 p-6 shadow-xl backdrop-blur-xl">
+              <div className="bg-[#0b0b0f] rounded-3xl border border-white/[0.08] p-6 shadow-xl backdrop-blur-xl">
                 <h2 className="text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
                   <FileCheck className="h-5 w-5 text-indigo-400" /> Digital Document Vault
                 </h2>
@@ -3393,7 +3393,7 @@ function EmployeeDashboard() {
                   { name: "Signed Employment Agreement & NDA", category: "Legal & Corporate", status: "Verified", date: "2026-01-10" },
                   { name: "Form 16 / Tax Declaration Proofs", category: "Payroll & Tax", status: "Verified", date: "2026-03-01" },
                 ].map((doc, idx) => (
-                  <div key={idx} className="p-5 bg-[#0E131F]/90 border border-slate-800/80 rounded-2xl shadow-xl flex items-center justify-between hover:border-slate-700 transition-all">
+                  <div key={idx} className="p-5 bg-[#0b0b0f] border border-white/[0.08] rounded-2xl shadow-xl flex items-center justify-between hover:border-slate-700 transition-all">
                     <div className="flex items-center gap-3.5">
                       <div className="h-10 w-10 rounded-2xl bg-indigo-950/80 text-indigo-400 flex items-center justify-center shrink-0 border border-indigo-500/30">
                         <FileCheck className="h-5 w-5" />
@@ -3413,7 +3413,7 @@ function EmployeeDashboard() {
           {/* ─── PROFILE & ESS ─── */}
           {activeTab === "contact" && (
             <motion.div key="contact" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="w-full max-w-7xl mx-auto space-y-6">
-              <div className="bg-[#0E131F]/90 rounded-3xl border border-slate-800/80 p-6 shadow-xl backdrop-blur-xl">
+              <div className="bg-[#0b0b0f] rounded-3xl border border-white/[0.08] p-6 shadow-xl backdrop-blur-xl">
                 <h2 className="text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
                   <User className="h-5 w-5 text-indigo-400" /> Employee Profile &amp; Self-Service (ESS)
                 </h2>
@@ -3443,7 +3443,7 @@ function EmployeeDashboard() {
                 </div>
 
                 {/* ESS Personal Information Form */}
-                <div className="md:col-span-2 p-6 bg-[#0E131F]/90 border border-slate-800/80 rounded-3xl shadow-xl backdrop-blur-xl space-y-4">
+                <div className="md:col-span-2 p-6 bg-[#0b0b0f] border border-white/[0.08] rounded-3xl shadow-xl backdrop-blur-xl space-y-4">
                   <h3 className="text-sm font-bold text-white uppercase tracking-wider">Personal &amp; Banking Records</h3>
                   <form onSubmit={async (e) => {
                     e.preventDefault();
@@ -3500,7 +3500,7 @@ function EmployeeDashboard() {
           {/* ─── SECURITY & OFFBOARDING ─── */}
           {activeTab === "security" && (
             <motion.div key="security" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="w-full max-w-7xl mx-auto space-y-6">
-              <div className="bg-[#0E131F]/90 rounded-3xl border border-slate-800/80 p-6 shadow-xl backdrop-blur-xl">
+              <div className="bg-[#0b0b0f] rounded-3xl border border-white/[0.08] p-6 shadow-xl backdrop-blur-xl">
                 <h2 className="text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
                   <Shield className="h-5 w-5 text-indigo-400" /> Security, Credentials &amp; 2FA
                 </h2>
@@ -3509,7 +3509,7 @@ function EmployeeDashboard() {
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Change Password Card */}
-                <div className="p-6 bg-[#0E131F]/90 border border-slate-800/80 rounded-3xl shadow-xl backdrop-blur-xl space-y-4">
+                <div className="p-6 bg-[#0b0b0f] border border-white/[0.08] rounded-3xl shadow-xl backdrop-blur-xl space-y-4">
                   <h3 className="text-sm font-bold text-white uppercase tracking-wider">Change Portal Password</h3>
                   
                   <form onSubmit={handleChangePassword} className="space-y-3">
@@ -3528,7 +3528,7 @@ function EmployeeDashboard() {
                 </div>
 
                 {/* MFA / 2FA Card */}
-                <div className="p-6 bg-[#0E131F]/90 border border-slate-800/80 rounded-3xl shadow-xl backdrop-blur-xl space-y-4">
+                <div className="p-6 bg-[#0b0b0f] border border-white/[0.08] rounded-3xl shadow-xl backdrop-blur-xl space-y-4">
                   <h3 className="text-sm font-bold text-white uppercase tracking-wider">Two-Factor Authentication (2FA)</h3>
                   
                   {mfaStatus === "checking" ? (
@@ -3658,7 +3658,7 @@ function EmployeeDashboard() {
                       ? 'bg-emerald-950/60 border-emerald-400 shadow-[0_0_50px_rgba(52,211,153,0.35)] scale-105' 
                       : biometricState === 'error'
                       ? 'bg-rose-950/60 border-rose-500 shadow-[0_0_50px_rgba(244,63,94,0.35)]'
-                      : 'bg-slate-900/90 border-indigo-500/60 hover:border-indigo-400 shadow-[0_0_40px_rgba(99,102,241,0.25)] hover:scale-105 active:scale-95'
+                      : 'bg-zinc-900/90 border-indigo-500/60 hover:border-indigo-400 shadow-[0_0_40px_rgba(99,102,241,0.25)] hover:scale-105 active:scale-95'
                   }`}
                 >
                   {/* Pulsing ring animation */}
@@ -3682,7 +3682,7 @@ function EmployeeDashboard() {
                 </p>
               </div>
 
-              <div className="mt-6 pt-4 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+              <div className="mt-6 pt-4 border-t border-zinc-800 flex items-center justify-between text-xs text-slate-400">
                 <span className="font-mono text-[10px]">ENCLAVE: HARDWARE_KEY</span>
                 <Button 
                   variant="ghost" 
@@ -3851,7 +3851,7 @@ function EmployeeDashboard() {
                 </div>
 
                 {/* Additional Document & Template Links */}
-                <div className="space-y-3 pt-2 border-t border-slate-800">
+                <div className="space-y-3 pt-2 border-t border-zinc-800">
                   <div>
                     <Label className="text-xs uppercase tracking-wider text-slate-300 font-bold mb-1.5 block">Task Handbook / Guide URL (Optional)</Label>
                     <Input placeholder="https://docs.google.com/document/d/... or PDF URL" value={taskDocUrl} onChange={(e) => setTaskDocUrl(e.target.value)} className="rounded-xl bg-[#131B2E] border-slate-700 text-white placeholder:text-slate-500 text-xs" />
@@ -3957,7 +3957,7 @@ function EmployeeDashboard() {
                 </div>
               </div>
 
-              <div className="space-y-3 pt-2 border-t border-slate-800">
+              <div className="space-y-3 pt-2 border-t border-zinc-800">
                 <div className="space-y-1.5">
                   <Label className="text-xs uppercase tracking-wider text-slate-300 font-bold block">Task Handbook / Guide URL</Label>
                   <Input
@@ -4013,7 +4013,7 @@ function EmployeeDashboard() {
                 </div>
               </div>
 
-              <div className="pt-3 flex justify-end gap-2.5 border-t border-slate-800">
+              <div className="pt-3 flex justify-end gap-2.5 border-t border-zinc-800">
                 <Button type="button" variant="ghost" size="sm" className="text-slate-400 hover:text-white" onClick={() => setEditTaskModalOpen(false)}>
                   Cancel
                 </Button>
@@ -4041,7 +4041,7 @@ function EmployeeDashboard() {
                 </div>
               </div>
               
-              <div className="flex-1 overflow-y-auto min-h-[300px] border border-slate-800 rounded-2xl bg-slate-900/60">
+              <div className="flex-1 overflow-y-auto min-h-[300px] border border-zinc-800 rounded-2xl bg-slate-900/60">
                 {isLoadingMenteeAttendance ? (
                   <div className="h-full flex items-center justify-center">
                     <Loader2 className="h-8 w-8 animate-spin text-indigo-400" />
@@ -4052,7 +4052,7 @@ function EmployeeDashboard() {
                   </div>
                 ) : (
                   <table className="w-full text-xs text-left min-w-[400px]">
-                    <thead className="bg-slate-900 text-slate-400 font-bold sticky top-0 uppercase text-[10px] tracking-wider border-b border-slate-800">
+                    <thead className="bg-slate-900 text-slate-400 font-bold sticky top-0 uppercase text-[10px] tracking-wider border-b border-zinc-800">
                       <tr>
                         <th className="px-6 py-4">Date</th>
                         <th className="px-6 py-4">Clock In</th>
@@ -4112,7 +4112,7 @@ function EmployeeDashboard() {
                 className="relative w-full max-w-xl bg-[#0F172A] border border-slate-700 rounded-3xl shadow-2xl p-6 sm:p-8 z-10 overflow-hidden max-h-[90vh] flex flex-col text-white"
               >
                 {/* Modal Header */}
-                <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-5">
+                <div className="flex items-center justify-between border-b border-zinc-800 pb-4 mb-5">
                   <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-widest text-indigo-400 bg-indigo-950/80 border border-indigo-500/30 px-3 py-1 rounded-full">
                     <MessageSquare className="h-3.5 w-3.5" /> Mentee Communication Hub
                   </div>
@@ -4125,7 +4125,7 @@ function EmployeeDashboard() {
                 </div>
 
                 {/* Intern Profile Summary */}
-                <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center gap-4 mb-5 shadow-inner">
+                <div className="p-4 rounded-2xl bg-zinc-900/90 border border-zinc-800 flex items-center gap-4 mb-5 shadow-inner">
                   <ProfileAvatar url={contactingIntern.avatar_url} name={contactingIntern.full_name} className="h-12 w-12 rounded-2xl ring-2 ring-indigo-500/40" />
                   <div className="flex-1 min-w-0">
                     <h3 className="font-extrabold text-white text-sm truncate">{contactingIntern.full_name}</h3>
@@ -4240,12 +4240,12 @@ function EmployeeDashboard() {
                       Copy Full Message 📋
                     </Button>
                   </div>
-                  <div className="p-4 rounded-2xl bg-slate-950/90 border border-slate-800 text-xs text-slate-300 leading-relaxed font-sans select-all whitespace-pre-wrap shadow-inner max-h-[160px] overflow-y-auto">
+                  <div className="p-4 rounded-2xl bg-slate-950/90 border border-zinc-800 text-xs text-slate-300 leading-relaxed font-sans select-all whitespace-pre-wrap shadow-inner max-h-[160px] overflow-y-auto">
                     {urls.waText}
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+                <div className="pt-3 border-t border-zinc-800 flex items-center justify-between text-xs text-slate-400">
                   <span className="font-mono text-[10px]">ORGANIZATION: VYNTYRA CONSULTANCY SERVICES</span>
                   <Button 
                     variant="ghost" 
