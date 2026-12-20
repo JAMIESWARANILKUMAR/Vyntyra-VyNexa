@@ -571,6 +571,7 @@ function AdminDashboard() {
         { id: "cbt", label: "AI CBT Engine", icon: BrainCircuit, href: "/admin/operations?tab=cbt" },
         { id: "ambassador", label: "Campus Ambassador", icon: Award, href: "/admin/operations?tab=ambassador" },
         { id: "dataset-vault", label: "Dataset Vault & CSV Hub", icon: Database, href: "/admin/operations?tab=dataset-vault" },
+        { id: "ai-audits", label: "AI Audits, Handbooks & Resumes", icon: Sparkles, href: "/admin/ai-audits" },
         { id: "profile_approvals", label: "Profile Approvals", icon: ShieldCheck, href: "/admin/operations?tab=profile_approvals" },
       ]
     },
