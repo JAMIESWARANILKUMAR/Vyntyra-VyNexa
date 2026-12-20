@@ -274,26 +274,27 @@ export function EmployeeHandbookAudit({ employeeName }: { employeeName: string }
       toast.error("Please upload and select a Handbook first.");
       return;
     }
-    setAuditingSlotId(slot.slotId);
+    setAuditingSlotId(slot.id);
     try {
       const res = await analyzeTaskWithHandbookFn({
         data: {
           handbookId: activeId,
           taskTitle: slot.title,
-          taskDocName: slot.uploadedFileName || `${slot.title}.pdf`,
+          taskDocName: slot.fileName || `${slot.title}.pdf`,
           taskDocText: [
             `Intern Name: ${intern.full_name}`,
             `Intern ID: ${intern.intern_id || "N/A"}`,
             `Intern Email: ${intern.email}`,
-            `Slot #${slot.slotNumber} (Day ${slot.dayNumber} · Due ${slot.dueDate})`,
+            `Slot #${slot.slotNumber} (Day ${slot.dayNumber} · Due ${slot.scheduledDate})`,
             `Task Title: ${slot.title}`,
             `Instructions: ${slot.instructions || ""}`,
-            `Submitted Document URL: ${slot.uploadedFileUrl || "No file URL"}`,
-          ].join("\n"),
+            slot.extractedText ? `Extracted Submission Text:\n${slot.extractedText}` : "",
+            `Submitted Document URL: ${slot.fileUrl || "No file URL"}`,
+          ].filter(Boolean).join("\n"),
           internId: intern.intern_id || undefined,
           internName: intern.full_name,
           internEmail: intern.email,
-          submissionSlotId: slot.slotId,
+          submissionSlotId: slot.id,
           submissionUserId: intern.id,
           autoSendEmail: true,
           reviewedByName: employeeName,
@@ -467,7 +468,7 @@ export function EmployeeHandbookAudit({ employeeName }: { employeeName: string }
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {selectedInternSchedule.slots.map((slot) => (
                   <div
-                    key={slot.slotId}
+                    key={slot.id}
                     className="rounded-xl border border-zinc-800 bg-zinc-950 p-3.5 flex flex-col justify-between gap-2.5"
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -491,33 +492,33 @@ export function EmployeeHandbookAudit({ employeeName }: { employeeName: string }
                           </span>
                         </div>
                         <p className="text-xs font-bold text-white mt-1.5">{slot.title}</p>
-                        <p className="text-[11px] text-zinc-400">Due: {slot.dueDate}</p>
+                        <p className="text-[11px] text-zinc-400">Due: {slot.scheduledDate}</p>
                       </div>
-                      {typeof slot.aiScore === "number" && (
-                        <span className="text-xs font-black text-emerald-400">{slot.aiScore}/100</span>
+                      {typeof slot.score === "number" && (
+                        <span className="text-xs font-black text-emerald-400">{slot.score}/100</span>
                       )}
                     </div>
 
-                    {slot.uploadedFileUrl ? (
+                    {slot.fileUrl ? (
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-800/80">
                         <a
-                          href={slot.uploadedFileUrl}
+                          href={slot.fileUrl}
                           target="_blank"
                           rel="noreferrer"
                           className="text-[11px] text-sky-300 hover:underline inline-flex items-center gap-1 truncate max-w-[200px]"
                         >
                           <FileText className="h-3.5 w-3.5 shrink-0" />
-                          {slot.uploadedFileName || "Open Submission"}
+                          {slot.fileName || "Open Submission"}
                           <ExternalLink className="h-3 w-3 shrink-0" />
                         </a>
                         <Button
                           type="button"
                           size="sm"
-                          disabled={auditingSlotId === slot.slotId}
+                          disabled={auditingSlotId === slot.id}
                           onClick={() => handleAuditInternSlot(selectedIntern, slot)}
                           className="h-7 bg-white hover:bg-zinc-200 text-black font-black text-[11px] gap-1"
                         >
-                          {auditingSlotId === slot.slotId ? (
+                          {auditingSlotId === slot.id ? (
                             <Loader2 className="h-3 w-3 animate-spin text-black" />
                           ) : (
                             <Sparkles className="h-3 w-3 text-black" />

@@ -57,6 +57,12 @@ import { AdminInternTasksView } from "@/components/admin-intern-tasks-view";
 import { SelectionEmailTrackerDialog } from "@/components/selection-email-tracker-dialog";
 import { AdminB2bPlaybook } from "@/components/admin-b2b-playbook";
 import {
+  auditStoredApplicationFn,
+  getStoredApplicationAuditFn,
+  type ApplicationAiAuditResult,
+} from "@/lib/resume-screener.functions";
+import { CheckCircle2, XCircle, AlertTriangle } from "lucide-react";
+import {
   changeApplicationStatus,
   listStatusEvents,
   ALLOWED_TRANSITIONS,
@@ -1974,6 +1980,9 @@ function ApplicationDialog({ app, onClose }: { app: any; onClose: () => void }) 
   const [scheduledEmail, setScheduledEmail] = useState<any>(null);
   const [scheduleTime, setScheduleTime] = useState("");
   const [isScheduling, setIsScheduling] = useState(false);
+  const [aiAudit, setAiAudit] = useState<ApplicationAiAuditResult | null>(null);
+  const [auditingApp, setAuditingApp] = useState(false);
+  const [applyingAiDecision, setApplyingAiDecision] = useState(false);
   const triggerSchedule = useServerFn(scheduleSelectionEmail);
   const doSaveNocPdf = useServerFn(saveNocPdf);
   const doUpdateNocUrl = useServerFn(updateNocUrl);
@@ -2185,8 +2194,57 @@ function ApplicationDialog({ app, onClose }: { app: any; onClose: () => void }) 
           .then((r) => setResumeUrl(r.url))
           .catch(() => {});
       }
+      setAiAudit(null);
+      getStoredApplicationAuditFn({ data: { applicationId: app.id } })
+        .then((res) => {
+          if (res?.audit) setAiAudit(res.audit);
+        })
+        .catch(() => {});
     }
   }, [app?.id]);
+
+  async function handleRunAiAudit() {
+    if (!app) return;
+    setAuditingApp(true);
+    try {
+      const res = await auditStoredApplicationFn({ data: { applicationId: app.id } });
+      setAiAudit(res.audit);
+      toast.success(`AI Screening Complete — Score: ${res.audit.matchScore}/100 (${res.audit.verdict})`);
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to run AI screening");
+    } finally {
+      setAuditingApp(false);
+    }
+  }
+
+  async function handleAiDecision(nextStatus: "shortlisted" | "rejected") {
+    if (!app) return;
+    setApplyingAiDecision(true);
+    try {
+      const auditNote = aiAudit
+        ? `Super Admin AI Audit (${aiAudit.matchScore}/100 · ${aiAudit.verdict}): ${aiAudit.summary}`
+        : `Super Admin manual ${nextStatus === "shortlisted" ? "acceptance" : "rejection"} from AI screening.`;
+      await changeStatus({
+        data: {
+          id: app.id,
+          status: nextStatus,
+          note: auditNote,
+        },
+      });
+      setStatus(nextStatus);
+      toast.success(
+        nextStatus === "shortlisted"
+          ? "Application Accepted (Shortlisted) & applicant notified."
+          : "Application Rejected & applicant notified."
+      );
+      qc.invalidateQueries({ queryKey: ["applications"] });
+      qc.invalidateQueries({ queryKey: ["status-events", app.id] });
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to update application status");
+    } finally {
+      setApplyingAiDecision(false);
+    }
+  }
 
   const currentStatus = (app?.status as AppStatus) ?? "new";
   const options: AppStatus[] = ["new", "reviewing", "interview_scheduled", "shortlisted", "finalised", "selected", "rejected", "hired"];
@@ -2519,6 +2577,129 @@ function ApplicationDialog({ app, onClose }: { app: any; onClose: () => void }) 
               </div>
             </div>
           )}
+
+          {/* AI Resume & Industry Skills Audit (Super Admin) */}
+          <div className="rounded-xl border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-slate-900/70 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <BrainCircuit className="h-4 w-4 text-indigo-600" />
+                  AI Application &amp; Industry Skills Screening
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  Audits applicant profile, resume skills vs. industry requirements, and scores fit so you can Accept or Reject directly.
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleRunAiAudit}
+                disabled={auditingApp}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold gap-1.5"
+              >
+                {auditingApp ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
+                {aiAudit ? "Re-Run AI Screening" : "Run AI Screening"}
+              </Button>
+            </div>
+
+            {aiAudit && (
+              <div className="space-y-3 pt-2 border-t border-indigo-200/70 dark:border-slate-800">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-3 py-1 rounded-full bg-slate-900 text-white text-xs font-black">
+                      AI Score: {aiAudit.matchScore}/100
+                    </span>
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase ${
+                        aiAudit.verdict === "SHORTLISTED"
+                          ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
+                          : aiAudit.verdict === "NEEDS_REVIEW"
+                            ? "bg-amber-100 text-amber-800 border border-amber-300"
+                            : "bg-rose-100 text-rose-800 border border-rose-300"
+                      }`}
+                    >
+                      {aiAudit.verdict}
+                    </span>
+                    <span className="text-[11px] text-slate-600 dark:text-slate-400">
+                      {aiAudit.fullName} · {aiAudit.appliedRole} ({aiAudit.domain})
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={applyingAiDecision}
+                      onClick={() => handleAiDecision("shortlisted")}
+                      className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Accept (Shortlist)
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={applyingAiDecision}
+                      onClick={() => handleAiDecision("rejected")}
+                      className="h-8 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs gap-1"
+                    >
+                      <XCircle className="h-3.5 w-3.5" /> Reject
+                    </Button>
+                  </div>
+                </div>
+
+                <p className="text-xs text-slate-800 dark:text-slate-200 bg-white/80 dark:bg-slate-950/70 rounded-lg p-2.5 border border-slate-200 dark:border-slate-800">
+                  {aiAudit.summary}
+                </p>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px]">
+                  <div className="rounded-lg bg-white/80 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 p-2.5 space-y-1">
+                    <div className="font-extrabold text-slate-700 dark:text-slate-300 uppercase text-[10px]">
+                      Industry-Required Skills
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {aiAudit.requiredIndustrySkills.map((s, idx) => (
+                        <span key={idx} className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200">
+                          {s}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-white/80 dark:bg-slate-950/70 border border-emerald-200 dark:border-emerald-900/40 p-2.5 space-y-1">
+                    <div className="font-extrabold text-emerald-700 dark:text-emerald-400 uppercase text-[10px]">
+                      Matched in Resume / Profile
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {aiAudit.strengths.map((s, idx) => (
+                        <span key={idx} className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
+                          {s}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-white/80 dark:bg-slate-950/70 border border-rose-200 dark:border-rose-900/40 p-2.5 space-y-1">
+                    <div className="font-extrabold text-rose-700 dark:text-rose-400 uppercase text-[10px] flex items-center gap-1">
+                      <AlertTriangle className="h-3 w-3" /> Missing Industry Skills
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {aiAudit.missingSkills.length > 0 ? (
+                        aiAudit.missingSkills.map((s, idx) => (
+                          <span key={idx} className="px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950 text-rose-800 dark:text-rose-300">
+                            {s}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-emerald-700">No critical skills missing.</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
 
           {app.resume_path && (
             <div className="rounded-md border border-border bg-surface overflow-hidden">

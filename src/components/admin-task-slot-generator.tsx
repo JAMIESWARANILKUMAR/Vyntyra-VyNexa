@@ -13,11 +13,13 @@ import {
   Sparkles,
   Trash2,
   Users,
+  BellRing,
 } from "lucide-react";
 import {
   listActiveInternsForReviewFn,
   listAllInternTaskSchedulesFn,
   saveInternTaskScheduleFn,
+  triggerMissedTaskRemindersFn,
   type InternTaskSchedule,
   type TaskUploadSlot,
 } from "@/lib/task-handbook.functions";
@@ -45,6 +47,7 @@ export function AdminTaskSlotGenerator() {
   const [schedules, setSchedules] = useState<InternTaskSchedule[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [runningReminders, setRunningReminders] = useState(false);
 
   const [selectedUserId, setSelectedUserId] = useState("");
   const [scheduleTitle, setScheduleTitle] = useState("30-Day Structured Task Submission Plan");
@@ -106,12 +109,12 @@ export function AdminTaskSlotGenerator() {
       // Distribute across totalDays using the break interval, or proportional if step overflows totalDays
       const rawDay = 1 + i * step;
       const dayNumber = rawDay <= days ? rawDay : Math.min(days, Math.max(1, Math.round(((i + 1) / count) * days)));
-      const dueDate = addDaysIso(startDate, dayNumber - 1);
+      const scheduledDate = addDaysIso(startDate, dayNumber - 1);
       generated.push({
-        slotId: `slot-${Date.now()}-${i + 1}`,
+        id: `slot-${Date.now()}-${i + 1}`,
         slotNumber: i + 1,
         dayNumber,
-        dueDate,
+        scheduledDate,
         title: `Task ${i + 1} — Day ${dayNumber} Deliverable Report`,
         instructions: "Submit your completed task report in PDF (.pdf) or Word (.doc/.docx) format with Intern ID & branding in the footer.",
         status: "PENDING",
@@ -127,10 +130,10 @@ export function AdminTaskSlotGenerator() {
     setSlots((prev) => [
       ...prev,
       {
-        slotId: `slot-${Date.now()}-${nextNum}`,
+        id: `slot-${Date.now()}-${nextNum}`,
         slotNumber: nextNum,
         dayNumber: lastDay,
-        dueDate: addDaysIso(startDate, lastDay - 1),
+        scheduledDate: addDaysIso(startDate, lastDay - 1),
         title: `Task ${nextNum} — Day ${lastDay} Deliverable Report`,
         instructions: "Submit your completed task report in PDF (.pdf) or Word (.doc/.docx) format.",
         status: "PENDING",
@@ -188,6 +191,20 @@ export function AdminTaskSlotGenerator() {
     }
   };
 
+  const handleRunRemindersNow = async () => {
+    setRunningReminders(true);
+    try {
+      const res = await triggerMissedTaskRemindersFn();
+      toast.success(
+        `Checked ${res.checkedSchedules} schedule(s) for ${res.todayIst} IST — sent ${res.remindersSent} missed-task reminder email(s).`
+      );
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to run missed-task reminders");
+    } finally {
+      setRunningReminders(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header & Controls */}
@@ -195,24 +212,35 @@ export function AdminTaskSlotGenerator() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-violet-500/15 border border-violet-500/30 text-[10px] font-black uppercase tracking-wider text-violet-300 mb-2">
-              <CalendarClock className="h-3 w-3" /> Super Admin Day-Wise Task Allocator
+              <CalendarClock className="h-3 w-3" /> Super Admin Day-Wise Task Allocator &amp; 12:00 AM IST Reminder Cron
             </div>
             <h2 className="text-lg font-black text-white">
               Allocate Day-Wise PDF / Word Upload Panels per Intern
             </h2>
             <p className="text-xs text-zinc-400 mt-0.5">
-              Configure total tasks, total days, and break intervals (e.g., 15 tasks across 30 days with 1-day break between submissions). Interns receive these upload slots directly in their Tasks tab.
+              Configure total tasks, total days, and break intervals (e.g., 14 tasks with 1-day gap). Missed tasks automatically email a reminder every day at 12:00 AM IST.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={loadData}
-            disabled={loading}
-            className="h-9 px-3 rounded-xl border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-xs font-bold text-zinc-200 inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            Refresh
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleRunRemindersNow}
+              disabled={runningReminders}
+              className="h-9 px-3 rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-bold text-amber-300 inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              {runningReminders ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BellRing className="h-3.5 w-3.5" />}
+              Send Missed Reminders Now
+            </button>
+            <button
+              type="button"
+              onClick={loadData}
+              disabled={loading}
+              className="h-9 px-3 rounded-xl border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-xs font-bold text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+              Refresh
+            </button>
+          </div>
         </div>
 
         {/* Form Grid */}
@@ -351,7 +379,7 @@ export function AdminTaskSlotGenerator() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[540px] overflow-y-auto pr-1">
             {slots.map((slot, idx) => (
               <div
-                key={slot.slotId}
+                key={slot.id}
                 className="rounded-xl border border-zinc-800 bg-zinc-950/80 p-3.5 space-y-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -398,8 +426,8 @@ export function AdminTaskSlotGenerator() {
                   </div>
                   <input
                     type="date"
-                    value={slot.dueDate}
-                    onChange={(e) => handleUpdateSlot(idx, { dueDate: e.target.value })}
+                    value={slot.scheduledDate}
+                    onChange={(e) => handleUpdateSlot(idx, { scheduledDate: e.target.value })}
                     className="h-8 rounded-lg border border-zinc-800 bg-zinc-900 px-2 text-[11px] text-zinc-200"
                   />
                 </div>
@@ -422,15 +450,15 @@ export function AdminTaskSlotGenerator() {
                   />
                 </div>
 
-                {slot.uploadedFileUrl && (
+                {slot.fileUrl && (
                   <div className="flex items-center justify-between gap-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1.5 text-[11px]">
                     <span className="text-emerald-300 truncate flex items-center gap-1.5">
                       <FileText className="h-3.5 w-3.5 shrink-0" />
-                      {slot.uploadedFileName || "Uploaded Document"}
-                      {typeof slot.aiScore === "number" ? ` • Score: ${slot.aiScore}%` : ""}
+                      {slot.fileName || "Uploaded Document"}
+                      {typeof slot.score === "number" ? ` • Score: ${slot.score}%` : ""}
                     </span>
                     <a
-                      href={slot.uploadedFileUrl}
+                      href={slot.fileUrl}
                       target="_blank"
                       rel="noreferrer"
                       className="text-white hover:underline font-bold inline-flex items-center gap-1 shrink-0"

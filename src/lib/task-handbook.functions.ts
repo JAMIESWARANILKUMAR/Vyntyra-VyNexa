@@ -789,6 +789,7 @@ export interface TaskUploadSlot {
   reviewId?: string | null;
   score?: number | null;
   reviewSummary?: string | null;
+  lastReminderDate?: string | null;
 }
 
 export interface InternTaskSchedule {
@@ -1003,4 +1004,113 @@ export const submitInternSlotDocumentFn = createServerFn({ method: "POST" })
     if (saveErr) throw new Error(saveErr.message);
 
     return { success: true, submittedAt: nowIso, fileUrl };
+  });
+
+function getTodayIstString(): string {
+  const now = new Date();
+  const ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
+  return ist.toISOString().slice(0, 10);
+}
+
+export async function runMissedTaskRemindersJob(): Promise<{
+  checkedSchedules: number;
+  remindersSent: number;
+  todayIst: string;
+}> {
+  const todayIst = getTodayIstString();
+  const admin = getAdminClient();
+  const resendKey = getEnv("RESEND_API_KEY");
+  const resend = resendKey ? new Resend(resendKey) : null;
+  const portalUrl = getEnv("VITE_APP_URL") || "https://portal.vyntyraconsultancyservices.in/intern";
+
+  const { data: rows } = await admin
+    .from("site_settings")
+    .select("id, value")
+    .like("id", "intern_task_schedules_%");
+
+  let checkedSchedules = 0;
+  let remindersSent = 0;
+
+  for (const row of rows || []) {
+    if (!row?.value) continue;
+    let schedule: InternTaskSchedule;
+    try {
+      schedule = JSON.parse(String(row.value)) as InternTaskSchedule;
+    } catch {
+      continue;
+    }
+    checkedSchedules++;
+    if (!schedule.internEmail || !Array.isArray(schedule.slots)) continue;
+
+    let scheduleModified = false;
+    const missedSlots = schedule.slots.filter(
+      (s) =>
+        s.status === "PENDING" &&
+        Boolean(s.scheduledDate) &&
+        s.scheduledDate < todayIst &&
+        s.lastReminderDate !== todayIst
+    );
+
+    if (missedSlots.length > 0 && resend) {
+      const slotListHtml = missedSlots
+        .map(
+          (s) =>
+            `<li style="margin-bottom:6px;"><strong>Day ${s.dayNumber} — ${s.title}</strong> (Due: ${s.scheduledDate})</li>`
+        )
+        .join("");
+
+      const html = `
+      <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;color:#0f172a;">
+        <div style="background:#0f172a;padding:22px 26px;color:#ffffff;">
+          <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#94a3b8;font-weight:700;">Vyntyra Consultancy Services · Project VyNexa</div>
+          <h1 style="margin:6px 0 0;font-size:19px;font-weight:800;color:#ffffff;">Missed Task Submission Reminder</h1>
+        </div>
+        <div style="padding:24px 26px;font-size:14px;line-height:1.65;">
+          <p>Dear <strong>${schedule.internName}</strong>${schedule.internId ? ` (${schedule.internId})` : ""},</p>
+          <p>Our automated 12:00 AM IST tracker noticed that you haven't submitted your scheduled task report(s) for <strong>${schedule.scheduleTitle}</strong>:</p>
+          <div style="background:#fff1f2;border:1px solid #fecdd3;border-radius:10px;padding:14px 18px;margin:14px 0;color:#881337;">
+            <ul style="margin:0;padding-left:18px;font-size:13px;">${slotListHtml}</ul>
+          </div>
+          <p style="font-weight:700;color:#0f172a;">Please upload your task report in PDF (.pdf) or Word (.doc/.docx) format by tomorrow to avoid compliance escalation.</p>
+          <div style="margin:20px 0;">
+            <a href="${portalUrl}" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;padding:11px 20px;border-radius:8px;font-weight:700;font-size:13px;">Open Intern Tasks &amp; Upload Now</a>
+          </div>
+          <p style="font-size:12px;color:#64748b;margin-top:20px;">Best regards,<br/><strong>Vyntyra Mentorship &amp; QA Directorate</strong></p>
+        </div>
+      </div>`;
+
+      try {
+        await resend.emails.send({
+          from: "Vyntyra Mentorship Directorate <noreply@vyntyraconsultancyservices.in>",
+          to: [schedule.internEmail],
+          cc: ["hr@vyntyraconsultancyservices.in"],
+          subject: `⏰ Missed Task Reminder: Please submit ${missedSlots[0].title} by tomorrow`,
+          html,
+        });
+        remindersSent++;
+        const missedIds = new Set(missedSlots.map((m) => m.id));
+        schedule.slots = schedule.slots.map((s) =>
+          missedIds.has(s.id) ? { ...s, lastReminderDate: todayIst } : s
+        );
+        schedule.updatedAt = new Date().toISOString();
+        scheduleModified = true;
+      } catch (err) {
+        console.error("[MissedTaskCron] Email failed for", schedule.internEmail, err);
+      }
+    }
+
+    if (scheduleModified) {
+      await admin.from("site_settings").upsert(
+        { id: row.id, enabled: true, value: JSON.stringify(schedule), updated_at: schedule.updatedAt },
+        { onConflict: "id" }
+      );
+    }
+  }
+
+  return { checkedSchedules, remindersSent, todayIst };
+}
+
+export const triggerMissedTaskRemindersFn = createServerFn({ method: "POST" })
+  .handler(async () => {
+    return await runMissedTaskRemindersJob();
   });

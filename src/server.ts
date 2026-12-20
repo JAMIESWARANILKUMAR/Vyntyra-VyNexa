@@ -82,4 +82,38 @@ export default {
       });
     }
   },
+  async scheduled(_controller: any, env: any, ctx: any) {
+    if (!globalThis.process) {
+      (globalThis as any).process = { env: {} };
+    } else if (!globalThis.process.env) {
+      (globalThis as any).process = { env: {} };
+    }
+    if (env && typeof env === "object") {
+      Object.assign(globalThis.process.env, env);
+      for (const [key, val] of Object.entries(env as Record<string, any>)) {
+        if (typeof val === "string") {
+          if (!globalThis.process.env[key]) globalThis.process.env[key] = val;
+          if (key.startsWith("VITE_")) {
+            const bare = key.replace("VITE_", "");
+            if (!globalThis.process.env[bare]) globalThis.process.env[bare] = val;
+          } else {
+            const viteKey = `VITE_${key}`;
+            if (!globalThis.process.env[viteKey]) globalThis.process.env[viteKey] = val;
+          }
+        }
+      }
+    }
+
+    const job = (async () => {
+      const { runMissedTaskRemindersJob } = await import("./lib/task-handbook.functions");
+      const res = await runMissedTaskRemindersJob();
+      console.log("[Cron 12:00 AM IST] Missed task reminders:", JSON.stringify(res));
+    })();
+
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(job);
+    } else {
+      await job;
+    }
+  },
 };

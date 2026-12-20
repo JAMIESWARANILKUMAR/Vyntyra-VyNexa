@@ -17,6 +17,9 @@
     "enabled": false
   },
   "keep_vars": true,
+  "triggers": {
+    "crons": ["30 18 * * *"]
+  },
   "vars": {
     "CLOUDFLARE_BUCKET_NAME": "vynexa-storage",
     "SUPABASE_URL": "https://yvcocxnucmqxigrgkzha.supabase.co",

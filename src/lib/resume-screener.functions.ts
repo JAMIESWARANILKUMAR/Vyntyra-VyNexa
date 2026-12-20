@@ -729,3 +729,146 @@ export const updateResumeAuditDecisionFn = createServerFn({ method: "POST" })
       applicationId,
     };
   });
+
+export interface ApplicationAiAuditResult {
+  applicationId: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  appliedRole: string;
+  domain: string;
+  matchScore: number;
+  isShortlisted: boolean;
+  verdict: "SHORTLISTED" | "NEEDS_REVIEW" | "NOT_SUITABLE";
+  summary: string;
+  strengths: string[];
+  gaps: string[];
+  requiredIndustrySkills: string[];
+  missingSkills: string[];
+  marketTrends: string;
+  projectAlignmentNotes: string;
+  auditedAt: string;
+}
+
+export const getStoredApplicationAuditFn = createServerFn({ method: "POST" })
+  .inputValidator((d: { applicationId: string }) => d)
+  .handler(async ({ data }): Promise<{ audit: ApplicationAiAuditResult | null }> => {
+    const admin = getAdminClient();
+    const { data: row } = await admin
+      .from("site_settings")
+      .select("value")
+      .eq("id", `app_ai_audit_${data.applicationId}`)
+      .maybeSingle();
+    if (!row?.value) return { audit: null };
+    try {
+      return { audit: JSON.parse(String(row.value)) as ApplicationAiAuditResult };
+    } catch {
+      return { audit: null };
+    }
+  });
+
+export const auditStoredApplicationFn = createServerFn({ method: "POST" })
+  .inputValidator((d: { applicationId: string }) => d)
+  .handler(async ({ data }): Promise<{ audit: ApplicationAiAuditResult }> => {
+    const admin = getAdminClient();
+    const { data: app, error } = await admin
+      .from("applications")
+      .select("*")
+      .eq("id", data.applicationId)
+      .single();
+    if (error || !app) throw new Error(error?.message || "Application not found");
+
+    const fullName = String(app.full_name || "Candidate");
+    const email = String(app.email || "");
+    const phone = String(app.phone || "N/A");
+    const appliedRole = String(app.role_applied || app.position || app.opportunity_type || "Intern");
+    const domain = String(app.domain || app.sub_domain || "Technology & Software");
+
+    let resumeText = "";
+    if (app.resume_path) {
+      try {
+        const { data: fileBlob } = await admin.storage.from("resumes").download(String(app.resume_path));
+        if (fileBlob) {
+          const buf = Buffer.from(await fileBlob.arrayBuffer());
+          resumeText = decodeBase64ToTextFallback(buf.toString("base64"));
+        }
+      } catch {
+        // fallback to application metadata below
+      }
+    }
+
+    const combinedContext = [
+      `Applicant Name: ${fullName}`,
+      `Email: ${email}`,
+      `Phone: ${phone}`,
+      `Applied Role: ${appliedRole}`,
+      `Domain / Specialization: ${domain}`,
+      app.sub_domain ? `Sub-Domain: ${app.sub_domain}` : "",
+      app.years_experience ? `Experience: ${app.years_experience}` : "",
+      app.message ? `Cover Letter / Message: ${app.message}` : "",
+      resumeText ? `Extracted Resume Content:\n${resumeText}` : "Resume binary uploaded; evaluate metadata + available tokens.",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    let aiOut: AiScreeningOutput;
+    try {
+      const prompt = `You are an expert Technical Recruiter & IT Industry Benchmarker at Vyntyra Consultancy Services.
+Audit this received job/internship application against current IT industry requirements for "${appliedRole}" in the "${domain}" domain.
+
+APPLICATION & RESUME DATA:
+${combinedContext.slice(0, 12000)}
+
+Return strict JSON matching:
+{
+  "matchScore": <integer 0-100>,
+  "isShortlisted": <boolean true if matchScore >= 65>,
+  "verdict": <"SHORTLISTED" | "NEEDS_REVIEW" | "NOT_SUITABLE">,
+  "summary": "<concise 2-3 sentence evaluation of candidate fit, role alignment, and industry readiness>",
+  "strengths": ["<matched skill or strength found in resume/profile>"],
+  "gaps": ["<notable gap>"],
+  "requiredIndustrySkills": ["<6-8 key skills currently required in the IT industry for this exact role & domain>"],
+  "missingSkills": ["<industry-required skills that are missing or weak in the candidate's resume>"],
+  "marketTrends": "<1-2 sentences on current industry expectations for this role>",
+  "projectAlignmentNotes": "<brief note on portfolio/experience alignment>"
+}`;
+      aiOut = await generateAiJson<AiScreeningOutput>(prompt, {
+        temperature: 0.2,
+        maxTokens: 1100,
+      });
+    } catch {
+      aiOut = deterministicFallbackScreening(appliedRole, domain, combinedContext);
+    }
+
+    const audit: ApplicationAiAuditResult = {
+      applicationId: data.applicationId,
+      fullName,
+      email,
+      phone,
+      appliedRole,
+      domain,
+      matchScore: Math.max(0, Math.min(100, Math.round(Number(aiOut.matchScore) || 50))),
+      isShortlisted: Boolean(aiOut.isShortlisted),
+      verdict: aiOut.verdict || (aiOut.matchScore >= 65 ? "SHORTLISTED" : aiOut.matchScore >= 50 ? "NEEDS_REVIEW" : "NOT_SUITABLE"),
+      summary: String(aiOut.summary || ""),
+      strengths: Array.isArray(aiOut.strengths) ? aiOut.strengths.slice(0, 8) : [],
+      gaps: Array.isArray(aiOut.gaps) ? aiOut.gaps.slice(0, 6) : [],
+      requiredIndustrySkills: Array.isArray(aiOut.requiredIndustrySkills) ? aiOut.requiredIndustrySkills.slice(0, 8) : [],
+      missingSkills: Array.isArray(aiOut.missingSkills) ? aiOut.missingSkills.slice(0, 8) : [],
+      marketTrends: String(aiOut.marketTrends || ""),
+      projectAlignmentNotes: String(aiOut.projectAlignmentNotes || ""),
+      auditedAt: new Date().toISOString(),
+    };
+
+    await admin.from("site_settings").upsert(
+      {
+        id: `app_ai_audit_${data.applicationId}`,
+        enabled: true,
+        value: JSON.stringify(audit),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "id" }
+    );
+
+    return { audit };
+  });
