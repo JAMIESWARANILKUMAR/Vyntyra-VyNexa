@@ -30,6 +30,7 @@ import {
 } from "recharts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { EmployeeHandbookAudit } from "@/components/employee-handbook-audit";
 import {
   analyzeAndReviewTaskFn,
   processTaskReviewCsvFn,
@@ -299,6 +300,9 @@ export function EmployeeTaskReview({
           </div>
         </div>
       </div>
+
+      {/* Handbook Library, Compliance Audit & Branded Email Draft Automation */}
+      <EmployeeHandbookAudit employeeName={employeeName} />
 
       {/* Single Task AI vs Manual Audit Form */}
       <form

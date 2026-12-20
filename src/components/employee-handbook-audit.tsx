@@ -1,0 +1,553 @@
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  BookOpen,
+  Upload,
+  Sparkles,
+  CheckCircle2,
+  XCircle,
+  Mail,
+  Trash2,
+  Loader2,
+  Clock,
+  FileText,
+  UserCheck,
+  Send,
+  Paperclip,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  saveTaskHandbookFn,
+  listTaskHandbooksFn,
+  deleteTaskHandbookFn,
+  analyzeTaskWithHandbookFn,
+  listHandbookAuditsFn,
+  sendHandbookReviewEmailsFn,
+} from "@/lib/task-handbook.functions";
+
+export function EmployeeHandbookAudit({ employeeName }: { employeeName: string }) {
+  const qc = useQueryClient();
+
+  // Handbook upload state
+  const [hbTitle, setHbTitle] = useState("");
+  const [hbDesc, setHbDesc] = useState("");
+  const [hbFileName, setHbFileName] = useState("");
+  const [hbFileBase64, setHbFileBase64] = useState("");
+  const [hbText, setHbText] = useState("");
+  const [savingHb, setSavingHb] = useState(false);
+
+  // Task vs Handbook audit state
+  const [selectedHandbookId, setSelectedHandbookId] = useState("");
+  const [filterHandbookId, setFilterHandbookId] = useState("ALL");
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskDocName, setTaskDocName] = useState("");
+  const [taskDocBase64, setTaskDocBase64] = useState("");
+  const [taskDocText, setTaskDocText] = useState("");
+  const [autoSendEmail, setAutoSendEmail] = useState(false);
+  const [auditing, setAuditing] = useState(false);
+
+  // Email draft selection & sending
+  const [selectedDraftIds, setSelectedDraftIds] = useState<string[]>([]);
+  const [customNotes, setCustomNotes] = useState("");
+  const [sendingEmails, setSendingEmails] = useState(false);
+
+  const handbooksQ = useQuery({
+    queryKey: ["task-review-handbooks"],
+    queryFn: () => listTaskHandbooksFn(),
+  });
+
+  const auditsQ = useQuery({
+    queryKey: ["handbook-task-drafts", filterHandbookId],
+    queryFn: () => listHandbookAuditsFn({ data: { handbookId: filterHandbookId } }),
+  });
+
+  const handbooks = handbooksQ.data?.handbooks || [];
+  const audits = auditsQ.data?.records || [];
+
+  const readFile = async (
+    file: File,
+    setName: (v: string) => void,
+    setB64: (v: string) => void,
+    setTxt: (v: string) => void
+  ) => {
+    setName(file.name);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const s = String(reader.result || "");
+      setB64(s.includes(",") ? s.split(",")[1] : s);
+    };
+    reader.readAsDataURL(file);
+    if (file.type.startsWith("text/") || /\.(txt|md|csv|json)$/i.test(file.name)) {
+      setTxt((await file.text()).slice(0, 14000));
+    }
+  };
+
+  const handleSaveHandbook = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!hbTitle.trim()) {
+      toast.error("Please enter a Handbook Title.");
+      return;
+    }
+    if (!hbFileBase64 && !hbText.trim()) {
+      toast.error("Please upload a handbook file or paste requirements.");
+      return;
+    }
+    setSavingHb(true);
+    try {
+      const res = await saveTaskHandbookFn({
+        data: {
+          title: hbTitle.trim(),
+          description: hbDesc.trim(),
+          fileName: hbFileName || `${hbTitle.trim()}.txt`,
+          fileBase64: hbFileBase64 || undefined,
+          contentText: hbText.trim() || undefined,
+          uploadedByName: employeeName,
+        },
+      });
+      toast.success(`Handbook "${res.handbook.title}" saved!`);
+      setSelectedHandbookId(res.handbook.id);
+      setHbTitle("");
+      setHbDesc("");
+      setHbFileName("");
+      setHbFileBase64("");
+      setHbText("");
+      await qc.invalidateQueries({ queryKey: ["task-review-handbooks"] });
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to save handbook.");
+    } finally {
+      setSavingHb(false);
+    }
+  };
+
+  const handleDeleteHandbook = async (id: string) => {
+    try {
+      await deleteTaskHandbookFn({ data: { handbookId: id } });
+      if (selectedHandbookId === id) setSelectedHandbookId("");
+      toast.success("Handbook removed.");
+      await qc.invalidateQueries({ queryKey: ["task-review-handbooks"] });
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to delete handbook.");
+    }
+  };
+
+  const handleAnalyzeWithHandbook = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const activeId = selectedHandbookId || handbooks[0]?.id;
+    if (!activeId) {
+      toast.error("Please upload and select a Handbook first.");
+      return;
+    }
+    if (!taskDocBase64 && !taskDocText.trim()) {
+      toast.error("Please upload or paste the Intern's Task Document.");
+      return;
+    }
+    setAuditing(true);
+    try {
+      const res = await analyzeTaskWithHandbookFn({
+        data: {
+          handbookId: activeId,
+          taskTitle: taskTitle.trim() || undefined,
+          taskDocName: taskDocName || undefined,
+          taskDocBase64: taskDocBase64 || undefined,
+          taskDocText: taskDocText.trim() || undefined,
+          autoSendEmail,
+          reviewedByName: employeeName,
+        },
+      });
+      const rec = res.record;
+      toast.success(
+        `${rec.internName} (${rec.overallScore}/100 · ${rec.finalDecision})${
+          rec.emailSent ? " — branded email sent!" : " — saved as email draft."
+        }`
+      );
+      setTaskTitle("");
+      setTaskDocName("");
+      setTaskDocBase64("");
+      setTaskDocText("");
+      await qc.invalidateQueries({ queryKey: ["handbook-task-drafts"] });
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to audit task against handbook.");
+    } finally {
+      setAuditing(false);
+    }
+  };
+
+  const toggleDraft = (id: string) => {
+    setSelectedDraftIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleSendDrafts = async (ids: string[]) => {
+    if (ids.length === 0) {
+      toast.error("Select at least one review draft to email.");
+      return;
+    }
+    setSendingEmails(true);
+    try {
+      const res = await sendHandbookReviewEmailsFn({
+        data: {
+          reviewIds: ids,
+          customNotes: customNotes.trim() || undefined,
+        },
+      });
+      toast.success(
+        `Dispatched ${res.sentCount}/${res.totalRequested} branded evaluation email(s) with attachments!`
+      );
+      setSelectedDraftIds([]);
+      setCustomNotes("");
+      await qc.invalidateQueries({ queryKey: ["handbook-task-drafts"] });
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to send evaluation emails.");
+    } finally {
+      setSendingEmails(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6 text-white">
+      {/* 1. Upload & Save Handbook */}
+      <form
+        onSubmit={handleSaveHandbook}
+        className="rounded-2xl border border-zinc-800 bg-[#0f0f12] p-5 sm:p-6 space-y-4"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+              <BookOpen className="h-4 w-4 text-white" />
+              Task Handbook Library (Benchmark Standard)
+            </h3>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Upload your official project/task handbook so AI evaluates submissions automatically without requiring a manual report.
+            </p>
+          </div>
+          <span className="text-[11px] font-bold text-zinc-300">
+            {handbooks.length} Saved Handbook{handbooks.length === 1 ? "" : "s"}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <Input
+            value={hbTitle}
+            onChange={(e) => setHbTitle(e.target.value)}
+            placeholder="Handbook Title (e.g. Week 4 Backend API Handbook)"
+            className="bg-black text-white border-zinc-700"
+            required
+          />
+          <Input
+            value={hbDesc}
+            onChange={(e) => setHbDesc(e.target.value)}
+            placeholder="Short description / deliverables (optional)"
+            className="bg-black text-white border-zinc-700"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div className="rounded-xl border border-dashed border-zinc-700 bg-black/60 p-3.5 flex flex-col justify-center gap-2">
+            <label className="text-xs font-bold text-zinc-200 flex items-center gap-1.5">
+              <Upload className="h-3.5 w-3.5" /> Upload Handbook File (PDF / DOCX / TXT / MD)
+            </label>
+            <input
+              type="file"
+              accept=".pdf,.doc,.docx,.txt,.md"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) readFile(f, setHbFileName, setHbFileBase64, setHbText);
+              }}
+              className="text-xs text-zinc-300"
+            />
+            {hbFileName && (
+              <p className="text-[11px] text-emerald-400 flex items-center gap-1">
+                <FileText className="h-3 w-3" /> {hbFileName}
+              </p>
+            )}
+          </div>
+          <textarea
+            value={hbText}
+            onChange={(e) => setHbText(e.target.value)}
+            rows={3}
+            placeholder="Or paste handbook rules, checklist, and grading criteria here..."
+            className="w-full rounded-xl border border-zinc-700 bg-black text-white placeholder:text-zinc-500 p-2.5 text-xs outline-none"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {handbooks.map((hb) => (
+              <div
+                key={hb.id}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border ${
+                  selectedHandbookId === hb.id
+                    ? "bg-white text-black border-white"
+                    : "bg-zinc-900 text-zinc-200 border-zinc-700"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => setSelectedHandbookId(hb.id)}
+                  className="cursor-pointer"
+                >
+                  {hb.title}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteHandbook(hb.id)}
+                  className="opacity-70 hover:opacity-100 cursor-pointer"
+                  title="Delete Handbook"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <Button
+            type="submit"
+            disabled={savingHb}
+            className="bg-white hover:bg-zinc-200 text-black font-black gap-1.5"
+          >
+            {savingHb ? <Loader2 className="h-3.5 w-3.5 animate-spin text-black" /> : <BookOpen className="h-3.5 w-3.5 text-black" />}
+            Save Handbook
+          </Button>
+        </div>
+      </form>
+
+      {/* 2. Analyze Task Against Handbook (Auto-Detects Intern ID/Name/Email) */}
+      <form
+        onSubmit={handleAnalyzeWithHandbook}
+        className="rounded-2xl border border-zinc-800 bg-[#0f0f12] p-5 sm:p-6 space-y-4"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-white" />
+              Audit Intern Task vs. Handbook (Auto-Match Intern &amp; Email Draft)
+            </h3>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              AI extracts Intern ID, Name &amp; Email from the document, matches them in Supabase, scores against the handbook + 80/20 Human rule, and saves a branded email draft.
+            </p>
+          </div>
+          <select
+            value={selectedHandbookId || handbooks[0]?.id || ""}
+            onChange={(e) => setSelectedHandbookId(e.target.value)}
+            className="h-9 rounded-lg border border-zinc-700 bg-black px-3 text-xs text-white"
+          >
+            <option value="">-- Select Handbook --</option>
+            {handbooks.map((h) => (
+              <option key={h.id} value={h.id}>
+                {h.title}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div className="space-y-3">
+            <Input
+              value={taskTitle}
+              onChange={(e) => setTaskTitle(e.target.value)}
+              placeholder="Task Title (optional — auto-named from handbook if empty)"
+              className="bg-black text-white border-zinc-700"
+            />
+            <div className="rounded-xl border border-dashed border-zinc-700 bg-black/60 p-3.5 space-y-2">
+              <label className="text-xs font-bold text-zinc-200 flex items-center gap-1.5">
+                <Upload className="h-3.5 w-3.5" /> Upload Intern Task Document (Attached to Email)
+              </label>
+              <input
+                type="file"
+                accept=".pdf,.doc,.docx,.txt,.md"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) readFile(f, setTaskDocName, setTaskDocBase64, setTaskDocText);
+                }}
+                className="text-xs text-zinc-300"
+              />
+              {taskDocName && (
+                <p className="text-[11px] text-emerald-400 flex items-center gap-1">
+                  <Paperclip className="h-3 w-3" /> {taskDocName}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <textarea
+            value={taskDocText}
+            onChange={(e) => setTaskDocText(e.target.value)}
+            rows={5}
+            placeholder="Or paste the intern's task report here (include Intern ID, Name & Email for auto-matching)..."
+            className="w-full rounded-xl border border-zinc-700 bg-black text-white placeholder:text-zinc-500 p-2.5 text-xs outline-none"
+          />
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <label className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-200 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={autoSendEmail}
+              onChange={(e) => setAutoSendEmail(e.target.checked)}
+              className="rounded border-zinc-600"
+            />
+            Auto-send branded evaluation email immediately after audit
+          </label>
+
+          <Button
+            type="submit"
+            disabled={auditing}
+            className="bg-white hover:bg-zinc-200 text-black font-black gap-1.5"
+          >
+            {auditing ? <Loader2 className="h-4 w-4 animate-spin text-black" /> : <Sparkles className="h-4 w-4 text-black" />}
+            {auditing ? "Auditing vs. Handbook..." : "Analyze vs. Handbook & Save Draft"}
+          </Button>
+        </div>
+      </form>
+
+      {/* 3. Stored Scores & Branded Email Drafts */}
+      <div className="rounded-2xl border border-zinc-800 bg-[#0f0f12] p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+              <Mail className="h-4 w-4 text-white" />
+              Stored Scores &amp; Branded Email Drafts ({audits.length})
+            </h3>
+            <p className="text-xs text-zinc-400">
+              Filter by handbook, review positives/flaws/modifications, and send branded emails with attached documents in one click.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={filterHandbookId}
+              onChange={(e) => setFilterHandbookId(e.target.value)}
+              className="h-8 rounded-lg border border-zinc-700 bg-black px-2.5 text-xs text-white"
+            >
+              <option value="ALL">All Handbooks</option>
+              {handbooks.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.title}
+                </option>
+              ))}
+            </select>
+            <Button
+              type="button"
+              size="sm"
+              disabled={sendingEmails || selectedDraftIds.length === 0}
+              onClick={() => handleSendDrafts(selectedDraftIds)}
+              className="h-8 bg-white hover:bg-zinc-200 text-black font-black text-xs gap-1.5"
+            >
+              {sendingEmails ? <Loader2 className="h-3.5 w-3.5 animate-spin text-black" /> : <Send className="h-3.5 w-3.5 text-black" />}
+              Send to Selected ({selectedDraftIds.length})
+            </Button>
+          </div>
+        </div>
+
+        <Input
+          value={customNotes}
+          onChange={(e) => setCustomNotes(e.target.value)}
+          placeholder="Optional reviewer note to include inside the next dispatched corporate email..."
+          className="bg-black text-white border-zinc-700 text-xs"
+        />
+
+        {audits.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-zinc-800 p-8 text-center text-xs text-zinc-400">
+            No handbook-audited drafts yet. Upload a handbook and analyze a task report above.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {audits.map((rec) => (
+              <div
+                key={rec.id}
+                className="rounded-xl border border-zinc-800 bg-black/60 p-4 space-y-3"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={selectedDraftIds.includes(rec.id)}
+                      onChange={() => toggleDraft(rec.id)}
+                      className="mt-1 rounded border-zinc-600"
+                    />
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-extrabold text-sm text-white">{rec.internName}</span>
+                        <span className="text-[10px] font-mono text-zinc-300 bg-zinc-900 border border-zinc-700 px-2 py-0.5 rounded-md">
+                          {rec.internId}
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black ${
+                            rec.finalDecision === "APPROVED"
+                              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                              : "bg-rose-500/20 text-rose-300 border border-rose-500/40"
+                          }`}
+                        >
+                          {rec.finalDecision === "APPROVED" ? (
+                            <CheckCircle2 className="h-3 w-3" />
+                          ) : (
+                            <XCircle className="h-3 w-3" />
+                          )}
+                          {rec.finalDecision} · {rec.overallScore}/100
+                        </span>
+                        {rec.matchedProfileId && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-200 text-[10px] font-bold">
+                            <UserCheck className="h-3 w-3" /> DB Matched
+                          </span>
+                        )}
+                        {rec.emailSent && (
+                          <span className="px-2 py-0.5 rounded-full bg-white text-black text-[10px] font-black">
+                            Email Sent
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-zinc-400 mt-0.5">
+                        {rec.taskTitle} · Handbook: {rec.handbookTitle} · {rec.internEmail || "No email detected"} · Human {rec.humanPercent}% / AI {rec.aiPercent}%
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {rec.resubmitDueAt && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-300">
+                        <Clock className="h-3 w-3" /> Due: {new Date(rec.resubmitDueAt).toLocaleDateString("en-IN")}
+                      </span>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={sendingEmails || !rec.internEmail}
+                      onClick={() => handleSendDrafts([rec.id])}
+                      className="h-7 bg-white hover:bg-zinc-200 text-black font-black text-[11px] gap-1"
+                    >
+                      <Send className="h-3 w-3 text-black" />
+                      {rec.emailSent ? "Resend" : "Send Email"}
+                    </Button>
+                  </div>
+                </div>
+
+                <p className="text-xs text-zinc-200 bg-zinc-950 rounded-lg p-2.5 border border-zinc-800">
+                  {rec.summary}
+                </p>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-[11px]">
+                  <div className="rounded-lg bg-zinc-950 border border-zinc-800 p-2.5">
+                    <span className="font-bold text-emerald-400 block mb-1">Positives</span>
+                    <span className="text-zinc-300">{rec.positives?.join(" · ") || "—"}</span>
+                  </div>
+                  <div className="rounded-lg bg-zinc-950 border border-zinc-800 p-2.5">
+                    <span className="font-bold text-amber-400 block mb-1">Flaws &amp; Missing</span>
+                    <span className="text-zinc-300">
+                      {[...(rec.missingRequirements || []), ...(rec.flawsAndMistakes || [])].join(" · ") || "None"}
+                    </span>
+                  </div>
+                  <div className="rounded-lg bg-zinc-950 border border-zinc-800 p-2.5">
+                    <span className="font-bold text-white block mb-1">Modifications Required</span>
+                    <span className="text-zinc-300">{rec.modificationsRequired?.join(" · ") || "None"}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
