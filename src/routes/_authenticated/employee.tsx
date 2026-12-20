@@ -1542,7 +1542,7 @@ function EmployeeDashboard() {
       {/* ── ANIMATED COMMAND SLIDE-IN NAVIGATION DRAWER ── */}
       <AnimatePresence>
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-[100] flex justify-end">
+        <div className="fixed inset-0 z-[150] flex justify-end">
           {/* Backdrop Overlay */}
           <motion.div
             initial={{ opacity: 0 }}
@@ -1596,14 +1596,14 @@ function EmployeeDashboard() {
             </div>
 
             {/* Employee Profile Card inside Drawer */}
-            <div className="p-4 bg-zinc-900/90 border-b border-zinc-800 space-y-3">
+            <div className="p-4 bg-black/60 border-b border-white/[0.09] space-y-3">
               <div className="flex items-center gap-3">
-                <ProfileAvatar url={profile?.avatar_url} name={displayName} className="h-12 w-12 rounded-2xl ring-2 ring-indigo-500/40 shadow-md shrink-0" />
+                <ProfileAvatar url={profile?.avatar_url} name={displayName} className="h-12 w-12 rounded-2xl ring-2 ring-indigo-400/50 shadow-lg shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <h4 className="font-extrabold text-sm text-white truncate">{displayName}</h4>
-                  <p className="text-xs text-slate-400 font-mono truncate">{email}</p>
-                  <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                    <span className="text-[9px] font-mono font-bold text-indigo-300 bg-indigo-950 border border-indigo-500/40 px-2 py-0.5 rounded-md">
+                  <h4 className="font-black text-sm text-white truncate">{displayName}</h4>
+                  <p className="text-[11px] text-zinc-400 font-mono truncate">{email}</p>
+                  <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                    <span className="text-[9px] font-mono font-bold text-zinc-200 bg-zinc-900 border border-white/15 px-2 py-0.5 rounded-full">
                       {profile?.position || "Executive Associate"}
                     </span>
                   </div>
@@ -1611,7 +1611,7 @@ function EmployeeDashboard() {
               </div>
 
               {/* Shift Biometric Action */}
-              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-800">
+              <div className="grid grid-cols-2 gap-2 pt-2.5 border-t border-white/[0.08]">
                 {!todayAttendance ? (
                   <Button
                     size="sm"
@@ -1619,9 +1619,9 @@ function EmployeeDashboard() {
                       handleClockIn();
                       setMobileMenuOpen(false);
                     }}
-                    className="h-9 text-xs font-black bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white w-full rounded-xl gap-1.5 shadow-md cursor-pointer"
+                    className="h-9 text-xs font-black bg-white hover:bg-zinc-200 text-black w-full rounded-xl gap-1.5 shadow-md cursor-pointer"
                   >
-                    <Fingerprint className="h-3.5 w-3.5" /> Clock In
+                    <Fingerprint className="h-3.5 w-3.5 text-black" /> Clock In
                   </Button>
                 ) : !todayAttendance.clock_out_time ? (
                   <Button
@@ -1630,12 +1630,12 @@ function EmployeeDashboard() {
                       handleClockOut();
                       setMobileMenuOpen(false);
                     }}
-                    className="h-9 text-xs font-bold border-rose-500/40 bg-rose-950/40 text-rose-300 hover:bg-rose-900/60 w-full rounded-xl gap-1.5 cursor-pointer"
+                    className="h-9 text-xs font-bold border border-rose-400/40 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25 w-full rounded-xl gap-1.5 cursor-pointer"
                   >
-                    <Fingerprint className="h-3.5 w-3.5 text-rose-400" /> Clock Out
+                    <Fingerprint className="h-3.5 w-3.5 text-rose-300" /> Clock Out
                   </Button>
                 ) : (
-                  <div className="px-2.5 py-2 rounded-xl bg-slate-900 text-center text-[10px] font-bold text-slate-400 border border-zinc-800">
+                  <div className="px-2.5 py-2 rounded-xl bg-zinc-900 text-center text-[10px] font-bold text-emerald-400 border border-white/10">
                     ✓ Shift Ended
                   </div>
                 )}
@@ -1647,21 +1647,48 @@ function EmployeeDashboard() {
                     setMobileMenuOpen(false);
                     setProfileModalOpen(true);
                   }}
-                  className="h-9 text-xs font-bold bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800 rounded-xl gap-1.5 cursor-pointer"
+                  className="h-9 text-xs font-bold bg-zinc-900 border-white/15 text-white hover:bg-zinc-800 rounded-xl gap-1.5 cursor-pointer"
                 >
-                  <User className="h-3.5 w-3.5 text-indigo-400" /> Settings
+                  <User className="h-3.5 w-3.5 text-zinc-300" /> Settings
                 </Button>
               </div>
             </div>
 
             {/* Categorized Executive Tab List */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-2 scrollbar-thin">
-              <h5 className="text-[10px] font-black uppercase tracking-wider text-slate-500 px-2 mb-2">
+            <div className="flex-1 overflow-y-auto p-3.5 space-y-1.5 scrollbar-thin">
+              <h5 className="text-[10px] font-black uppercase tracking-[0.14em] text-zinc-500 px-2.5 pb-1.5">
                 Executive Modules &amp; Directories
               </h5>
               <div className="space-y-1">
                 {TABS.map((tab: any) => {
                   const isActive = activeTab === tab.id;
+                  const iconMap: Record<string, any> = {
+                    overview: BarChart3,
+                    tasks: ClipboardList,
+                    attendance: Fingerprint,
+                    leave: CalendarX2,
+                    payouts: Wallet,
+                    banking: Building2,
+                    support: LifeBuoy,
+                    resolver_support: HelpCircle,
+                    meetings: Video,
+                    interviews: Sparkles,
+                    my_interns: GraduationCap,
+                    campaigns: Send,
+                    corporate_mail: Mail,
+                    vyntyra_chat: MessageSquare,
+                    resume_screener: FileCheck,
+                    task_review: CheckSquare,
+                    "dataset-vault": Database,
+                    announcements: Bell,
+                    team: Users,
+                    resources: BookOpen,
+                    locker: FolderOpen,
+                    contact: User,
+                    security: ShieldCheck,
+                    refer: Coins,
+                  };
+                  const TabIcon = iconMap[tab.id] || Layers;
                   return (
                     <button
                       key={tab.id}
@@ -1670,25 +1697,34 @@ function EmployeeDashboard() {
                         setActiveTab(tab.id as any);
                         setMobileMenuOpen(false);
                       }}
-                      className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
+                      className={`group w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                         isActive
-                          ? "bg-white text-black shadow-lg border border-white"
-                          : "bg-slate-900/60 text-slate-300 border border-white/[0.08] hover:bg-slate-800 hover:text-white"
+                          ? "bg-white text-black shadow-[0_0_24px_rgba(255,255,255,0.16)] border border-white"
+                          : "bg-white/[0.025] text-zinc-200 border border-white/[0.06] hover:bg-white/[0.07] hover:border-white/[0.14] hover:text-white hover:translate-x-1"
                       }`}
                     >
-                      <div className="flex items-center gap-2.5">
-                        <span className="tracking-tight">{tab.label}</span>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`h-7 w-7 rounded-lg flex items-center justify-center shrink-0 ${
+                            isActive
+                              ? "bg-black/10 text-black"
+                              : "bg-zinc-900 border border-white/[0.08] text-zinc-300 group-hover:text-white"
+                          }`}
+                        >
+                          <TabIcon className="h-3.5 w-3.5" />
+                        </span>
+                        <span className="tracking-tight truncate">{tab.label}</span>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         {('badge' in tab && tab.badge !== undefined) && tab.badge > 0 && (
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-black ${
-                            isActive ? "bg-white/30 text-white" : "bg-slate-800 text-indigo-300 border border-slate-700"
+                            isActive ? "bg-black text-white" : "bg-zinc-800 text-zinc-200 border border-white/15"
                           }`}>
                             {tab.badge}
                           </span>
                         )}
-                        <ChevronRight className={`h-3.5 w-3.5 ${isActive ? "text-black" : "text-zinc-500"}`} />
+                        <ChevronRight className={`h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 ${isActive ? "text-black" : "text-zinc-500"}`} />
                       </div>
                     </button>
                   );
