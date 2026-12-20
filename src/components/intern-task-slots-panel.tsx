@@ -16,6 +16,7 @@ import {
   getInternTaskScheduleFn,
   submitInternSlotDocumentFn,
 } from "@/lib/task-handbook.functions";
+import { extractReadableTextFromFile } from "@/lib/doc-text-extractor";
 
 export function InternTaskSlotsPanel({ userId }: { userId: string }) {
   const qc = useQueryClient();
@@ -69,6 +70,8 @@ export function InternTaskSlotsPanel({ userId }: { userId: string }) {
         reader.readAsDataURL(file);
       });
 
+      const extractedText = await extractReadableTextFromFile(file, 15000);
+
       await submitInternSlotDocumentFn({
         data: {
           userId,
@@ -76,6 +79,7 @@ export function InternTaskSlotsPanel({ userId }: { userId: string }) {
           fileName: file.name,
           fileMimeType: file.type || "application/pdf",
           fileBase64: base64,
+          extractedText: extractedText || undefined,
         },
       });
       toast.success(`Uploaded "${file.name}"! Visible to Employee Mentors & Super Admin.`);

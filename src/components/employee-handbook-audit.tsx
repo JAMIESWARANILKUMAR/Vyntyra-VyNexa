@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { extractReadableTextFromFile } from "@/lib/doc-text-extractor";
 import {
   saveTaskHandbookFn,
   listTaskHandbooksFn,
@@ -54,7 +55,10 @@ export function EmployeeHandbookAudit({ employeeName }: { employeeName: string }
   const [taskDocName, setTaskDocName] = useState("");
   const [taskDocBase64, setTaskDocBase64] = useState("");
   const [taskDocText, setTaskDocText] = useState("");
-  const [autoSendEmail, setAutoSendEmail] = useState(false);
+  const [manualInternName, setManualInternName] = useState("");
+  const [manualInternId, setManualInternId] = useState("");
+  const [manualInternEmail, setManualInternEmail] = useState("");
+  const [autoSendEmail, setAutoSendEmail] = useState(true);
   const [auditing, setAuditing] = useState(false);
 
   // Email draft selection & sending
@@ -115,8 +119,12 @@ export function EmployeeHandbookAudit({ employeeName }: { employeeName: string }
       setB64(s.includes(",") ? s.split(",")[1] : s);
     };
     reader.readAsDataURL(file);
-    if (file.type.startsWith("text/") || /\.(txt|md|csv|json)$/i.test(file.name)) {
-      setTxt((await file.text()).slice(0, 14000));
+    const extracted = await extractReadableTextFromFile(file, 15000);
+    if (extracted) {
+      setTxt(extracted);
+      toast.success(`Extracted ${extracted.length.toLocaleString()} characters from ${file.name}`);
+    } else {
+      toast.info(`Loaded ${file.name} — paste text if it is a scanned image PDF.`);
     }
   };
 
@@ -188,15 +196,16 @@ export function EmployeeHandbookAudit({ employeeName }: { employeeName: string }
           taskDocName: taskDocName || undefined,
           taskDocBase64: taskDocBase64 || undefined,
           taskDocText: taskDocText.trim() || undefined,
+          internId: manualInternId.trim() || undefined,
+          internName: manualInternName.trim() || undefined,
+          internEmail: manualInternEmail.trim() || undefined,
           autoSendEmail,
           reviewedByName: employeeName,
         },
       });
       const rec = res.record;
       toast.success(
-        `${rec.internName} (${rec.overallScore}/100 · ${rec.finalDecision})${
-          rec.emailSent ? " — branded email sent!" : " — saved as email draft."
-        }`
+        `${rec.internName} (${rec.overallScore}/100 · ${rec.finalDecision}) — ${rec.emailStatusMessage || (rec.emailSent ? "Emailed Intern + HR!" : "Saved as draft.")}`
       );
       setTaskTitle("");
       setTaskDocName("");
@@ -349,6 +358,28 @@ export function EmployeeHandbookAudit({ employeeName }: { employeeName: string }
             onChange={(e) => setHbDesc(e.target.value)}
             placeholder="Short description / deliverables (optional)"
             className="bg-black text-white border-zinc-700"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          <Input
+            value={manualInternName}
+            onChange={(e) => setManualInternName(e.target.value)}
+            placeholder="Intern Name (auto-detected if empty)"
+            className="bg-black text-white border-zinc-700 text-xs h-9"
+          />
+          <Input
+            value={manualInternId}
+            onChange={(e) => setManualInternId(e.target.value)}
+            placeholder="Intern ID (e.g. VYNT-12/26-...)"
+            className="bg-black text-white border-zinc-700 text-xs h-9"
+          />
+          <Input
+            type="email"
+            value={manualInternEmail}
+            onChange={(e) => setManualInternEmail(e.target.value)}
+            placeholder="Intern Email (auto-detected + CC HR)"
+            className="bg-black text-white border-zinc-700 text-xs h-9"
           />
         </div>
 
@@ -572,6 +603,28 @@ export function EmployeeHandbookAudit({ employeeName }: { employeeName: string }
           </select>
         </div>
 
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          <Input
+            value={manualInternName}
+            onChange={(e) => setManualInternName(e.target.value)}
+            placeholder="Intern Name (auto-detected if empty)"
+            className="bg-black text-white border-zinc-700 text-xs h-9"
+          />
+          <Input
+            value={manualInternId}
+            onChange={(e) => setManualInternId(e.target.value)}
+            placeholder="Intern ID (e.g. VYNT-12/26-...)"
+            className="bg-black text-white border-zinc-700 text-xs h-9"
+          />
+          <Input
+            type="email"
+            value={manualInternEmail}
+            onChange={(e) => setManualInternEmail(e.target.value)}
+            placeholder="Intern Email (auto-detected + CC HR)"
+            className="bg-black text-white border-zinc-700 text-xs h-9"
+          />
+        </div>
+
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           <div className="space-y-3">
             <Input
@@ -722,13 +775,18 @@ export function EmployeeHandbookAudit({ employeeName }: { employeeName: string }
                           </span>
                         )}
                         {rec.emailSent && (
-                          <span className="px-2 py-0.5 rounded-full bg-white text-black text-[10px] font-black">
-                            Email Sent
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-[10px] font-black">
+                            {rec.emailStatusMessage || "Emailed Intern + HR"}
+                          </span>
+                        )}
+                        {rec.evaluatedByModel && (
+                          <span className="px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-500/30 text-violet-300 text-[10px] font-bold">
+                            {rec.evaluatedByModel}
                           </span>
                         )}
                       </div>
                       <p className="text-xs text-zinc-400 mt-0.5">
-                        {rec.taskTitle} · Handbook: {rec.handbookTitle} · {rec.internEmail || "No email detected"} · Human {rec.humanPercent}% / AI {rec.aiPercent}%
+                        {rec.taskTitle} · Handbook: {rec.handbookTitle} · {rec.internEmail || "HR Only (no intern email)"} · Human {rec.humanPercent}% / AI {rec.aiPercent}%
                       </p>
                     </div>
                   </div>
@@ -751,7 +809,7 @@ export function EmployeeHandbookAudit({ employeeName }: { employeeName: string }
                     <Button
                       type="button"
                       size="sm"
-                      disabled={sendingEmails || !rec.internEmail}
+                      disabled={sendingEmails}
                       onClick={() => handleSendDrafts([rec.id])}
                       className="h-7 bg-white hover:bg-zinc-200 text-black font-black text-[11px] gap-1"
                     >

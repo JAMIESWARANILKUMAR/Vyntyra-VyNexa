@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
+import JSZip from "jszip";
 import { Resend } from "resend";
 import { getAdminClient } from "@/integrations/supabase/admin";
-import { generateAiJson } from "@/lib/ai-gateway";
+import { generateAiJson, getAiGatewayConfig } from "@/lib/ai-gateway";
 import { getEnv } from "@/lib/env";
 
 export interface TaskHandbookRecord {
@@ -50,9 +51,41 @@ export interface HandbookAuditRecord {
   draftEmailBody: string;
   emailSent: boolean;
   emailSentAt?: string | null;
+  emailStatusMessage?: string;
+  evaluatedByModel?: string;
   source: "HANDBOOK_AUDIT";
   reviewedByName: string;
   reviewedAt: string;
+}
+
+async function extractServerText(base64?: string | null, fileName?: string | null): Promise<string> {
+  if (!base64) return "";
+  try {
+    const buf = Buffer.from(base64, "base64");
+    const lower = (fileName || "").toLowerCase();
+    if (lower.endsWith(".docx")) {
+      try {
+        const zip = await JSZip.loadAsync(buf);
+        const docXml = await zip.file("word/document.xml")?.async("string");
+        if (docXml) {
+          const text = docXml
+            .replace(/<\/w:p>/g, "\n")
+            .replace(/<[^>]+>/g, " ")
+            .replace(/&amp;/g, "&")
+            .replace(/&lt;/g, "<")
+            .replace(/&gt;/g, ">")
+            .replace(/[ \t]+/g, " ")
+            .replace(/\n{3,}/g, "\n\n")
+            .trim();
+          if (text.length > 20) return text.slice(0, 14000);
+        }
+      } catch {}
+    }
+    const raw = buf.toString("utf-8");
+    return raw.replace(/[^\x20-\x7E\n\r\t]/g, " ").replace(/\s+/g, " ").trim().slice(0, 14000);
+  } catch {
+    return "";
+  }
 }
 
 function decodeBase64Text(base64?: string | null): string {
@@ -205,10 +238,12 @@ async function dispatchHandbookEmail(
   customSubject?: string,
   customNotes?: string,
   options?: { overrideToEmail?: string; ccHr?: boolean }
-): Promise<boolean> {
+): Promise<{ ok: boolean; sentTo: string[]; error?: string }> {
   const resendKey = getEnv("RESEND_API_KEY");
-  const primaryTo = options?.overrideToEmail?.trim() || rec.internEmail;
-  if (!resendKey || !primaryTo || !primaryTo.includes("@")) return false;
+  const hrEmail = "hr@vyntyraconsultancyservices.in";
+  const primaryTo = options?.overrideToEmail?.trim() || rec.internEmail?.trim() || hrEmail;
+  if (!resendKey) return { ok: false, sentTo: [], error: "RESEND_API_KEY is not configured" };
+  if (!primaryTo || !primaryTo.includes("@")) return { ok: false, sentTo: [], error: "No valid recipient email" };
 
   const fromEmail = senderEmail?.trim() || "noreply@vyntyraconsultancyservices.in";
   const fromName = senderName?.trim() || "Vyntyra Task Evaluation Desk";
@@ -217,8 +252,8 @@ async function dispatchHandbookEmail(
     : customSubject?.trim() || rec.draftEmailSubject;
   const html = buildBrandedHandbookEmailHtml(rec, customNotes);
   const ccList =
-    !options?.overrideToEmail && options?.ccHr !== false && primaryTo.toLowerCase() !== "hr@vyntyraconsultancyservices.in"
-      ? ["hr@vyntyraconsultancyservices.in"]
+    !options?.overrideToEmail && options?.ccHr !== false && primaryTo.toLowerCase() !== hrEmail
+      ? [hrEmail]
       : undefined;
 
   const attachments: Array<{ filename: string; content: Buffer }> = [];
@@ -254,9 +289,12 @@ async function dispatchHandbookEmail(
         ...(attachments.length > 0 ? { attachments } : {}),
       });
     }
-    return !res.error;
-  } catch {
-    return false;
+    if (res.error) {
+      return { ok: false, sentTo: [], error: res.error.message || "Resend error" };
+    }
+    return { ok: true, sentTo: ccList ? [primaryTo, ...ccList] : [primaryTo] };
+  } catch (err: any) {
+    return { ok: false, sentTo: [], error: err?.message || "Email dispatch failed" };
   }
 }
 
@@ -273,7 +311,7 @@ export const saveTaskHandbookFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const admin = getAdminClient();
-    const text = (data.contentText || "").trim() || decodeBase64Text(data.fileBase64);
+    const text = (data.contentText || "").trim() || (await extractServerText(data.fileBase64, data.fileName));
     if (!data.title.trim()) throw new Error("Handbook Title is required.");
     if (!text) throw new Error("Please upload a handbook file or paste handbook requirements.");
 
@@ -404,23 +442,28 @@ export const analyzeTaskWithHandbookFn = createServerFn({ method: "POST" })
       }
     }
 
-    const taskContent = (data.taskDocText || "").trim() || decodeBase64Text(data.taskDocBase64);
+    const taskContent = (data.taskDocText || "").trim() || (await extractServerText(data.taskDocBase64, data.taskDocName));
     if (!handbookText) throw new Error("Please select or upload a Handbook document first.");
-    if (!taskContent) throw new Error("Please upload or paste the Intern's Task Document.");
+    if (!taskContent) throw new Error("Could not extract readable text from the uploaded document. Please upload a valid PDF, DOCX, or TXT file.");
 
-    // AI Evaluation against Handbook + 80/20 rule + Intern Extraction
+    // AI Evaluation against Handbook + 80/20 rule + Intern Extraction (Prefer OpenAI if configured, with auto failover)
     let aiRes: any;
+    let evaluatedByModel = "heuristic";
+    const gwConfig = getAiGatewayConfig();
     try {
-      const prompt = `Perform an IN-DEPTH, rigorous QA evaluation of an intern's submitted task report strictly against the official Task Handbook and Vyntyra's 80% Human / 20% AI authorship policy.
+      const prompt = `Perform an IN-DEPTH, strict QA evaluation of an intern's submitted document against the official Task Handbook and Vyntyra's 80% Human / 20% AI authorship policy.
+
+IMPORTANT VALIDATION FIRST:
+Check if the submitted document is actually a relevant Task Report for this Handbook. If the user uploaded a Resume/CV, bio, offer letter, or unrelated document instead of a task report, you MUST flag it immediately, score handbookComplianceScore <= 20, overallScore <= 25, and clearly state in summary and flawsAndMistakes that a wrong/unrelated document (e.g. Resume/CV) was uploaded.
 
 === OFFICIAL HANDBOOK: ${handbookTitle} ===
 ${handbookText.slice(0, 10000)}
 
-=== INTERN TASK DOCUMENT: ${data.taskDocName || data.taskTitle || "Submission"} ===
+=== SUBMITTED DOCUMENT: ${data.taskDocName || data.taskTitle || "Submission"} ===
 ${taskContent.slice(0, 12000)}
 
 Evaluate ALL dimensions in depth:
-1. Extract the intern's ID (e.g. VYNT-...), Name, and Email from the task document if present.
+1. Extract the intern's ID (e.g. VYNT-...), Name, and Email from the document if present.
 2. Formatting Score (0-100) + specific formattingNotes (headings, spacing, hierarchy, cleanliness).
 3. Information & Technical Depth Score (0-100) + missingRequirements from the handbook.
 4. Grammar & Language Score (0-100) + explicit grammarMistakes list (spelling, tense, syntax issues found).
@@ -444,8 +487,8 @@ Return strictly valid JSON:
   "overallScore": <0-100>,
   "hasFooterBrandingOrInternId": <boolean>,
   "footerVerificationNotes": "<1 sentence verifying bottom branding / Intern ID>",
-  "summary": "<detailed 4-5 sentence executive review covering formatting, grammar, handbook structure, information depth, and authorship>",
-  "positives": ["<positive 1>", "<positive 2>", "<positive 3>"],
+  "summary": "<detailed 4-5 sentence executive review covering document relevance, formatting, grammar, handbook structure, information depth, and authorship>",
+  "positives": ["<positive 1>", "<positive 2>"],
   "flawsAndMistakes": ["<flaw/mistake 1>", "<flaw/mistake 2>"],
   "grammarMistakes": ["<specific grammar/spelling issue or 'No major grammar errors'>"],
   "formattingNotes": ["<formatting observation 1>"],
@@ -454,32 +497,57 @@ Return strictly valid JSON:
 }`;
 
       const out = await generateAiJson<any>({
-        provider: "auto",
-        model: "gemini-2.5-flash",
-        openRouterModel: "google/gemini-2.5-flash",
+        provider: gwConfig.hasOpenAi ? "openai" : "auto",
+        model: gwConfig.hasOpenAi ? "gpt-4o-mini" : "gemini-2.5-flash",
+        openRouterModel: "openai/gpt-4o-mini",
         temperature: 0.15,
         systemInstruction:
           "You are a strict corporate QA auditor. Evaluate tasks strictly against the provided handbook and enforce the 80% Human / 20% AI authorship rule.",
         prompt,
       });
       aiRes = out.data || {};
-    } catch {
+      evaluatedByModel = `${out.provider}:${out.model}`;
+    } catch (aiErr: any) {
+      // Dynamic content-aware fallback (never hardcoded 80%!)
       const emailMatch = taskContent.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
       const idMatch = taskContent.match(/VYNT-[A-Z0-9\/-]+/i);
+      const lowerTask = taskContent.toLowerCase();
+      const isResumeUploaded = /\b(curriculum vitae|resume|work experience|education|cgpa|b\.?tech|career objective|skills)\b/i.test(lowerTask)
+        && !/\b(task report|deliverable|methodology|implementation|conclusion)\b/i.test(lowerTask);
+      const hbTokens = Array.from(new Set(handbookText.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 5))).slice(0, 40);
+      const matchedTokens = hbTokens.filter((w) => lowerTask.includes(w));
+      const overlapRatio = hbTokens.length > 0 ? matchedTokens.length / hbTokens.length : 0;
+      const computedCompliance = isResumeUploaded ? 15 : Math.min(92, Math.max(25, Math.round(25 + overlapRatio * 70)));
+      const hasFooterId = Boolean(idMatch) || /vyntyra/i.test(lowerTask.slice(-600));
       aiRes = {
         detectedInternId: idMatch ? idMatch[0] : "",
         detectedInternName: "",
         detectedInternEmail: emailMatch ? emailMatch[0] : "",
-        handbookComplianceScore: 78,
-        humanPercent: 85,
-        aiPercent: 15,
-        overallScore: 80,
-        summary: "Fallback heuristic handbook audit completed.",
-        positives: ["Submission follows basic structure"],
-        flawsAndMistakes: [],
-        missingRequirements: [],
-        modificationsRequired: ["Verify all handbook deliverables manually"],
+        handbookComplianceScore: computedCompliance,
+        formattingScore: isResumeUploaded ? 30 : Math.min(88, Math.max(40, Math.round(45 + overlapRatio * 40))),
+        informationScore: computedCompliance,
+        grammarScore: 76,
+        structureScore: computedCompliance,
+        humanPercent: isResumeUploaded ? 90 : 82,
+        aiPercent: isResumeUploaded ? 10 : 18,
+        overallScore: computedCompliance,
+        hasFooterBrandingOrInternId: hasFooterId,
+        footerVerificationNotes: hasFooterId ? "Intern ID / Vyntyra reference found." : "Missing Vyntyra branding or Intern ID in footer.",
+        summary: isResumeUploaded
+          ? `Wrong document detected: The uploaded file (${data.taskDocName}) appears to be a Resume/CV rather than a task report for "${handbookTitle}". Score reduced to ${computedCompliance}/100.`
+          : `Content-overlap audit (${matchedTokens.length}/${hbTokens.length} handbook terms matched). AI API fallback note: ${aiErr?.message || "Unavailable"}.`,
+        positives: matchedTokens.length > 0 ? [`Matched ${matchedTokens.length} handbook concepts: ${matchedTokens.slice(0, 5).join(", ")}`] : [],
+        flawsAndMistakes: isResumeUploaded
+          ? ["Uploaded document is a Resume/CV instead of the assigned Task Report."]
+          : [`AI deep analysis unavailable (${aiErr?.message || "API error"}); low handbook keyword alignment (${Math.round(overlapRatio * 100)}%).`],
+        grammarMistakes: [],
+        formattingNotes: [hasFooterId ? "Footer ID/branding present." : "Missing footer branding or Intern ID."],
+        missingRequirements: isResumeUploaded ? ["Valid Task Report following handbook sections"] : [],
+        modificationsRequired: isResumeUploaded
+          ? ["Upload the actual Task Report instead of a Resume."]
+          : ["Ensure all handbook sections and deliverables are explicitly covered."],
       };
+      evaluatedByModel = "content-overlap-fallback";
     }
 
     const humanPercent = Math.max(0, Math.min(100, Math.round(Number(aiRes.humanPercent ?? 75))));
@@ -585,16 +653,23 @@ Return strictly valid JSON:
       draftEmailBody: aiRes.summary || "",
       emailSent: false,
       emailSentAt: null,
+      emailStatusMessage: "Draft saved (not yet sent)",
+      evaluatedByModel,
       source: "HANDBOOK_AUDIT",
       reviewedByName: data.reviewedByName || "Employee",
       reviewedAt: new Date().toISOString(),
     };
 
-    // Auto-send corporate branded email if requested
-    if (data.autoSendEmail && record.internEmail) {
-      const sent = await dispatchHandbookEmail(record);
-      record.emailSent = sent;
-      if (sent) record.emailSentAt = new Date().toISOString();
+    // Auto-send corporate branded email to Intern + HR (or HR alone if intern email wasn't found)
+    if (data.autoSendEmail !== false) {
+      const mailRes = await dispatchHandbookEmail(record);
+      record.emailSent = mailRes.ok;
+      if (mailRes.ok) {
+        record.emailSentAt = new Date().toISOString();
+        record.emailStatusMessage = `Emailed: ${mailRes.sentTo.join(", ")}`;
+      } else {
+        record.emailStatusMessage = `Email failed: ${mailRes.error || "Unknown error"}`;
+      }
     }
 
     // Store in `site_settings` (`handbook_task_drafts`)
@@ -711,18 +786,21 @@ export const sendHandbookReviewEmailsFn = createServerFn({ method: "POST" })
     const nowIso = new Date().toISOString();
 
     for (const rec of list) {
-      if (data.reviewIds.includes(rec.id) && rec.internEmail) {
-        const ok = await dispatchHandbookEmail(
+      if (data.reviewIds.includes(rec.id)) {
+        const mailRes = await dispatchHandbookEmail(
           rec,
           data.senderEmail,
           data.senderName,
           undefined,
           data.customNotes
         );
-        if (ok) {
+        if (mailRes.ok) {
           rec.emailSent = true;
           rec.emailSentAt = nowIso;
+          rec.emailStatusMessage = `Emailed: ${mailRes.sentTo.join(", ")}`;
           sentCount++;
+        } else {
+          rec.emailStatusMessage = `Email failed: ${mailRes.error || "Unknown error"}`;
         }
       }
     }
@@ -758,7 +836,7 @@ export const sendTestHandbookEmailFn = createServerFn({ method: "POST" })
     const rec = list.find((r) => r.id === data.reviewId);
     if (!rec) throw new Error("Review record not found.");
 
-    const ok = await dispatchHandbookEmail(
+    const mailRes = await dispatchHandbookEmail(
       rec,
       undefined,
       undefined,
@@ -766,7 +844,7 @@ export const sendTestHandbookEmailFn = createServerFn({ method: "POST" })
       data.customNotes,
       { overrideToEmail: data.testEmail.trim(), ccHr: false }
     );
-    if (!ok) throw new Error("Failed to send test email via Resend.");
+    if (!mailRes.ok) throw new Error(mailRes.error || "Failed to send test email via Resend.");
     return { success: true, sentTo: data.testEmail.trim() };
   });
 

@@ -11,7 +11,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { getEnv } from "@/lib/env";
 
-export type AiProvider = "auto" | "gemini" | "openrouter";
+export type AiProvider = "auto" | "gemini" | "openrouter" | "openai";
 
 export interface AiRequestOptions {
   prompt: string;
@@ -27,7 +27,7 @@ export interface AiRequestOptions {
 
 export interface AiResponse {
   text: string;
-  provider: "gemini" | "openrouter";
+  provider: "gemini" | "openrouter" | "openai";
   model: string;
   didFailover: boolean;
   failoverReason?: string;
@@ -67,11 +67,18 @@ export function getAiGatewayConfig() {
     getEnv("OPENROUTER_KEY") || 
     "";
 
+  const openAiKey =
+    getEnv("OPENAI_API_KEY") ||
+    getEnv("OPENAI_KEY") ||
+    "";
+
   return {
     geminiKey: geminiKey.trim(),
     openRouterKey: openRouterKey.trim(),
+    openAiKey: openAiKey.trim(),
     hasPrimary: Boolean(geminiKey.trim()),
     hasSecondary: Boolean(openRouterKey.trim()),
+    hasOpenAi: Boolean(openAiKey.trim()),
   };
 }
 
@@ -227,8 +234,55 @@ async function callOpenRouterSecondary(
  * Automatically routes through Primary (Gemini) with seamless failover to Secondary (OpenRouter).
  */
 export async function generateAiText(options: AiRequestOptions): Promise<AiResponse> {
-  const { geminiKey, openRouterKey, hasPrimary, hasSecondary } = getAiGatewayConfig();
+  const { geminiKey, openRouterKey, openAiKey, hasPrimary, hasSecondary, hasOpenAi } = getAiGatewayConfig();
   const requestedProvider = options.provider || "auto";
+
+  const callOpenAiDirect = async (): Promise<{ text: string; model: string }> => {
+    const model = options.model?.startsWith("gpt-") ? options.model : "gpt-4o-mini";
+    const messages: Array<{ role: "system" | "user"; content: string }> = [];
+    if (options.systemInstruction) {
+      messages.push({ role: "system", content: options.systemInstruction });
+    }
+    messages.push({ role: "user", content: options.prompt });
+
+    const bodyPayload: any = {
+      model,
+      messages,
+      temperature: typeof options.temperature === "number" ? options.temperature : 0.2,
+      max_tokens: typeof options.maxTokens === "number" ? options.maxTokens : 4096,
+    };
+    if (options.responseMimeType === "application/json") {
+      bodyPayload.response_format = { type: "json_object" };
+    }
+
+    const res = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${openAiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(bodyPayload),
+    });
+    if (!res.ok) {
+      const errTxt = await res.text();
+      throw new Error(`OpenAI API error (${res.status}): ${errTxt.slice(0, 300)}`);
+    }
+    const json = await res.json();
+    const text = json?.choices?.[0]?.message?.content || "";
+    if (!text) throw new Error("Empty response from OpenAI API.");
+    return { text, model };
+  };
+
+  if (requestedProvider === "openai") {
+    if (hasOpenAi) {
+      const r = await callOpenAiDirect();
+      return { text: r.text, provider: "openai", model: r.model, didFailover: false };
+    }
+    if (hasSecondary) {
+      const r = await callOpenRouterSecondary({ ...options, openRouterModel: "openai/gpt-4o-mini" }, openRouterKey);
+      return { text: r.text, provider: "openrouter", model: r.model, didFailover: true, failoverReason: "Using OpenAI via OpenRouter" };
+    }
+  }
 
   // Check if caller explicitly requested OpenRouter or provided an OpenRouter slug (e.g. "anthropic/...")
   const forceOpenRouter = 
@@ -320,6 +374,10 @@ export async function generateAiText(options: AiRequestOptions): Promise<AiRespo
             failoverReason: primaryError.message || "Primary provider error",
           };
         } catch (secondaryError: any) {
+          if (hasOpenAi) {
+            const oa = await callOpenAiDirect();
+            return { text: oa.text, provider: "openai", model: oa.model, didFailover: true, failoverReason: secondaryError.message };
+          }
           console.error(
             `[AI Gateway] Both Primary and Secondary providers failed. Primary: ${primaryError.message}, Secondary: ${secondaryError.message}`
           );
@@ -327,6 +385,11 @@ export async function generateAiText(options: AiRequestOptions): Promise<AiRespo
             `AI Providers failed. Primary (Gemini): ${primaryError.message}. Secondary (OpenRouter): ${secondaryError.message}`
           );
         }
+      }
+
+      if (hasOpenAi) {
+        const oa = await callOpenAiDirect();
+        return { text: oa.text, provider: "openai", model: oa.model, didFailover: true, failoverReason: primaryError.message };
       }
 
       // If secondary is not configured, rethrow primary error
@@ -346,6 +409,11 @@ export async function generateAiText(options: AiRequestOptions): Promise<AiRespo
       model: fallbackResult.model,
       didFailover: false,
     };
+  }
+
+  if (hasOpenAi) {
+    const oa = await callOpenAiDirect();
+    return { text: oa.text, provider: "openai", model: oa.model, didFailover: false };
   }
 
   throw new Error(
