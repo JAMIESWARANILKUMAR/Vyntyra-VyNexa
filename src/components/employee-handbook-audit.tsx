@@ -15,6 +15,8 @@ import {
   UserCheck,
   Send,
   Paperclip,
+  Eye,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,6 +54,7 @@ export function EmployeeHandbookAudit({ employeeName }: { employeeName: string }
   const [selectedDraftIds, setSelectedDraftIds] = useState<string[]>([]);
   const [customNotes, setCustomNotes] = useState("");
   const [sendingEmails, setSendingEmails] = useState(false);
+  const [previewRec, setPreviewRec] = useState<any | null>(null);
 
   const handbooksQ = useQuery({
     queryKey: ["task-review-handbooks"],
@@ -513,6 +516,15 @@ export function EmployeeHandbookAudit({ employeeName }: { employeeName: string }
                     <Button
                       type="button"
                       size="sm"
+                      variant="outline"
+                      onClick={() => setPreviewRec(rec)}
+                      className="h-7 bg-zinc-900 hover:bg-zinc-800 text-white border-zinc-700 font-bold text-[11px] gap-1"
+                    >
+                      <Eye className="h-3 w-3" /> Preview Email
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
                       disabled={sendingEmails || !rec.internEmail}
                       onClick={() => handleSendDrafts([rec.id])}
                       className="h-7 bg-white hover:bg-zinc-200 text-black font-black text-[11px] gap-1"
@@ -548,6 +560,165 @@ export function EmployeeHandbookAudit({ employeeName }: { employeeName: string }
           </div>
         )}
       </div>
+
+      {/* Live Branded Corporate Email Preview Modal */}
+      {previewRec && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-zinc-800 bg-[#0c0c0f] shadow-2xl">
+            {/* Modal Bar */}
+            <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-3.5 border-b border-zinc-800 bg-[#0c0c0f]/95 backdrop-blur">
+              <div>
+                <h4 className="text-sm font-extrabold text-white flex items-center gap-2">
+                  <Mail className="h-4 w-4 text-emerald-400" />
+                  Live Branded Email Preview
+                </h4>
+                <p className="text-[11px] text-zinc-400">
+                  To: <span className="text-white font-mono">{previewRec.internEmail || "No email extracted"}</span> · Attachment: <span className="text-zinc-200">{previewRec.taskDocName}</span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewRec(null)}
+                className="h-8 w-8 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-300 hover:text-white flex items-center justify-center cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Meta Header */}
+            <div className="px-5 py-3 bg-zinc-950 border-b border-zinc-800 text-xs space-y-1">
+              <div>
+                <span className="text-zinc-500 font-semibold">Subject:</span>{" "}
+                <span className="text-white font-bold">{previewRec.draftEmailSubject}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-400">
+                <span>Intern: <strong className="text-white">{previewRec.internName}</strong></span>
+                <span>ID: <strong className="text-zinc-200 font-mono">{previewRec.internId}</strong></span>
+                <span>DB Sync: <strong className={previewRec.matchedProfileId ? "text-emerald-400" : "text-amber-400"}>{previewRec.matchedProfileId ? "Matched" : "Manual"}</strong></span>
+              </div>
+            </div>
+
+            {/* Simulated Email Body (exact corporate branding) */}
+            <div className="p-5">
+              <div className="rounded-xl overflow-hidden border border-zinc-300 bg-white text-slate-900 shadow-lg">
+                <div className="bg-slate-900 px-5 py-4 text-white flex items-start justify-between gap-3">
+                  <div>
+                    <div className="text-[10px] uppercase tracking-widest text-slate-400 font-bold">
+                      Vyntyra Consultancy Services · Project VyNexa
+                    </div>
+                    <div className="text-base font-extrabold mt-1">
+                      {previewRec.finalDecision === "APPROVED"
+                        ? "Official Task Approval & Evaluation Report"
+                        : "Task Review Notice — Resubmission Required"}
+                    </div>
+                    <div className="text-[11px] text-slate-300 mt-0.5">
+                      Handbook: {previewRec.handbookTitle}
+                    </div>
+                  </div>
+                  <span
+                    className={`px-3 py-1 rounded-full text-[10px] font-black uppercase text-white shrink-0 ${
+                      previewRec.finalDecision === "APPROVED" ? "bg-emerald-600" : "bg-rose-600"
+                    }`}
+                  >
+                    {previewRec.finalDecision === "APPROVED" ? "ACCEPTED" : "REJECTED"}
+                  </span>
+                </div>
+
+                <div className="p-5 space-y-4 text-xs">
+                  <p className="text-slate-800">
+                    Dear <strong>{previewRec.internName}</strong> ({previewRec.internId}),
+                  </p>
+                  <p className="text-slate-600 leading-relaxed">
+                    Your submitted task document <strong>&ldquo;{previewRec.taskTitle}&rdquo;</strong> ({previewRec.taskDocName}) has been evaluated against <strong>&ldquo;{previewRec.handbookTitle}&rdquo;</strong> and our 80% Human / 20% AI policy.
+                  </p>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-center">
+                      <div className="text-[9px] uppercase font-bold text-slate-500">Overall Score</div>
+                      <div className="text-lg font-black text-slate-900">{previewRec.overallScore}/100</div>
+                    </div>
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-center">
+                      <div className="text-[9px] uppercase font-bold text-slate-500">Handbook Match</div>
+                      <div className="text-lg font-black text-slate-900">{previewRec.handbookComplianceScore}%</div>
+                    </div>
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-center">
+                      <div className="text-[9px] uppercase font-bold text-slate-500">Human / AI</div>
+                      <div className={`text-sm font-black mt-1 ${previewRec.passes80_20Rule ? "text-emerald-600" : "text-rose-600"}`}>
+                        {previewRec.humanPercent}% / {previewRec.aiPercent}%
+                      </div>
+                    </div>
+                  </div>
+
+                  {previewRec.finalDecision === "REJECTED" && previewRec.resubmitDueAt && (
+                    <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-rose-900">
+                      <div className="font-extrabold uppercase text-[10px]">Why Rejected &amp; 2-Day Deadline</div>
+                      <p className="mt-1">{previewRec.summary}</p>
+                      <p className="mt-1 font-extrabold">
+                        Resubmission Due: {new Date(previewRec.resubmitDueAt).toLocaleString("en-IN")} IST
+                      </p>
+                    </div>
+                  )}
+
+                  {previewRec.positives?.length > 0 && (
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3">
+                      <div className="font-extrabold text-emerald-800 uppercase text-[10px]">Positive Highlights</div>
+                      <ul className="list-disc pl-4 mt-1 text-slate-700 space-y-0.5">
+                        {previewRec.positives.map((p: string, i: number) => <li key={i}>{p}</li>)}
+                      </ul>
+                    </div>
+                  )}
+
+                  {(previewRec.missingRequirements?.length > 0 || previewRec.flawsAndMistakes?.length > 0) && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3">
+                      <div className="font-extrabold text-amber-800 uppercase text-[10px]">Mistakes &amp; Missing Handbook Items</div>
+                      <ul className="list-disc pl-4 mt-1 text-slate-700 space-y-0.5">
+                        {[...(previewRec.missingRequirements || []), ...(previewRec.flawsAndMistakes || [])].map((m: string, i: number) => (
+                          <li key={i}>{m}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {previewRec.modificationsRequired?.length > 0 && (
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                      <div className="font-extrabold text-slate-800 uppercase text-[10px]">Required Modifications</div>
+                      <ul className="list-disc pl-4 mt-1 text-slate-700 space-y-0.5">
+                        {previewRec.modificationsRequired.map((m: string, i: number) => <li key={i}>{m}</li>)}
+                      </ul>
+                    </div>
+                  )}
+
+                  <div className="border-t border-slate-200 pt-3 text-[11px] text-slate-500">
+                    <div className="font-bold text-slate-900">Quality Assurance &amp; Mentorship Directorate</div>
+                    <div>Vyntyra Consultancy Services · UDYAM Reg: UDYAM-AP-10-0143100</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer Actions */}
+            <div className="px-5 py-3.5 border-t border-zinc-800 bg-zinc-950 flex flex-col sm:flex-row items-center gap-2 justify-between">
+              <Input
+                value={customNotes}
+                onChange={(e) => setCustomNotes(e.target.value)}
+                placeholder="Add optional note to email..."
+                className="bg-black text-white border-zinc-700 text-xs h-9"
+              />
+              <Button
+                type="button"
+                disabled={sendingEmails || !previewRec.internEmail}
+                onClick={async () => {
+                  await handleSendDrafts([previewRec.id]);
+                  setPreviewRec(null);
+                }}
+                className="bg-white hover:bg-zinc-200 text-black font-black text-xs h-9 shrink-0 gap-1.5"
+              >
+                <Send className="h-3.5 w-3.5 text-black" /> Send This Email Now
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

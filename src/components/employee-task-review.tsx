@@ -76,6 +76,7 @@ export function EmployeeTaskReview({
   const [processingCsv, setProcessingCsv] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [decisionFilter, setDecisionFilter] = useState<"ALL" | "APPROVED" | "REJECTED" | "CSV_BATCH">("ALL");
+  const [studioTab, setStudioTab] = useState<"handbook" | "manual" | "csv" | "history">("handbook");
 
   const reviewsQ = useQuery({
     queryKey: ["task-review-audits"],
@@ -270,41 +271,67 @@ export function EmployeeTaskReview({
 
   return (
     <div className="space-y-6 text-white">
-      {/* Glassmorphism Hero Header */}
-      <div className="rounded-2xl border border-white/15 bg-white/[0.05] backdrop-blur-2xl p-6 shadow-[0_8px_32px_rgba(0,0,0,0.6)]">
+      {/* Minimalist Executive Header & Studio Tabs */}
+      <div className="rounded-2xl border border-zinc-800 bg-[#0e0e12] p-5 sm:p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-[11px] font-bold uppercase tracking-wider mb-2">
-              <Scale className="h-3.5 w-3.5" /> 80% Human / 20% AI Enforcement &amp; Cross-Audit
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-200 text-[10px] font-bold uppercase tracking-wider mb-2">
+              <Scale className="h-3 w-3 text-emerald-400" /> 80% Human / 20% AI Quality Gate
             </div>
-            <h2 className="text-xl font-extrabold text-white">
-              Task Review Studio — AI Analytics vs. Manual Employee Audit
+            <h2 className="text-xl font-black tracking-tight text-white">
+              Task Review Studio
             </h2>
-            <p className="text-xs text-slate-300 mt-1 max-w-3xl">
-              Upload an intern's task report alongside your own manual review document. Tasks with &ge;80% human authorship (&le;20% AI) that match your manual review are approved; AI-generated or mismatched tasks are rejected with an automatic email and a mandatory 2-day resubmission deadline.
+            <p className="text-xs text-zinc-400 mt-1 max-w-2xl">
+              Audit submissions against official handbooks, cross-check manual reviews, scan CSV batches, and dispatch branded corporate emails with attachments.
             </p>
           </div>
           <div className="grid grid-cols-3 gap-2.5 shrink-0">
-            <div className="rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5 text-center">
-              <div className="text-lg font-black text-emerald-300">{approvedCount}</div>
-              <div className="text-[10px] text-slate-400 uppercase font-bold">Approved</div>
+            <div className="rounded-xl bg-black border border-zinc-800 px-3.5 py-2.5 text-center">
+              <div className="text-lg font-black text-emerald-400">{approvedCount}</div>
+              <div className="text-[10px] text-zinc-400 uppercase font-bold">Approved</div>
             </div>
-            <div className="rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5 text-center">
-              <div className="text-lg font-black text-rose-300">{rejectedCount}</div>
-              <div className="text-[10px] text-slate-400 uppercase font-bold">Rejected (2d)</div>
+            <div className="rounded-xl bg-black border border-zinc-800 px-3.5 py-2.5 text-center">
+              <div className="text-lg font-black text-rose-400">{rejectedCount}</div>
+              <div className="text-[10px] text-zinc-400 uppercase font-bold">Rejected</div>
             </div>
-            <div className="rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5 text-center">
-              <div className="text-lg font-black text-indigo-300">{avgHuman}%</div>
-              <div className="text-[10px] text-slate-400 uppercase font-bold">Avg Human</div>
+            <div className="rounded-xl bg-black border border-zinc-800 px-3.5 py-2.5 text-center">
+              <div className="text-lg font-black text-white">{avgHuman}%</div>
+              <div className="text-[10px] text-zinc-400 uppercase font-bold">Avg Human</div>
             </div>
           </div>
         </div>
+
+        {/* Clean 4-Tab Bar */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-3 border-t border-zinc-800/80">
+          {[
+            { id: "handbook", label: "1. Handbook Audit & Email Drafts" },
+            { id: "manual", label: "2. AI vs. Manual Cross-Check" },
+            { id: "csv", label: "3. CSV Batch Scanner" },
+            { id: "history", label: `4. History & Analytics (${records.length})` },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setStudioTab(t.id as any)}
+              className={`h-9 px-3.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                studioTab === t.id
+                  ? "bg-white text-black shadow-md"
+                  : "bg-zinc-900/80 text-zinc-300 border border-zinc-800 hover:bg-zinc-800 hover:text-white"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Handbook Library, Compliance Audit & Branded Email Draft Automation */}
-      <EmployeeHandbookAudit employeeName={employeeName} />
+      {/* TAB 1: Handbook Library, Compliance Audit & Branded Email Draft Automation */}
+      {studioTab === "handbook" && (
+        <EmployeeHandbookAudit employeeName={employeeName} />
+      )}
 
-      {/* Single Task AI vs Manual Audit Form */}
+      {/* TAB 2: Single Task AI vs Manual Audit Form */}
+      {studioTab === "manual" && (
       <form
         onSubmit={handleRunAudit}
         className="rounded-2xl border border-white/15 bg-white/[0.05] backdrop-blur-2xl p-6 shadow-[0_8px_32px_rgba(0,0,0,0.6)] space-y-4"
@@ -446,9 +473,11 @@ export function EmployeeTaskReview({
           </Button>
         </div>
       </form>
+      )}
 
-      {/* CSV Batch Rejection & AI Detection Scanner */}
-      <div className="rounded-2xl border border-amber-400/25 bg-amber-500/10 backdrop-blur-2xl p-5 space-y-3">
+      {/* TAB 3: CSV Batch Rejection & AI Detection Scanner */}
+      {studioTab === "csv" && (
+      <div className="rounded-2xl border border-zinc-800 bg-[#0e0e12] p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-extrabold text-amber-200 flex items-center gap-2">
@@ -484,15 +513,18 @@ export function EmployeeTaskReview({
             type="button"
             disabled={processingCsv || !csvText.trim()}
             onClick={handleProcessCsv}
-            className="bg-amber-600 hover:bg-amber-500 text-white font-bold gap-2"
+            className="bg-white hover:bg-zinc-200 text-black font-black gap-2"
           >
-            {processingCsv ? <Loader2 className="h-4 w-4 animate-spin" /> : <AlertTriangle className="h-4 w-4" />}
+            {processingCsv ? <Loader2 className="h-4 w-4 animate-spin text-black" /> : <AlertTriangle className="h-4 w-4 text-black" />}
             {processingCsv ? "Scanning CSV & Sending Notices..." : "Scan CSV & Auto-Trigger Resubmissions"}
           </Button>
         </div>
       </div>
+      )}
 
-      {/* Authenticity Chart */}
+      {/* TAB 4: Authenticity Chart & History */}
+      {studioTab === "history" && (
+      <div className="space-y-4">
       {records.length > 0 && (
         <div className="rounded-2xl border border-white/15 bg-white/[0.04] backdrop-blur-2xl p-5">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-white flex items-center gap-2 mb-3">
@@ -660,6 +692,8 @@ export function EmployeeTaskReview({
           </div>
         )}
       </div>
+      </div>
+      )}
     </div>
   );
 }
