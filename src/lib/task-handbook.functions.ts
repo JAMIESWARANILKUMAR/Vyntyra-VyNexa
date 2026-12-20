@@ -28,14 +28,23 @@ export interface HandbookAuditRecord {
   humanPercent: number;
   aiPercent: number;
   handbookComplianceScore: number;
+  formattingScore: number;
+  informationScore: number;
+  grammarScore: number;
+  structureScore: number;
   overallScore: number;
   passes80_20Rule: boolean;
+  hasFooterBrandingOrInternId: boolean;
+  footerVerificationNotes: string;
   finalDecision: "APPROVED" | "REJECTED";
   summary: string;
   positives: string[];
   flawsAndMistakes: string[];
+  grammarMistakes: string[];
+  formattingNotes: string[];
   modificationsRequired: string[];
   missingRequirements: string[];
+  submissionSlotId?: string | null;
   resubmitDueAt: string | null;
   draftEmailSubject: string;
   draftEmailBody: string;
@@ -109,23 +118,30 @@ function buildBrandedHandbookEmailHtml(rec: HandbookAuditRecord, customNotes?: s
         Your submitted task document <strong>"${rec.taskTitle}"</strong> (${rec.taskDocName}) has been evaluated against the official handbook <strong>"${rec.handbookTitle}"</strong> and our 80% Human / 20% AI authorship policy.
       </p>
 
-      <!-- Scorecards -->
-      <table style="width:100%;border-collapse:separate;border-spacing:8px 0;margin:0 -8px 18px;">
+      <!-- Detailed Multi-Axis Scorecards -->
+      <table style="width:100%;border-collapse:separate;border-spacing:6px 0;margin:0 -6px 14px;">
         <tr>
-          <td style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;text-align:center;width:33%;">
-            <div style="font-size:10px;text-transform:uppercase;color:#64748b;font-weight:700;">Overall Score</div>
-            <div style="font-size:22px;font-weight:900;color:#0f172a;margin-top:2px;">${rec.overallScore}/100</div>
+          <td style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;text-align:center;width:25%;">
+            <div style="font-size:9px;text-transform:uppercase;color:#64748b;font-weight:700;">Overall</div>
+            <div style="font-size:20px;font-weight:900;color:#0f172a;margin-top:2px;">${rec.overallScore}/100</div>
           </td>
-          <td style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;text-align:center;width:33%;">
-            <div style="font-size:10px;text-transform:uppercase;color:#64748b;font-weight:700;">Handbook Match</div>
-            <div style="font-size:22px;font-weight:900;color:#0f172a;margin-top:2px;">${rec.handbookComplianceScore}%</div>
+          <td style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;text-align:center;width:25%;">
+            <div style="font-size:9px;text-transform:uppercase;color:#64748b;font-weight:700;">Formatting</div>
+            <div style="font-size:18px;font-weight:900;color:#0f172a;margin-top:2px;">${rec.formattingScore ?? rec.handbookComplianceScore}%</div>
           </td>
-          <td style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;text-align:center;width:33%;">
-            <div style="font-size:10px;text-transform:uppercase;color:#64748b;font-weight:700;">Human / AI Ratio</div>
-            <div style="font-size:16px;font-weight:900;color:${rec.passes80_20Rule ? "#059669" : "#dc2626"};margin-top:6px;">${rec.humanPercent}% / ${rec.aiPercent}%</div>
+          <td style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;text-align:center;width:25%;">
+            <div style="font-size:9px;text-transform:uppercase;color:#64748b;font-weight:700;">Grammar</div>
+            <div style="font-size:18px;font-weight:900;color:#0f172a;margin-top:2px;">${rec.grammarScore ?? 85}%</div>
+          </td>
+          <td style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;text-align:center;width:25%;">
+            <div style="font-size:9px;text-transform:uppercase;color:#64748b;font-weight:700;">Human / AI</div>
+            <div style="font-size:15px;font-weight:900;color:${rec.passes80_20Rule ? "#059669" : "#dc2626"};margin-top:4px;">${rec.humanPercent}% / ${rec.aiPercent}%</div>
           </td>
         </tr>
       </table>
+      <p style="margin:0 0 14px;font-size:11px;color:#475569;text-align:center;">
+        Information Depth: <strong>${rec.informationScore ?? rec.overallScore}%</strong> · Structure Match: <strong>${rec.structureScore ?? rec.handbookComplianceScore}%</strong> · Footer/ID Check: <strong>${rec.hasFooterBrandingOrInternId ? "Verified" : "Missing Footer/ID"}</strong>
+      </p>
 
       ${
         !isApproved && deadlineText
@@ -187,15 +203,23 @@ async function dispatchHandbookEmail(
   senderEmail?: string,
   senderName?: string,
   customSubject?: string,
-  customNotes?: string
+  customNotes?: string,
+  options?: { overrideToEmail?: string; ccHr?: boolean }
 ): Promise<boolean> {
   const resendKey = getEnv("RESEND_API_KEY");
-  if (!resendKey || !rec.internEmail || !rec.internEmail.includes("@")) return false;
+  const primaryTo = options?.overrideToEmail?.trim() || rec.internEmail;
+  if (!resendKey || !primaryTo || !primaryTo.includes("@")) return false;
 
   const fromEmail = senderEmail?.trim() || "noreply@vyntyraconsultancyservices.in";
   const fromName = senderName?.trim() || "Vyntyra Task Evaluation Desk";
-  const subject = customSubject?.trim() || rec.draftEmailSubject;
+  const subject = options?.overrideToEmail
+    ? `[TEST] ${customSubject?.trim() || rec.draftEmailSubject}`
+    : customSubject?.trim() || rec.draftEmailSubject;
   const html = buildBrandedHandbookEmailHtml(rec, customNotes);
+  const ccList =
+    !options?.overrideToEmail && options?.ccHr !== false && primaryTo.toLowerCase() !== "hr@vyntyraconsultancyservices.in"
+      ? ["hr@vyntyraconsultancyservices.in"]
+      : undefined;
 
   const attachments: Array<{ filename: string; content: Buffer }> = [];
   if (rec.taskDocBase64) {
@@ -214,7 +238,8 @@ async function dispatchHandbookEmail(
     const resend = new Resend(resendKey);
     let res = await resend.emails.send({
       from: `${fromName} <${fromEmail}>`,
-      to: [rec.internEmail],
+      to: [primaryTo],
+      ...(ccList ? { cc: ccList } : {}),
       subject,
       html,
       ...(attachments.length > 0 ? { attachments } : {}),
@@ -222,7 +247,8 @@ async function dispatchHandbookEmail(
     if (res.error && fromEmail !== "noreply@vyntyraconsultancyservices.in") {
       res = await resend.emails.send({
         from: `${fromName} <noreply@vyntyraconsultancyservices.in>`,
-        to: [rec.internEmail],
+        to: [primaryTo],
+        ...(ccList ? { cc: ccList } : {}),
         subject,
         html,
         ...(attachments.length > 0 ? { attachments } : {}),
@@ -348,6 +374,8 @@ export const analyzeTaskWithHandbookFn = createServerFn({ method: "POST" })
       internId?: string;
       internName?: string;
       internEmail?: string;
+      submissionSlotId?: string;
+      submissionUserId?: string;
       autoSendEmail?: boolean;
       reviewedByName?: string;
     }) => d
@@ -383,7 +411,7 @@ export const analyzeTaskWithHandbookFn = createServerFn({ method: "POST" })
     // AI Evaluation against Handbook + 80/20 rule + Intern Extraction
     let aiRes: any;
     try {
-      const prompt = `You are evaluating an intern's submitted task report strictly against the official Task Handbook and checking the 80% Human / 20% AI authorship policy.
+      const prompt = `Perform an IN-DEPTH, rigorous QA evaluation of an intern's submitted task report strictly against the official Task Handbook and Vyntyra's 80% Human / 20% AI authorship policy.
 
 === OFFICIAL HANDBOOK: ${handbookTitle} ===
 ${handbookText.slice(0, 10000)}
@@ -391,11 +419,15 @@ ${handbookText.slice(0, 10000)}
 === INTERN TASK DOCUMENT: ${data.taskDocName || data.taskTitle || "Submission"} ===
 ${taskContent.slice(0, 12000)}
 
-Perform ALL checks:
+Evaluate ALL dimensions in depth:
 1. Extract the intern's ID (e.g. VYNT-...), Name, and Email from the task document if present.
-2. Check handbook compliance (0-100) and list any missing handbook requirements.
-3. Estimate humanPercent (0-100) and aiPercent (100 - humanPercent). Policy: >=80% Human and <=20% AI passes.
-4. Highlight positives, specific mistakes/flaws, and exact modifications required.
+2. Formatting Score (0-100) + specific formattingNotes (headings, spacing, hierarchy, cleanliness).
+3. Information & Technical Depth Score (0-100) + missingRequirements from the handbook.
+4. Grammar & Language Score (0-100) + explicit grammarMistakes list (spelling, tense, syntax issues found).
+5. Structure & Handbook Compliance Score (0-100) — did they follow the exact handbook sections & deliverables?
+6. Bottom / Footer Verification — does the bottom of the document contain Vyntyra branding or the Intern ID?
+7. Human vs AI Authorship (humanPercent 0-100, aiPercent = 100 - humanPercent). Policy: >=80% Human and <=20% AI passes.
+8. Overall Weighted Score (0-100), clear 4-5 sentence detailed summary, positives, flawsAndMistakes, and actionable modificationsRequired.
 
 Return strictly valid JSON:
 {
@@ -403,12 +435,20 @@ Return strictly valid JSON:
   "detectedInternName": "<Name or empty string>",
   "detectedInternEmail": "<Email or empty string>",
   "handbookComplianceScore": <0-100>,
+  "formattingScore": <0-100>,
+  "informationScore": <0-100>,
+  "grammarScore": <0-100>,
+  "structureScore": <0-100>,
   "humanPercent": <0-100>,
   "aiPercent": <0-100>,
   "overallScore": <0-100>,
-  "summary": "<3 sentence concise review summary>",
-  "positives": ["<positive 1>", "<positive 2>"],
+  "hasFooterBrandingOrInternId": <boolean>,
+  "footerVerificationNotes": "<1 sentence verifying bottom branding / Intern ID>",
+  "summary": "<detailed 4-5 sentence executive review covering formatting, grammar, handbook structure, information depth, and authorship>",
+  "positives": ["<positive 1>", "<positive 2>", "<positive 3>"],
   "flawsAndMistakes": ["<flaw/mistake 1>", "<flaw/mistake 2>"],
+  "grammarMistakes": ["<specific grammar/spelling issue or 'No major grammar errors'>"],
+  "formattingNotes": ["<formatting observation 1>"],
   "missingRequirements": ["<missing handbook item 1>"],
   "modificationsRequired": ["<actionable fix 1>"]
 }`;
@@ -449,6 +489,10 @@ Return strictly valid JSON:
       Math.min(100, Math.round(Number(aiRes.handbookComplianceScore ?? 75)))
     );
     const overallScore = Math.max(0, Math.min(100, Math.round(Number(aiRes.overallScore ?? handbookComplianceScore))));
+    const formattingScore = Math.max(0, Math.min(100, Math.round(Number(aiRes.formattingScore ?? handbookComplianceScore))));
+    const informationScore = Math.max(0, Math.min(100, Math.round(Number(aiRes.informationScore ?? overallScore))));
+    const grammarScore = Math.max(0, Math.min(100, Math.round(Number(aiRes.grammarScore ?? 82))));
+    const structureScore = Math.max(0, Math.min(100, Math.round(Number(aiRes.structureScore ?? handbookComplianceScore))));
     const passes80_20Rule = humanPercent >= 80 && aiPercent <= 20;
     const finalDecision: "APPROVED" | "REJECTED" =
       passes80_20Rule && handbookComplianceScore >= 65 ? "APPROVED" : "REJECTED";
@@ -519,14 +563,23 @@ Return strictly valid JSON:
       humanPercent,
       aiPercent,
       handbookComplianceScore,
+      formattingScore,
+      informationScore,
+      grammarScore,
+      structureScore,
       overallScore,
       passes80_20Rule,
+      hasFooterBrandingOrInternId: Boolean(aiRes.hasFooterBrandingOrInternId),
+      footerVerificationNotes: aiRes.footerVerificationNotes || "Footer checked for Vyntyra branding / Intern ID.",
       finalDecision,
       summary: aiRes.summary || "Handbook audit completed.",
       positives: Array.isArray(aiRes.positives) ? aiRes.positives : [],
       flawsAndMistakes: Array.isArray(aiRes.flawsAndMistakes) ? aiRes.flawsAndMistakes : [],
+      grammarMistakes: Array.isArray(aiRes.grammarMistakes) ? aiRes.grammarMistakes : [],
+      formattingNotes: Array.isArray(aiRes.formattingNotes) ? aiRes.formattingNotes : [],
       missingRequirements: Array.isArray(aiRes.missingRequirements) ? aiRes.missingRequirements : [],
       modificationsRequired: Array.isArray(aiRes.modificationsRequired) ? aiRes.modificationsRequired : [],
+      submissionSlotId: data.submissionSlotId || null,
       resubmitDueAt,
       draftEmailSubject,
       draftEmailBody: aiRes.summary || "",
@@ -570,6 +623,35 @@ Return strictly valid JSON:
     );
 
     const { taskDocBase64: _omit, ...clientRec } = record;
+
+    // If linked to a day-wise intern submission slot, update slot score & status in DB
+    const targetUserId = data.submissionUserId || matchedProfileId;
+    if (data.submissionSlotId && targetUserId) {
+      try {
+        const schedKey = `intern_task_schedules_${targetUserId}`;
+        const { data: sRow } = await admin.from("site_settings").select("value").eq("id", schedKey).maybeSingle();
+        if (sRow?.value) {
+          const sched = JSON.parse(sRow.value) as InternTaskSchedule;
+          sched.slots = (sched.slots || []).map((sl) =>
+            sl.id === data.submissionSlotId
+              ? {
+                  ...sl,
+                  status: finalDecision === "APPROVED" ? "APPROVED" : "REJECTED",
+                  reviewId: record.id,
+                  score: overallScore,
+                  reviewSummary: record.summary,
+                }
+              : sl
+          );
+          sched.updatedAt = new Date().toISOString();
+          await admin.from("site_settings").upsert(
+            { id: schedKey, enabled: true, value: JSON.stringify(sched), updated_at: sched.updatedAt },
+            { onConflict: "id" }
+          );
+        }
+      } catch {}
+    }
+
     return {
       success: true,
       record: { ...clientRec, hasAttachment: Boolean(record.taskDocBase64) },
@@ -656,4 +738,269 @@ export const sendHandbookReviewEmailsFn = createServerFn({ method: "POST" })
     );
 
     return { success: true, sentCount, totalRequested: data.reviewIds.length };
+  });
+
+export const sendTestHandbookEmailFn = createServerFn({ method: "POST" })
+  .inputValidator((d: { reviewId: string; testEmail: string; customNotes?: string }) => d)
+  .handler(async ({ data }) => {
+    if (!data.testEmail?.trim() || !data.testEmail.includes("@")) {
+      throw new Error("Please enter a valid Test Email address.");
+    }
+    const admin = getAdminClient();
+    const { data: row } = await admin
+      .from("site_settings")
+      .select("value")
+      .eq("id", "handbook_task_drafts")
+      .maybeSingle();
+
+    if (!row?.value) throw new Error("No audit drafts found.");
+    const list = JSON.parse(row.value) as HandbookAuditRecord[];
+    const rec = list.find((r) => r.id === data.reviewId);
+    if (!rec) throw new Error("Review record not found.");
+
+    const ok = await dispatchHandbookEmail(
+      rec,
+      undefined,
+      undefined,
+      undefined,
+      data.customNotes,
+      { overrideToEmail: data.testEmail.trim(), ccHr: false }
+    );
+    if (!ok) throw new Error("Failed to send test email via Resend.");
+    return { success: true, sentTo: data.testEmail.trim() };
+  });
+
+// ─── SUPER ADMIN DAY-WISE TASK SLOTS & INTERN PDF/WORD SUBMISSIONS ───
+
+export interface TaskUploadSlot {
+  id: string;
+  slotNumber: number;
+  dayNumber: number;
+  scheduledDate: string;
+  title: string;
+  instructions: string;
+  status: "PENDING" | "SUBMITTED" | "APPROVED" | "REJECTED";
+  fileName?: string | null;
+  fileMimeType?: string | null;
+  fileUrl?: string | null;
+  fileBase64?: string | null;
+  extractedText?: string | null;
+  submittedAt?: string | null;
+  reviewId?: string | null;
+  score?: number | null;
+  reviewSummary?: string | null;
+}
+
+export interface InternTaskSchedule {
+  userId: string;
+  internId: string;
+  internName: string;
+  internEmail: string;
+  scheduleTitle: string;
+  totalTasks: number;
+  totalDays: number;
+  breakIntervalDays: number;
+  startDate: string;
+  slots: TaskUploadSlot[];
+  updatedAt: string;
+}
+
+export const saveInternTaskScheduleFn = createServerFn({ method: "POST" })
+  .inputValidator(
+    (d: {
+      userId: string;
+      internId: string;
+      internName: string;
+      internEmail: string;
+      scheduleTitle: string;
+      totalTasks: number;
+      totalDays: number;
+      breakIntervalDays: number;
+      startDate: string;
+      slots: TaskUploadSlot[];
+    }) => d
+  )
+  .handler(async ({ data }) => {
+    const admin = getAdminClient();
+    const settingId = `intern_task_schedules_${data.userId}`;
+    const payload: InternTaskSchedule = {
+      ...data,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const { error } = await admin.from("site_settings").upsert(
+      {
+        id: settingId,
+        enabled: true,
+        value: JSON.stringify(payload),
+        updated_at: payload.updatedAt,
+      },
+      { onConflict: "id" }
+    );
+    if (error) throw new Error(error.message);
+
+    // Maintain an index of scheduled intern userIds for fast Employee/Admin listing
+    const { data: idxRow } = await admin
+      .from("site_settings")
+      .select("value")
+      .eq("id", "intern_task_schedules_index")
+      .maybeSingle();
+    let idx: string[] = [];
+    if (idxRow?.value) {
+      try {
+        const parsed = JSON.parse(idxRow.value);
+        if (Array.isArray(parsed)) idx = parsed;
+      } catch {}
+    }
+    if (!idx.includes(data.userId)) idx.unshift(data.userId);
+    await admin.from("site_settings").upsert(
+      {
+        id: "intern_task_schedules_index",
+        enabled: true,
+        value: JSON.stringify(idx),
+        updated_at: payload.updatedAt,
+      },
+      { onConflict: "id" }
+    );
+
+    return { success: true, schedule: payload };
+  });
+
+export const getInternTaskScheduleFn = createServerFn({ method: "GET" })
+  .inputValidator((d: { userId: string }) => d)
+  .handler(async ({ data }) => {
+    if (!data?.userId) return { schedule: null };
+    const admin = getAdminClient();
+    const { data: row } = await admin
+      .from("site_settings")
+      .select("value")
+      .eq("id", `intern_task_schedules_${data.userId}`)
+      .maybeSingle();
+
+    if (!row?.value) return { schedule: null };
+    try {
+      const parsed = JSON.parse(row.value) as InternTaskSchedule;
+      return {
+        schedule: {
+          ...parsed,
+          slots: (parsed.slots || []).map(({ fileBase64, ...rest }) => ({
+            ...rest,
+            hasFile: Boolean(fileBase64 || rest.fileUrl),
+          })),
+        },
+      };
+    } catch {
+      return { schedule: null };
+    }
+  });
+
+export const listAllInternTaskSchedulesFn = createServerFn({ method: "GET" }).handler(async () => {
+  const admin = getAdminClient();
+  const { data: rows } = await admin
+    .from("site_settings")
+    .select("id, value")
+    .like("id", "intern_task_schedules_%");
+
+  const schedules: InternTaskSchedule[] = [];
+  for (const r of rows || []) {
+    if (r.id === "intern_task_schedules_index" || !r.value) continue;
+    try {
+      schedules.push(JSON.parse(r.value) as InternTaskSchedule);
+    } catch {}
+  }
+  return { schedules };
+});
+
+export const listActiveInternsForReviewFn = createServerFn({ method: "GET" }).handler(async () => {
+  const admin = getAdminClient();
+  const { data: interns } = await admin
+    .from("profiles")
+    .select("id, full_name, email, intern_id, department, position, role")
+    .eq("role", "intern")
+    .order("full_name", { ascending: true });
+
+  const { data: tasks } = await admin
+    .from("tasks")
+    .select("id, title, status, assigned_to, due_date, priority")
+    .order("created_at", { ascending: false })
+    .limit(300);
+
+  return {
+    interns: interns || [],
+    tasks: tasks || [],
+  };
+});
+
+export const submitInternSlotDocumentFn = createServerFn({ method: "POST" })
+  .inputValidator(
+    (d: {
+      userId: string;
+      slotId: string;
+      fileName: string;
+      fileMimeType: string;
+      fileBase64: string;
+      extractedText?: string;
+    }) => d
+  )
+  .handler(async ({ data }) => {
+    const lowerName = (data.fileName || "").toLowerCase();
+    const isPdfOrWord = /\.(pdf|doc|docx)$/i.test(lowerName) ||
+      data.fileMimeType === "application/pdf" ||
+      data.fileMimeType.includes("word");
+
+    if (!isPdfOrWord) {
+      throw new Error("Only PDF (.pdf) or Word (.doc, .docx) documents are accepted.");
+    }
+
+    const admin = getAdminClient();
+    const settingId = `intern_task_schedules_${data.userId}`;
+    const { data: row } = await admin
+      .from("site_settings")
+      .select("value")
+      .eq("id", settingId)
+      .maybeSingle();
+
+    if (!row?.value) throw new Error("Task schedule not found for this intern.");
+    const schedule = JSON.parse(row.value) as InternTaskSchedule;
+
+    let fileUrl: string | null = null;
+    try {
+      const safe = data.fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const path = `task-slots/${data.userId}/${data.slotId}-${safe}`;
+      const bytes = Buffer.from(data.fileBase64, "base64");
+      const { error: upErr } = await admin.storage
+        .from("resumes")
+        .upload(path, bytes, { contentType: data.fileMimeType || "application/pdf", upsert: true });
+      if (!upErr) {
+        const { data: pub } = admin.storage.from("resumes").getPublicUrl(path);
+        fileUrl = pub?.publicUrl || path;
+      }
+    } catch {}
+
+    const textSnippet = (data.extractedText || "").trim() || decodeBase64Text(data.fileBase64);
+    const nowIso = new Date().toISOString();
+
+    schedule.slots = (schedule.slots || []).map((sl) =>
+      sl.id === data.slotId
+        ? {
+            ...sl,
+            status: "SUBMITTED",
+            fileName: data.fileName,
+            fileMimeType: data.fileMimeType,
+            fileUrl,
+            fileBase64: data.fileBase64.length <= 2_100_000 ? data.fileBase64 : null,
+            extractedText: textSnippet.slice(0, 12000),
+            submittedAt: nowIso,
+          }
+        : sl
+    );
+    schedule.updatedAt = nowIso;
+
+    const { error: saveErr } = await admin.from("site_settings").upsert(
+      { id: settingId, enabled: true, value: JSON.stringify(schedule), updated_at: nowIso },
+      { onConflict: "id" }
+    );
+    if (saveErr) throw new Error(saveErr.message);
+
+    return { success: true, submittedAt: nowIso, fileUrl };
   });

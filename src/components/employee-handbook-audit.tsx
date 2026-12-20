@@ -17,6 +17,10 @@ import {
   Paperclip,
   Eye,
   X,
+  Users,
+  FlaskConical,
+  ExternalLink,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,6 +31,9 @@ import {
   analyzeTaskWithHandbookFn,
   listHandbookAuditsFn,
   sendHandbookReviewEmailsFn,
+  sendTestHandbookEmailFn,
+  listActiveInternsForReviewFn,
+  listAllInternTaskSchedulesFn,
 } from "@/lib/task-handbook.functions";
 
 export function EmployeeHandbookAudit({ employeeName }: { employeeName: string }) {
@@ -55,6 +62,12 @@ export function EmployeeHandbookAudit({ employeeName }: { employeeName: string }
   const [customNotes, setCustomNotes] = useState("");
   const [sendingEmails, setSendingEmails] = useState(false);
   const [previewRec, setPreviewRec] = useState<any | null>(null);
+  const [testEmailInput, setTestEmailInput] = useState("");
+  const [sendingTestEmail, setSendingTestEmail] = useState(false);
+
+  // Active Intern & Submitted Day-Wise Documents Browser
+  const [selectedInternUserId, setSelectedInternUserId] = useState("");
+  const [auditingSlotId, setAuditingSlotId] = useState<string | null>(null);
 
   const handbooksQ = useQuery({
     queryKey: ["task-review-handbooks"],
@@ -66,8 +79,28 @@ export function EmployeeHandbookAudit({ employeeName }: { employeeName: string }
     queryFn: () => listHandbookAuditsFn({ data: { handbookId: filterHandbookId } }),
   });
 
+  const internsReviewQ = useQuery({
+    queryKey: ["active-interns-for-review"],
+    queryFn: () => listActiveInternsForReviewFn(),
+  });
+
+  const schedulesQ = useQuery({
+    queryKey: ["all-intern-task-schedules"],
+    queryFn: () => listAllInternTaskSchedulesFn(),
+  });
+
   const handbooks = handbooksQ.data?.handbooks || [];
   const audits = auditsQ.data?.records || [];
+  const activeInterns = internsReviewQ.data?.interns || [];
+  const activeTasks = internsReviewQ.data?.tasks || [];
+  const allSchedules = schedulesQ.data?.schedules || [];
+  const selectedIntern = activeInterns.find((i) => i.id === selectedInternUserId) || null;
+  const selectedInternTasks = selectedIntern
+    ? activeTasks.filter((t) => t.assigned_to === selectedIntern.id)
+    : [];
+  const selectedInternSchedule = selectedIntern
+    ? allSchedules.find((s) => s.userId === selectedIntern.id) || null
+    : null;
 
   const readFile = async (
     file: File,
@@ -197,7 +230,7 @@ export function EmployeeHandbookAudit({ employeeName }: { employeeName: string }
         },
       });
       toast.success(
-        `Dispatched ${res.sentCount}/${res.totalRequested} branded evaluation email(s) with attachments!`
+        `Dispatched ${res.sentCount}/${res.totalRequested} branded evaluation email(s) to Intern + HR!`
       );
       setSelectedDraftIds([]);
       setCustomNotes("");
@@ -206,6 +239,77 @@ export function EmployeeHandbookAudit({ employeeName }: { employeeName: string }
       toast.error(err?.message || "Failed to send evaluation emails.");
     } finally {
       setSendingEmails(false);
+    }
+  };
+
+  const handleSendTestEmail = async (reviewId: string) => {
+    const email = testEmailInput.trim();
+    if (!email || !email.includes("@")) {
+      toast.error("Enter a valid test email address.");
+      return;
+    }
+    setSendingTestEmail(true);
+    try {
+      await sendTestHandbookEmailFn({
+        data: {
+          reviewId,
+          testEmail: email,
+          customNotes: customNotes.trim() || undefined,
+        },
+      });
+      toast.success(`[TEST] Branded report email sent to ${email}`);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to send test email.");
+    } finally {
+      setSendingTestEmail(false);
+    }
+  };
+
+  const handleAuditInternSlot = async (
+    intern: (typeof activeInterns)[number],
+    slot: NonNullable<typeof selectedInternSchedule>["slots"][number]
+  ) => {
+    const activeId = selectedHandbookId || handbooks[0]?.id;
+    if (!activeId) {
+      toast.error("Please upload and select a Handbook first.");
+      return;
+    }
+    setAuditingSlotId(slot.slotId);
+    try {
+      const res = await analyzeTaskWithHandbookFn({
+        data: {
+          handbookId: activeId,
+          taskTitle: slot.title,
+          taskDocName: slot.uploadedFileName || `${slot.title}.pdf`,
+          taskDocText: [
+            `Intern Name: ${intern.full_name}`,
+            `Intern ID: ${intern.intern_id || "N/A"}`,
+            `Intern Email: ${intern.email}`,
+            `Slot #${slot.slotNumber} (Day ${slot.dayNumber} · Due ${slot.dueDate})`,
+            `Task Title: ${slot.title}`,
+            `Instructions: ${slot.instructions || ""}`,
+            `Submitted Document URL: ${slot.uploadedFileUrl || "No file URL"}`,
+          ].join("\n"),
+          internId: intern.intern_id || undefined,
+          internName: intern.full_name,
+          internEmail: intern.email,
+          submissionSlotId: slot.slotId,
+          submissionUserId: intern.id,
+          autoSendEmail: true,
+          reviewedByName: employeeName,
+        },
+      });
+      toast.success(
+        `Audited ${slot.title}: ${res.record.overallScore}/100 (${res.record.finalDecision}) — emailed Intern & HR!`
+      );
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["handbook-task-drafts"] }),
+        qc.invalidateQueries({ queryKey: ["all-intern-task-schedules"] }),
+      ]);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to audit intern slot.");
+    } finally {
+      setAuditingSlotId(null);
     }
   };
 
@@ -316,6 +420,127 @@ export function EmployeeHandbookAudit({ employeeName }: { employeeName: string }
           </Button>
         </div>
       </form>
+
+      {/* 1.5 Active Intern Tasks & Submitted Documents Browser */}
+      <div className="rounded-2xl border border-zinc-800 bg-[#0f0f12] p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+              <Users className="h-4 w-4 text-emerald-400" />
+              Active Intern Tasks &amp; Submitted PDF / Word Reports
+            </h3>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Select an active intern to view their assigned tasks and Super Admin day-wise PDF/Word submissions. Click Review to analyze against your selected Handbook and auto-email Intern + HR.
+            </p>
+          </div>
+          <select
+            value={selectedInternUserId}
+            onChange={(e) => setSelectedInternUserId(e.target.value)}
+            className="h-9 rounded-lg border border-zinc-700 bg-black px-3 text-xs text-white min-w-[260px]"
+          >
+            <option value="">-- Select Active Intern ({activeInterns.length}) --</option>
+            {activeInterns.map((i) => (
+              <option key={i.id} value={i.id}>
+                {i.full_name} {i.intern_id ? `(${i.intern_id})` : ""}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {selectedIntern && (
+          <div className="space-y-3 pt-2 border-t border-zinc-800/80">
+            {selectedInternTasks.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {selectedInternTasks.map((t) => (
+                  <span
+                    key={t.id}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-700 text-[11px] text-zinc-200"
+                  >
+                    <span className="font-bold text-white">{t.title}</span>
+                    <span className="text-[10px] text-zinc-400">({t.status})</span>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {selectedInternSchedule && selectedInternSchedule.slots.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {selectedInternSchedule.slots.map((slot) => (
+                  <div
+                    key={slot.slotId}
+                    className="rounded-xl border border-zinc-800 bg-zinc-950 p-3.5 flex flex-col justify-between gap-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="px-2 py-0.5 rounded bg-white text-black text-[10px] font-black">
+                            Day {slot.dayNumber} · #{slot.slotNumber}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                              slot.status === "APPROVED"
+                                ? "bg-emerald-500/20 text-emerald-300"
+                                : slot.status === "REJECTED"
+                                  ? "bg-rose-500/20 text-rose-300"
+                                  : slot.status === "SUBMITTED"
+                                    ? "bg-sky-500/20 text-sky-300"
+                                    : "bg-zinc-800 text-zinc-400"
+                            }`}
+                          >
+                            {slot.status}
+                          </span>
+                        </div>
+                        <p className="text-xs font-bold text-white mt-1.5">{slot.title}</p>
+                        <p className="text-[11px] text-zinc-400">Due: {slot.dueDate}</p>
+                      </div>
+                      {typeof slot.aiScore === "number" && (
+                        <span className="text-xs font-black text-emerald-400">{slot.aiScore}/100</span>
+                      )}
+                    </div>
+
+                    {slot.uploadedFileUrl ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-800/80">
+                        <a
+                          href={slot.uploadedFileUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[11px] text-sky-300 hover:underline inline-flex items-center gap-1 truncate max-w-[200px]"
+                        >
+                          <FileText className="h-3.5 w-3.5 shrink-0" />
+                          {slot.uploadedFileName || "Open Submission"}
+                          <ExternalLink className="h-3 w-3 shrink-0" />
+                        </a>
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={auditingSlotId === slot.slotId}
+                          onClick={() => handleAuditInternSlot(selectedIntern, slot)}
+                          className="h-7 bg-white hover:bg-zinc-200 text-black font-black text-[11px] gap-1"
+                        >
+                          {auditingSlotId === slot.slotId ? (
+                            <Loader2 className="h-3 w-3 animate-spin text-black" />
+                          ) : (
+                            <Sparkles className="h-3 w-3 text-black" />
+                          )}
+                          Review vs. Handbook
+                        </Button>
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-zinc-500 italic">
+                        Awaiting intern PDF / Word upload.
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-zinc-500">
+                No Super Admin day-wise upload schedule allocated for {selectedIntern.full_name} yet.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* 2. Analyze Task Against Handbook (Auto-Detects Intern ID/Name/Email) */}
       <form
@@ -539,6 +764,50 @@ export function EmployeeHandbookAudit({ employeeName }: { employeeName: string }
                   {rec.summary}
                 </p>
 
+                {/* Deep Multi-Axis Breakdown */}
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px]">
+                  <div className="rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-2">
+                    <span className="text-zinc-400 block text-[10px]">Formatting</span>
+                    <span className="font-black text-white">{rec.formattingScore ?? rec.handbookComplianceScore}%</span>
+                  </div>
+                  <div className="rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-2">
+                    <span className="text-zinc-400 block text-[10px]">Information</span>
+                    <span className="font-black text-white">{rec.informationScore ?? rec.overallScore}%</span>
+                  </div>
+                  <div className="rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-2">
+                    <span className="text-zinc-400 block text-[10px]">Grammar</span>
+                    <span className="font-black text-white">{rec.grammarScore ?? 85}%</span>
+                  </div>
+                  <div className="rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-2">
+                    <span className="text-zinc-400 block text-[10px]">Structure</span>
+                    <span className="font-black text-white">{rec.structureScore ?? rec.handbookComplianceScore}%</span>
+                  </div>
+                  <div className="rounded-lg bg-zinc-950 border border-zinc-800 px-2.5 py-2">
+                    <span className="text-zinc-400 block text-[10px]">Footer Branding/ID</span>
+                    <span className={`font-black inline-flex items-center gap-1 ${rec.hasFooterBrandingOrInternId ? "text-emerald-400" : "text-amber-400"}`}>
+                      <ShieldCheck className="h-3 w-3" />
+                      {rec.hasFooterBrandingOrInternId ? "Verified" : "Missing"}
+                    </span>
+                  </div>
+                </div>
+
+                {(rec.grammarMistakes?.length > 0 || rec.formattingNotes) && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
+                    <div className="rounded-lg bg-zinc-950 border border-zinc-800 p-2.5">
+                      <span className="font-bold text-sky-400 block mb-1">Formatting &amp; Footer Audit</span>
+                      <span className="text-zinc-300">
+                        {rec.formattingNotes || "Checked"} {rec.footerVerificationNotes ? `· ${rec.footerVerificationNotes}` : ""}
+                      </span>
+                    </div>
+                    <div className="rounded-lg bg-zinc-950 border border-zinc-800 p-2.5">
+                      <span className="font-bold text-rose-400 block mb-1">Grammar Mistakes</span>
+                      <span className="text-zinc-300">
+                        {rec.grammarMistakes?.length ? rec.grammarMistakes.join(" · ") : "No major grammar mistakes detected."}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-[11px]">
                   <div className="rounded-lg bg-zinc-950 border border-zinc-800 p-2.5">
                     <span className="font-bold text-emerald-400 block mb-1">Positives</span>
@@ -696,25 +965,51 @@ export function EmployeeHandbookAudit({ employeeName }: { employeeName: string }
               </div>
             </div>
 
-            {/* Footer Actions */}
-            <div className="px-5 py-3.5 border-t border-zinc-800 bg-zinc-950 flex flex-col sm:flex-row items-center gap-2 justify-between">
-              <Input
-                value={customNotes}
-                onChange={(e) => setCustomNotes(e.target.value)}
-                placeholder="Add optional note to email..."
-                className="bg-black text-white border-zinc-700 text-xs h-9"
-              />
-              <Button
-                type="button"
-                disabled={sendingEmails || !previewRec.internEmail}
-                onClick={async () => {
-                  await handleSendDrafts([previewRec.id]);
-                  setPreviewRec(null);
-                }}
-                className="bg-white hover:bg-zinc-200 text-black font-black text-xs h-9 shrink-0 gap-1.5"
-              >
-                <Send className="h-3.5 w-3.5 text-black" /> Send This Email Now
-              </Button>
+            {/* Footer Actions + Send Test Email */}
+            <div className="px-5 py-3.5 border-t border-zinc-800 bg-zinc-950 space-y-2.5">
+              <div className="flex flex-col sm:flex-row items-center gap-2 justify-between">
+                <Input
+                  value={customNotes}
+                  onChange={(e) => setCustomNotes(e.target.value)}
+                  placeholder="Add optional note to email..."
+                  className="bg-black text-white border-zinc-700 text-xs h-9"
+                />
+                <Button
+                  type="button"
+                  disabled={sendingEmails || !previewRec.internEmail}
+                  onClick={async () => {
+                    await handleSendDrafts([previewRec.id]);
+                    setPreviewRec(null);
+                  }}
+                  className="bg-white hover:bg-zinc-200 text-black font-black text-xs h-9 shrink-0 gap-1.5"
+                >
+                  <Send className="h-3.5 w-3.5 text-black" /> Send to Intern + HR
+                </Button>
+              </div>
+              <div className="flex flex-col sm:flex-row items-center gap-2 pt-2 border-t border-zinc-800/80">
+                <Input
+                  type="email"
+                  value={testEmailInput}
+                  onChange={(e) => setTestEmailInput(e.target.value)}
+                  placeholder="Test recipient email (e.g. your email)..."
+                  className="bg-black text-white border-zinc-700 text-xs h-8"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={sendingTestEmail}
+                  onClick={() => handleSendTestEmail(previewRec.id)}
+                  className="bg-zinc-900 hover:bg-zinc-800 text-white border-zinc-700 font-bold text-xs h-8 shrink-0 gap-1.5"
+                >
+                  {sendingTestEmail ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <FlaskConical className="h-3.5 w-3.5 text-violet-400" />
+                  )}
+                  Send Test Email
+                </Button>
+              </div>
             </div>
           </div>
         </div>

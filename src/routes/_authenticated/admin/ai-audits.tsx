@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen, FileCheck2, Sparkles, ShieldCheck } from "lucide-react";
+import { ArrowLeft, BookOpen, CalendarClock, FileCheck2, Sparkles, ShieldCheck } from "lucide-react";
 import { EmployeeTaskReview } from "@/components/employee-task-review";
 import { EmployeeResumeScreener } from "@/components/employee-resume-screener";
+import { AdminTaskSlotGenerator } from "@/components/admin-task-slot-generator";
 
 export const Route = createFileRoute("/_authenticated/admin/ai-audits")({
   head: () => ({ meta: [{ title: "AI Audits, Handbooks & Resume Hub — Vyntyra Super Admin" }] }),
@@ -10,7 +11,7 @@ export const Route = createFileRoute("/_authenticated/admin/ai-audits")({
 });
 
 function SuperAdminAiAuditsHub() {
-  const [tab, setTab] = useState<"task_reviews" | "resume_screener">("task_reviews");
+  const [tab, setTab] = useState<"task_reviews" | "slot_allocator" | "resume_screener">("task_reviews");
 
   return (
     <div className="min-h-screen bg-[#050505] text-white">
@@ -52,6 +53,18 @@ function SuperAdminAiAuditsHub() {
             </button>
             <button
               type="button"
+              onClick={() => setTab("slot_allocator")}
+              className={`h-10 px-4 rounded-xl text-xs font-black flex items-center gap-2 cursor-pointer transition-all ${
+                tab === "slot_allocator"
+                  ? "bg-white text-black shadow-md"
+                  : "bg-zinc-900 text-zinc-200 border border-zinc-700 hover:bg-zinc-800"
+              }`}
+            >
+              <CalendarClock className="h-4 w-4" />
+              Day-Wise Slot Allocator
+            </button>
+            <button
+              type="button"
               onClick={() => setTab("resume_screener")}
               className={`h-10 px-4 rounded-xl text-xs font-black flex items-center gap-2 cursor-pointer transition-all ${
                 tab === "resume_screener"
@@ -74,6 +87,8 @@ function SuperAdminAiAuditsHub() {
             </div>
             <EmployeeTaskReview employeeName="Super Admin" interns={[]} />
           </div>
+        ) : tab === "slot_allocator" ? (
+          <AdminTaskSlotGenerator />
         ) : (
           <EmployeeResumeScreener employeeName="Super Admin" />
         )}

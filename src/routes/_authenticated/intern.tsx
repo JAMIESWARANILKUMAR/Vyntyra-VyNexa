@@ -42,6 +42,7 @@ import { EmployeeReferEarn } from "@/components/employee-refer-earn";
 import { FeedbackPopupModal } from "@/components/feedback-popup-modal";
 import { InternMockInterviewsView } from "@/components/intern-mock-interviews-view";
 import { InternAmbassadorView } from "@/components/intern-ambassador-view";
+import { InternTaskSlotsPanel } from "@/components/intern-task-slots-panel";
 import { 
   listTasks, listMeetings, listSchedules, listAnnouncements, listResources, 
   listNotes, createNote, deleteNote, createFeedback, claimPoolTask,
@@ -3370,6 +3371,7 @@ function InternDashboard() {
         {/* ─── TASKS ─── */}
         {activeTab === "tasks" && (
           <div className="space-y-6">
+            {session?.user?.id && <InternTaskSlotsPanel userId={session.user.id} />}
             {poolTasks.length > 0 && (
               <div className="rounded-3xl border border border-slate-200/80 bg-white shadow-xs rounded-2xl overflow-hidden">
                 <div className="px-6 py-4.5 border-b border-slate-200 flex items-center justify-between bg-slate-100/60">
