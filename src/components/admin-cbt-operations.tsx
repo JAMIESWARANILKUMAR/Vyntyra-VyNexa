@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { 
   generateAiTestFn, 
+  matchHandbookAndReportForCbtFn,
   saveGeneratedTestFn, 
   listCbtTargetsFn, 
   listAdminTestsFn, 
@@ -21,6 +22,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { downloadCbtDetailedReportPdf, generateNextAttemptSuggestions, CbtQuestionAudit } from "@/lib/cbt-report";
+import { extractReadableTextFromFile } from "@/lib/doc-text-extractor";
 import { 
   BrainCircuit, Upload, Loader2, Save, Users, FileText, CheckCircle2, Trash2, 
   CheckCircle, XCircle, RefreshCw, AlertTriangle, Search, Activity, Clock, 
@@ -110,6 +112,17 @@ function AdminCbtGenerateView() {
   const [savedExamDownloads, setSavedExamDownloads] = useState<{ pdfUrl: string; csvUrl: string; title: string } | null>(null);
 
   const [taskContext, setTaskContext] = useState("");
+  const [handbookFileName, setHandbookFileName] = useState("");
+  const [handbookText, setHandbookText] = useState("");
+  const [taskReportFileName, setTaskReportFileName] = useState("");
+  const [taskReportText, setTaskReportText] = useState("");
+  const [matchResult, setMatchResult] = useState<{
+    matched: boolean;
+    matchScore: number;
+    matchedTaskTopic: string;
+    matchSummary: string;
+  } | null>(null);
+  const [isMatching, setIsMatching] = useState(false);
   const [modules, setModules] = useState<string[]>(["mcq"]);
   const [generated, setGenerated] = useState<any>(null);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -211,30 +224,15 @@ function AdminCbtGenerateView() {
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    
+
     setIsGenerating(true);
     try {
-      const fileName = file.name.toLowerCase();
-      if (fileName.endsWith('.pdf') || file.type === 'application/pdf') {
-        const pdfjsLib = await import('pdfjs-dist');
-        pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
-
-        const arrayBuffer = await file.arrayBuffer();
-        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-        let text = "";
-        for (let i = 1; i <= pdf.numPages; i++) {
-          const page = await pdf.getPage(i);
-          const content = await page.getTextContent();
-          const pageText = content.items.map((item: any) => item.str).join(" ");
-          text += pageText + "\n";
-        }
-        setTaskContext(prev => prev + (prev ? "\n\n" : "") + `--- RESOURCE DOCUMENT: ${file.name} ---\n` + text.trim());
-        toast.success(`PDF parsed successfully (${pdf.numPages} pages)!`);
+      const extracted = await extractReadableTextFromFile(file, 16000);
+      if (!extracted) {
+        toast.error(`Could not extract readable text from "${file.name}". Please ensure it is not a scanned image PDF.`);
       } else {
-        // Plain text, markdown, CSV, JSON, code files
-        const text = await file.text();
-        setTaskContext(prev => prev + (prev ? "\n\n" : "") + `--- RESOURCE MATERIAL: ${file.name} ---\n` + text.trim());
-        toast.success(`Resource file "${file.name}" loaded into context!`);
+        setTaskContext(prev => prev + (prev ? "\n\n" : "") + `--- RESOURCE DOCUMENT: ${file.name} ---\n` + extracted);
+        toast.success(`Extracted ${extracted.length.toLocaleString()} characters from "${file.name}"!`);
       }
     } catch (error: any) {
       console.error(error);
@@ -245,23 +243,105 @@ function AdminCbtGenerateView() {
     }
   };
 
+  const primarySelectedIntern = selectedInternIds.length > 0
+    ? targets.interns.find((i: any) => i.id === selectedInternIds[0]) || null
+    : null;
+
+  const runTopicMatch = async (hbTxt: string, hbName: string, repTxt: string, repName: string) => {
+    if (!hbTxt.trim() || !repTxt.trim()) return;
+    setIsMatching(true);
+    try {
+      const res = await matchHandbookAndReportForCbtFn({
+        data: {
+          internName: primarySelectedIntern?.full_name || undefined,
+          internId: primarySelectedIntern?.intern_id || undefined,
+          handbookFileName: hbName || "Handbook",
+          handbookText: hbTxt,
+          taskReportFileName: repName || "Task Report",
+          taskReportText: repTxt,
+        },
+      });
+      setMatchResult({
+        matched: res.matched,
+        matchScore: res.matchScore,
+        matchedTaskTopic: res.matchedTaskTopic,
+        matchSummary: res.matchSummary,
+      });
+      if (res.suggestedExamTitle) setTitle(res.suggestedExamTitle);
+      if (res.suggestedExamDescription) setDescription(res.suggestedExamDescription);
+      setTaskContext(
+        `Matched Task Topic: ${res.matchedTaskTopic}\n\n=== HANDBOOK / TASK GUIDE (${hbName}) ===\n${hbTxt.slice(0, 6000)}\n\n=== INTERN TASK REPORT (${repName}) ===\n${repTxt.slice(0, 8000)}`
+      );
+      toast.success(
+        res.matched
+          ? `Matched "${res.matchedTaskTopic}" (${res.matchScore}%) — Exam Name & Description updated!`
+          : `Low topic match (${res.matchScore}%) — please verify the uploaded Task Report.`
+      );
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to match handbook and task report");
+    } finally {
+      setIsMatching(false);
+    }
+  };
+
+  const handleHandbookOrReportUpload = async (
+    kind: "handbook" | "report",
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsMatching(true);
+    try {
+      const extracted = await extractReadableTextFromFile(file, 16000);
+      if (!extracted) {
+        toast.error(`Could not extract readable text from "${file.name}".`);
+        return;
+      }
+      if (kind === "handbook") {
+        setHandbookFileName(file.name);
+        setHandbookText(extracted);
+        toast.success(`Handbook "${file.name}" loaded (${extracted.length.toLocaleString()} chars).`);
+        if (taskReportText.trim()) {
+          await runTopicMatch(extracted, file.name, taskReportText, taskReportFileName);
+        }
+      } else {
+        setTaskReportFileName(file.name);
+        setTaskReportText(extracted);
+        toast.success(`Task Report "${file.name}" loaded (${extracted.length.toLocaleString()} chars).`);
+        if (handbookText.trim()) {
+          await runTopicMatch(handbookText, handbookFileName, extracted, file.name);
+        }
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to read document");
+    } finally {
+      setIsMatching(false);
+      e.target.value = "";
+    }
+  };
+
   const handleGenerate = async () => {
-    if (!title.trim()) return toast.error("Please provide an Exam Title.");
     const totalCount = targetType === "intern" 
       ? selectedInternIds.length 
       : targetType === "team" 
       ? selectedTeamIds.length 
       : selectedInternIds.length + selectedTeamIds.length;
     if (totalCount === 0) {
-      return toast.error("Please select at least one target candidate or team to allocate.");
+      return toast.error("Please select at least one target intern or team first.");
     }
-    if (!taskContext.trim()) return toast.error("Please provide Task Context or Syllabus.");
+    const effectiveContext = taskContext.trim() || [handbookText, taskReportText].filter(Boolean).join("\n\n").trim();
+    if (!effectiveContext) return toast.error("Please upload a Handbook / Task Report or paste Task Context.");
+    if (!title.trim()) return toast.error("Please provide an Exam Title (or match Handbook & Task Report to auto-fill).");
     
     setIsGenerating(true);
     try {
       const res = await generateFn({ data: { 
-        taskContext, 
-        documentText: taskContext,
+        taskContext: effectiveContext, 
+        documentText: effectiveContext,
+        handbookText: handbookText.trim() || undefined,
+        taskReportText: taskReportText.trim() || undefined,
+        internName: primarySelectedIntern?.full_name || undefined,
+        internId: primarySelectedIntern?.intern_id || undefined,
         modules,
         questionCount,
         defaultTimeSeconds: defaultQuestionTime
@@ -1017,13 +1097,84 @@ function AdminCbtGenerateView() {
 
         {/* Right Column: AI Context OR Manual Question Controls */}
         {creationMode === "ai" ? (
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col space-y-6">
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col space-y-5">
+            {/* Handbook / Task Guide + Intern Task Report Matcher */}
+            <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                    <BrainCircuit className="h-4 w-4 text-indigo-600" />
+                    Handbook &amp; Intern Task Report Matcher (OpenRouter AI)
+                  </h3>
+                  <p className="text-[11px] text-slate-600 mt-0.5">
+                    1) Select Intern on the left · 2) Upload Handbook / Task Guide · 3) Upload Intern&apos;s Task Report (PDF/Word). Matching auto-updates Exam Name &amp; Description and generates 100% document-grounded questions.
+                  </p>
+                </div>
+                {primarySelectedIntern && (
+                  <span className="px-2.5 py-1 rounded-full bg-slate-900 text-white text-[10px] font-bold">
+                    {primarySelectedIntern.full_name} {primarySelectedIntern.intern_id ? `(${primarySelectedIntern.intern_id})` : ""}
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="p-3 border border-dashed border-slate-300 rounded-xl bg-white hover:bg-slate-50 cursor-pointer block">
+                  <input type="file" accept=".pdf,.doc,.docx,.txt,.md" className="hidden" onChange={(e) => handleHandbookOrReportUpload("handbook", e)} />
+                  <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <Upload className="h-3.5 w-3.5 text-indigo-600" />
+                    Handbook / Task Guide
+                  </div>
+                  <div className="text-[10px] text-slate-500 mt-0.5 truncate">
+                    {handbookFileName ? `✓ ${handbookFileName} (${handbookText.length} chars)` : "Upload PDF, Word (.docx), or TXT"}
+                  </div>
+                </label>
+
+                <label className="p-3 border border-dashed border-slate-300 rounded-xl bg-white hover:bg-slate-50 cursor-pointer block">
+                  <input type="file" accept=".pdf,.doc,.docx,.txt,.md" className="hidden" onChange={(e) => handleHandbookOrReportUpload("report", e)} />
+                  <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <FileText className="h-3.5 w-3.5 text-emerald-600" />
+                    Intern&apos;s Submitted Task Report
+                  </div>
+                  <div className="text-[10px] text-slate-500 mt-0.5 truncate">
+                    {taskReportFileName ? `✓ ${taskReportFileName} (${taskReportText.length} chars)` : "Upload PDF, Word (.docx), or TXT"}
+                  </div>
+                </label>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={isMatching || !handbookText.trim() || !taskReportText.trim()}
+                  onClick={() => runTopicMatch(handbookText, handbookFileName, taskReportText, taskReportFileName)}
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold h-8 gap-1.5"
+                >
+                  {isMatching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                  Match Topic &amp; Auto-Fill Exam Name/Description
+                </Button>
+                {matchResult && (
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                      matchResult.matched ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
+                    }`}
+                  >
+                    {matchResult.matched ? "✓ Matched" : "⚠ Low Match"} ({matchResult.matchScore}%) · {matchResult.matchedTaskTopic}
+                  </span>
+                )}
+              </div>
+              {matchResult?.matchSummary && (
+                <p className="text-[11px] text-slate-700 bg-white border border-slate-200 rounded-lg p-2">
+                  {matchResult.matchSummary}
+                </p>
+              )}
+            </div>
+
             <div>
               <h3 className="font-bold text-slate-900 mb-2 flex items-center gap-2">
                 <BrainCircuit className="h-5 w-5 text-slate-600"/> AI Context & Reference Data
               </h3>
               <p className="text-xs text-slate-500 mb-3">
-                Paste syllabus, lecture notes, textbook chapters, or upload resources (.pdf, .txt, .md, .csv, .json, .doc). AI strictly generates questions customized to your specific content.
+                Auto-populated from your matched Handbook &amp; Task Report, or upload/paste additional material (.pdf, .docx, .txt, .md).
               </p>
               <textarea 
                 className="w-full p-3 border rounded-xl focus:ring-2 focus:ring-slate-900 outline-none resize-none text-sm" 
@@ -1057,7 +1208,7 @@ function AdminCbtGenerateView() {
 
             <div className="mt-auto pt-4">
               <Button onClick={handleGenerate} disabled={isGenerating} className="w-full h-12 bg-slate-900 hover:bg-slate-900 font-bold rounded-xl shadow-md text-sm text-white">
-                {isGenerating ? <><Loader2 className="mr-2 animate-spin h-4 w-4" /> Generating via Gemini AI...</> : <><Sparkles className="mr-2 h-4 w-4" /> Step 1: Generate AI Questions</>}
+                {isGenerating ? <><Loader2 className="mr-2 animate-spin h-4 w-4" /> Generating via OpenRouter AI...</> : <><Sparkles className="mr-2 h-4 w-4" /> Step 1: Generate Document-Grounded Questions</>}
               </Button>
             </div>
           </div>

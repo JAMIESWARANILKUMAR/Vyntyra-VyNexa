@@ -1,17 +1,101 @@
 import { getEnv } from "@/lib/env";
 import { createServerFn } from "@tanstack/react-start";
 import { GoogleGenAI } from "@google/genai";
-import { generateAiJson } from "@/lib/ai-gateway";
+import { generateAiJson, getAiGatewayConfig } from "@/lib/ai-gateway";
 import { z } from "zod";
 import { getAdminClient } from "@/integrations/supabase/admin";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getOrSetCache, invalidateCache } from "@/lib/server-cache";
+
+export const matchHandbookAndReportForCbtFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    internName: z.string().optional(),
+    internId: z.string().optional(),
+    handbookFileName: z.string().optional(),
+    handbookText: z.string().min(1),
+    taskReportFileName: z.string().optional(),
+    taskReportText: z.string().min(1),
+  }).parse(d))
+  .handler(async ({ data }) => {
+    const gwConfig = getAiGatewayConfig();
+    const internLabel = data.internName
+      ? `${data.internName}${data.internId ? ` (${data.internId})` : ""}`
+      : "Intern";
+
+    try {
+      const prompt = `You are a Corporate Assessment Coordinator at Vyntyra Consultancy Services.
+Compare the provided HANDBOOK / TASK GUIDE against the INTERN'S SUBMITTED TASK REPORT.
+
+=== INTERN ===
+${internLabel}
+
+=== HANDBOOK / TASK GUIDE (${data.handbookFileName || "Handbook"}) ===
+${data.handbookText.slice(0, 9000)}
+
+=== INTERN SUBMITTED TASK REPORT (${data.taskReportFileName || "Task Report"}) ===
+${data.taskReportText.slice(0, 9000)}
+
+Tasks:
+1. Identify the specific task/topic from the Handbook (e.g. "Task 1: ...") that corresponds to the Intern's submitted Task Report.
+2. Determine if the Task Report matches that Handbook task/topic ("matched": true/false, "matchScore": 0-100).
+3. Generate a crisp, domain-accurate Exam Title ("suggestedExamTitle") and Exam Description ("suggestedExamDescription") tailored strictly to the matched task topic and the intern's report (whether technical or non-technical).
+
+Return strictly valid JSON:
+{
+  "matched": <boolean>,
+  "matchScore": <0-100>,
+  "matchedTaskTopic": "<exact task/topic name matched>",
+  "suggestedExamTitle": "<concise exam title>",
+  "suggestedExamDescription": "<2 sentence exam description grounded in the matched task and report>",
+  "matchSummary": "<1-2 sentence explanation of how the task report aligns with the handbook>"
+}`;
+
+      const res = await generateAiJson<any>({
+        provider: gwConfig.hasSecondary ? "openrouter" : "auto",
+        model: "gemini-2.5-flash",
+        openRouterModel: "meta-llama/llama-3.3-70b-instruct",
+        temperature: 0.2,
+        prompt,
+      });
+      const out = res.data || {};
+      return {
+        matched: Boolean(out.matched ?? true),
+        matchScore: Math.max(0, Math.min(100, Math.round(Number(out.matchScore) || 80))),
+        matchedTaskTopic: String(out.matchedTaskTopic || data.taskReportFileName || "Matched Task Topic"),
+        suggestedExamTitle: String(out.suggestedExamTitle || `CBT Assessment: ${data.taskReportFileName || "Task Report"}`),
+        suggestedExamDescription: String(out.suggestedExamDescription || `Domain-specific CBT assessment evaluating ${internLabel}'s submitted task report against ${data.handbookFileName || "the Handbook"}.`),
+        matchSummary: String(out.matchSummary || "Task report matched against handbook."),
+      };
+    } catch {
+      const hbTokens = Array.from(new Set(data.handbookText.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4))).slice(0, 60);
+      const repLower = data.taskReportText.toLowerCase();
+      const hits = hbTokens.filter((w) => repLower.includes(w));
+      const score = hbTokens.length ? Math.min(96, Math.max(30, Math.round((hits.length / Math.min(25, hbTokens.length)) * 100))) : 75;
+      const firstTopicLine =
+        data.taskReportText.split(/\r?\n/).map((l) => l.trim()).find((l) => l.length > 8 && l.length < 100) ||
+        data.taskReportFileName ||
+        "Submitted Task Report";
+      return {
+        matched: score >= 40,
+        matchScore: score,
+        matchedTaskTopic: firstTopicLine,
+        suggestedExamTitle: `CBT Verification: ${firstTopicLine.slice(0, 60)}`,
+        suggestedExamDescription: `Assessment grounded strictly in ${internLabel}'s submitted report (${data.taskReportFileName || "Task Report"}) and ${data.handbookFileName || "Task Handbook"}.`,
+        matchSummary: `Matched ${hits.length} key concepts between the Handbook and Task Report.`,
+      };
+    }
+  });
 
 export const generateAiTestFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({
     taskContext: z.string(),
     documentText: z.string().optional(),
+    handbookText: z.string().optional(),
+    taskReportText: z.string().optional(),
+    internName: z.string().optional(),
+    internId: z.string().optional(),
     modules: z.array(z.string()),
     questionCount: z.number().optional(),
     defaultTimeSeconds: z.number().optional()
@@ -21,12 +105,16 @@ export const generateAiTestFn = createServerFn({ method: "POST" })
     const defaultTimer = Number(args.defaultTimeSeconds) > 0 ? Number(args.defaultTimeSeconds) : 60;
     const modules = (args.modules && args.modules.length > 0) ? args.modules : ["mcq"];
 
-    // 1. Attempt AI Generation via AI Gateway (Gemini primary with OpenRouter fallback)
+    // 1. Attempt AI Generation via OpenRouter (with Gemini failover)
     try {
       if (targetCount <= 20) {
         const questions = await generateQuestionBatch({
           taskContext: args.taskContext,
           documentText: args.documentText,
+          handbookText: args.handbookText,
+          taskReportText: args.taskReportText,
+          internName: args.internName,
+          internId: args.internId,
           modules,
           count: targetCount,
           defaultTimer,
@@ -48,6 +136,10 @@ export const generateAiTestFn = createServerFn({ method: "POST" })
             generateQuestionBatch({
               taskContext: args.taskContext,
               documentText: args.documentText,
+              handbookText: args.handbookText,
+              taskReportText: args.taskReportText,
+              internName: args.internName,
+              internId: args.internId,
               modules,
               count: currentBatchCount,
               defaultTimer,
@@ -70,30 +162,39 @@ export const generateAiTestFn = createServerFn({ method: "POST" })
       console.warn("[generateAiTestFn] AI Gateway generation error, using curriculum synthesizer:", aiErr.message);
     }
 
-    // 2. High-Yield Contextual Curriculum Synthesizer Fallback (100% Guaranteed Success on ANY subject)
-    return synthesizeQuestionsFromContext(args.taskContext, args.documentText, args.modules, targetCount, defaultTimer);
+    // 2. High-Yield Contextual Curriculum Synthesizer Fallback (Strictly from provided Handbook/Report)
+    const fallbackDoc = [args.taskReportText, args.handbookText, args.documentText].filter(Boolean).join("\n\n");
+    return synthesizeQuestionsFromContext(args.taskContext, fallbackDoc, args.modules, targetCount, defaultTimer);
   });
 
 async function generateQuestionBatch(params: {
   taskContext: string;
   documentText?: string;
+  handbookText?: string;
+  taskReportText?: string;
+  internName?: string;
+  internId?: string;
   modules: string[];
   count: number;
   defaultTimer: number;
   batchIndex: number;
   totalBatches: number;
 }): Promise<any[]> {
-  const { taskContext, documentText, modules, count, defaultTimer, batchIndex, totalBatches } = params;
+  const { taskContext, documentText, handbookText, taskReportText, internName, internId, modules, count, defaultTimer, batchIndex, totalBatches } = params;
   const entropy = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
+  const gwConfig = getAiGatewayConfig();
 
-  const prompt = `You are an expert technical assessor and enterprise examiner.
-Generate EXACTLY ${count} unique, high-yield examination questions STRICTLY based on the provided resource material and context below.
+  const prompt = `You are an expert corporate & domain assessor (for BOTH technical and non-technical domains: HR, Marketing, Operations, Finance, Management, Design, Software, AI, etc.).
+Generate EXACTLY ${count} unique, 100% accurate examination questions grounded STRICTLY in the Intern's Submitted Task Report and the Task Handbook / Guide provided below.
 
-=== TASK & SYLLABUS CONTEXT ===
-${taskContext}
+=== TARGET INTERN ===
+${internName ? `${internName}${internId ? ` (${internId})` : ""}` : "Assigned Intern"}
 
-=== EXTRACTED RESOURCE / DOCUMENT CONTEXT ===
-${documentText || "None"}
+=== TASK HANDBOOK / GUIDE ===
+${(handbookText || taskContext || "None").slice(0, 7500)}
+
+=== INTERN SUBMITTED TASK REPORT (PRIMARY SOURCE FOR QUESTIONS) ===
+${(taskReportText || documentText || taskContext || "None").slice(0, 9500)}
 
 === ASSESSMENT PARAMETERS ===
 - Requested Question Count for this batch: ${count} (Batch ${batchIndex} of ${totalBatches})
@@ -102,13 +203,14 @@ ${documentText || "None"}
 - Base timer per question: ${defaultTimer} seconds
 
 === STRICT RULES (CRITICAL) ===
-1. SUBJECT INTEGRITY: You MUST strictly generate questions on the specific topic, syllabus, framework, and resources provided above. Under NO circumstances should you default to HTML/CSS or unrelated web technologies unless the provided context explicitly asks for them!
-2. DIVERSITY & UNIQUENESS: Every question must be distinct and non-repeating across tests.
-3. PRE-MARKED SOLUTIONS: Every question MUST have its solution pre-marked in "correct_answer".
-4. For MCQ/Aptitude/Scenario/True_False: Provide 4 distinct options with option IDs A, B, C, D (2 options for true_false) and pre-mark correct_answer ("A", "B", "C", or "D"). Also include an in-depth "explanation" explaining why the solution is correct.
-5. For Coding questions: Include problem description, reference code in "correct_answer", and at least 2 test cases in "test_cases" with "input" and "expected_output".
-6. For Subjective / Short Answer: Include the model answer and evaluation rubric in "correct_answer" and "explanation".
-7. Timers: Set "time_limit_seconds" between 30 and 180 seconds based on question difficulty (default: ${defaultTimer}). Set "max_points" (typically 10).
+1. 100% DOCUMENT GROUNDING: Every single question MUST directly test concepts, tasks, procedures, findings, metrics, or deliverables from the INTERN'S SUBMITTED TASK REPORT and HANDBOOK above.
+2. ZERO UNRELATED TECHNICAL BIAS: Under NO circumstances should you invent HTML, CSS, JavaScript, Python, SQL, or generic IT/coding questions unless those exact topics are explicitly written in the Task Report or Handbook! Whether the document is non-technical (HR, business, sales, research, operations) or technical, stay 100% faithful to its actual domain.
+3. DIVERSITY & UNIQUENESS: Every question must be distinct and non-repeating across tests.
+4. PRE-MARKED SOLUTIONS: Every question MUST have its solution pre-marked in "correct_answer".
+5. For MCQ/Aptitude/Scenario/True_False: Provide 4 distinct options with option IDs A, B, C, D (2 options for true_false) and pre-mark correct_answer ("A", "B", "C", or "D"). Also include an in-depth "explanation" citing why the solution is correct according to the report/handbook.
+6. For Coding questions (ONLY if the document is about coding): Include problem description, reference code in "correct_answer", and at least 2 test cases in "test_cases".
+7. For Subjective / Short Answer: Include the model answer and evaluation rubric in "correct_answer" and "explanation".
+8. Timers: Set "time_limit_seconds" to ${defaultTimer} seconds (or 30-180s based on difficulty). Set "max_points" (typically 10).
 
 Output STRICT JSON in this exact structure:
 {
@@ -127,9 +229,11 @@ Output STRICT JSON in this exact structure:
 
   const tokenBudget = Math.min(16384, Math.max(4096, count * 350));
   const result = await generateAiJson<{ questions: any[] }>({
+    provider: gwConfig.hasSecondary ? "openrouter" : "auto",
     prompt,
     model: 'gemini-2.5-flash',
-    temperature: 0.75,
+    openRouterModel: 'meta-llama/llama-3.3-70b-instruct',
+    temperature: 0.35,
     maxTokens: tokenBudget,
   });
 

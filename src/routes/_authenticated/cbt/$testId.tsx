@@ -113,6 +113,8 @@ function CbtExamInterface() {
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   const [overallTimeLeft, setOverallTimeLeft] = useState<number | null>(null);
   const questionTimersRef = useRef<{ [key: number]: number }>({});
+  const questionTimeSpentRef = useRef<{ [key: string]: number }>({});
+  const [lockedQuestions, setLockedQuestions] = useState<Set<number>>(new Set());
   const [ipAddress, setIpAddress] = useState("Fetching IP...");
   
   // Post-test state
@@ -280,12 +282,61 @@ function CbtExamInterface() {
 
   const switchQuestion = (newIndex: number) => {
     if (newIndex < 0 || newIndex >= questions.length || newIndex === activeQ) return;
+    if (lockedQuestions.has(newIndex)) {
+      toast.info(`Question ${newIndex + 1} is already submitted and its timer is closed.`);
+      return;
+    }
     questionTimersRef.current[activeQ] = timeLeft !== null ? timeLeft : (questions[activeQ]?.time_limit_seconds || 60);
     const targetTime = questionTimersRef.current[newIndex] !== undefined
       ? questionTimersRef.current[newIndex]
       : (questions[newIndex]?.time_limit_seconds || 60);
     setTimeLeft(targetTime);
     setActiveQ(newIndex);
+  };
+
+  const submitAndAdvanceQuestion = () => {
+    const currQ = questions[activeQ];
+    if (!currQ) return;
+    const allocated = Number(currQ.time_limit_seconds) || 60;
+    const remaining = timeLeft !== null ? timeLeft : allocated;
+    const spent = Math.max(0, allocated - remaining);
+    questionTimeSpentRef.current[currQ.id] = spent;
+
+    // Close remaining time for current question and lock it
+    questionTimersRef.current[activeQ] = 0;
+    const nextLocked = new Set(lockedQuestions);
+    nextLocked.add(activeQ);
+    setLockedQuestions(nextLocked);
+
+    try {
+      localStorage.setItem(`cbt_autosave_${testId}`, JSON.stringify(answers));
+    } catch {}
+
+    // Find next unlocked question
+    let nextIdx = -1;
+    for (let i = activeQ + 1; i < questions.length; i++) {
+      if (!nextLocked.has(i)) {
+        nextIdx = i;
+        break;
+      }
+    }
+    if (nextIdx === -1) {
+      for (let i = 0; i < questions.length; i++) {
+        if (!nextLocked.has(i)) {
+          nextIdx = i;
+          break;
+        }
+      }
+    }
+
+    if (nextIdx !== -1) {
+      const freshNextTime = Number(questions[nextIdx]?.time_limit_seconds) || 60;
+      questionTimersRef.current[nextIdx] = freshNextTime;
+      setTimeLeft(freshNextTime);
+      setActiveQ(nextIdx);
+    } else {
+      handleFinalize(false);
+    }
   };
 
   const setVideoRef = (node: HTMLVideoElement | null) => {
@@ -527,27 +578,42 @@ function CbtExamInterface() {
     return () => clearInterval(interval);
   }, [answers, examStatus, testId]);
 
-  // 7. Per-Question Countdown Timer
+  // 7. Per-Question Countdown Timer (stable 1s interval per activeQ)
   useEffect(() => {
-    if (examStatus !== "running" || timeLeft === null) return;
-    if (timeLeft <= 0) {
-      if (activeQ < questions.length - 1) {
-        toast.info(`Time is up for Question ${activeQ + 1}! Moving to next question.`);
-        switchQuestion(activeQ + 1);
-      } else {
-        toast.error("Time is up for the final question!");
-        handleFinalize(true);
-      }
-      return;
-    }
+    if (examStatus !== "running" || questions.length === 0) return;
     const timer = setInterval(() => {
       setTimeLeft(prev => {
-        const nextVal = prev !== null && prev > 0 ? prev - 1 : 0;
+        if (prev === null) return null;
+        const nextVal = prev > 0 ? prev - 1 : 0;
         questionTimersRef.current[activeQ] = nextVal;
         return nextVal;
       });
     }, 1000);
     return () => clearInterval(timer);
+  }, [examStatus, activeQ, questions.length]);
+
+  // 7a. Auto-close current question & reset fresh timer for next question on 0s
+  useEffect(() => {
+    if (examStatus !== "running" || timeLeft !== 0 || questions.length === 0) return;
+    const currQ = questions[activeQ];
+    if (currQ) {
+      questionTimeSpentRef.current[currQ.id] = Number(currQ.time_limit_seconds) || 60;
+    }
+    const nextLocked = new Set(lockedQuestions);
+    nextLocked.add(activeQ);
+    setLockedQuestions(nextLocked);
+    questionTimersRef.current[activeQ] = 0;
+
+    if (activeQ < questions.length - 1) {
+      toast.info(`Time is up for Question ${activeQ + 1}! Moving to Question ${activeQ + 2}.`);
+      const nextTime = Number(questions[activeQ + 1]?.time_limit_seconds) || 60;
+      questionTimersRef.current[activeQ + 1] = nextTime;
+      setTimeLeft(nextTime);
+      setActiveQ(activeQ + 1);
+    } else {
+      toast.error("Time is up for the final question! Submitting exam...");
+      handleFinalize(true);
+    }
   }, [examStatus, timeLeft, activeQ, questions.length]);
 
   // 7b. Overall Exam Timer Countdown
@@ -1479,24 +1545,23 @@ function CbtExamInterface() {
             
             <Button
               variant="ghost"
+              disabled={lockedQuestions.has(activeQ)}
               onClick={() => {
                 const newAns = {...answers};
                 delete newAns[q.id];
                 setAnswers(newAns);
               }}
-              className="font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-200 uppercase text-[10px] tracking-wider rounded-sm h-8 px-4"
+              className="font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-200 uppercase text-[10px] tracking-wider rounded-sm h-8 px-4 disabled:opacity-40"
             >
               Clear Response
             </Button>
 
             <Button 
-              onClick={() => {
-                if (activeQ < questions.length - 1) switchQuestion(activeQ + 1);
-              }}
-              disabled={activeQ === questions.length - 1}
+              onClick={submitAndAdvanceQuestion}
+              disabled={isSubmittingExam}
               className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-sm uppercase text-xs tracking-wider h-10 px-8 disabled:opacity-50"
             >
-              Save & Next <ChevronRight className="h-4 w-4 ml-2" />
+              {activeQ === questions.length - 1 ? "Submit Answer & Finish Exam" : "Save & Next Question"} <ChevronRight className="h-4 w-4 ml-2" />
             </Button>
           </div>
 
