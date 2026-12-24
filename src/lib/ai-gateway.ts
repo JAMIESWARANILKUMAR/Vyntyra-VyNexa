@@ -160,15 +160,15 @@ async function callOpenRouterSecondary(
 
   const bodyPayload: any = {
     model,
-    models: [model, "meta-llama/llama-3.3-70b-instruct", "deepseek/deepseek-chat", "openai/gpt-4o-mini"],
+    models: Array.from(new Set([model, "google/gemini-2.5-flash", "openai/gpt-4o-mini", "meta-llama/llama-3.3-70b-instruct", "deepseek/deepseek-chat"])),
     messages,
   };
 
   if (typeof options.temperature === "number") {
     bodyPayload.temperature = options.temperature;
   }
-  // Default to 4096 tokens so OpenRouter doesn't reserve credit for 65k context windows
-  bodyPayload.max_tokens = typeof options.maxTokens === "number" ? options.maxTokens : 4096;
+  // Cap max_tokens at 3500 so OpenRouter credit-reservation never fails
+  bodyPayload.max_tokens = Math.min(3500, typeof options.maxTokens === "number" ? options.maxTokens : 3000);
   if (options.responseMimeType === "application/json") {
     bodyPayload.response_format = { type: "json_object" };
   }
@@ -186,6 +186,20 @@ async function callOpenRouterSecondary(
     headers,
     body: JSON.stringify(bodyPayload),
   });
+
+  // If OpenRouter model rejects response_format: json_object, retry without response_format
+  if (!response.ok && bodyPayload.response_format) {
+    const retryPayload = { ...bodyPayload };
+    delete retryPayload.response_format;
+    const retryRes = await fetch(OPENROUTER_API_URL, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(retryPayload),
+    });
+    if (retryRes.ok) {
+      response = retryRes;
+    }
+  }
 
   if (!response.ok) {
     const errorText = await response.text();

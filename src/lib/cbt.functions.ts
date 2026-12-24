@@ -123,10 +123,11 @@ Return strictly valid JSON:
 }`;
 
       const res = await generateAiJson<any>({
-        provider: gwConfig.hasSecondary ? "openrouter" : "auto",
+        provider: "auto",
         model: "gemini-2.5-flash",
-        openRouterModel: "meta-llama/llama-3.3-70b-instruct",
+        openRouterModel: "google/gemini-2.5-flash",
         temperature: 0.2,
+        maxTokens: 1200,
         prompt,
       });
       const out = res.data || {};
@@ -176,9 +177,9 @@ export const generateAiTestFn = createServerFn({ method: "POST" })
     const defaultTimer = Number(args.defaultTimeSeconds) > 0 ? Number(args.defaultTimeSeconds) : 60;
     const modules = (args.modules && args.modules.length > 0) ? args.modules : ["mcq"];
 
-    // 1. Attempt AI Generation via OpenRouter (with Gemini failover)
+    // 1. Attempt AI Generation via AI Gateway (Gemini + OpenRouter seamless failover)
     try {
-      if (targetCount <= 20) {
+      if (targetCount <= 10) {
         const questions = await generateQuestionBatch({
           taskContext: args.taskContext,
           documentText: args.documentText,
@@ -196,8 +197,8 @@ export const generateAiTestFn = createServerFn({ method: "POST" })
           return { questions: questions.slice(0, targetCount) };
         }
       } else {
-        // Parallel batching for 25, 30, 50, 75, 100+ questions so tokens are never truncated
-        const BATCH_SIZE = 20;
+        // Parallel batching of 10 questions per call so tokens & JSON parsing never truncate or exceed OpenRouter limits
+        const BATCH_SIZE = 10;
         const totalBatches = Math.ceil(targetCount / BATCH_SIZE);
         const batchPromises: Promise<any[]>[] = [];
 
@@ -225,7 +226,7 @@ export const generateAiTestFn = createServerFn({ method: "POST" })
 
         const batchResults = await Promise.all(batchPromises);
         const aggregatedQuestions = batchResults.flat();
-        if (aggregatedQuestions.length >= Math.min(targetCount, 10)) {
+        if (aggregatedQuestions.length >= Math.min(targetCount, 5)) {
           return { questions: aggregatedQuestions.slice(0, targetCount) };
         }
       }
@@ -298,12 +299,12 @@ Output STRICT JSON in this exact structure:
   ]
 }`;
 
-  const tokenBudget = Math.min(16384, Math.max(4096, count * 350));
+  const tokenBudget = Math.min(3500, Math.max(2000, count * 320));
   const result = await generateAiJson<{ questions: any[] }>({
-    provider: gwConfig.hasSecondary ? "openrouter" : "auto",
+    provider: "auto",
     prompt,
     model: 'gemini-2.5-flash',
-    openRouterModel: 'meta-llama/llama-3.3-70b-instruct',
+    openRouterModel: 'google/gemini-2.5-flash',
     temperature: 0.35,
     maxTokens: tokenBudget,
   });
@@ -338,14 +339,15 @@ function synthesizeQuestionsFromContext(
     .map(l => l.replace(/^[#\-*0-9.]+\s*/, "").trim())
     .filter(l => l.length > 15 && !l.startsWith("---"));
 
-  // Detect specific technology / engineering domains
-  const isPython = /python|pandas|numpy|django|flask|pip|pydantic|pytest|fastapi/i.test(lower);
-  const isJava = /java|spring|springboot|jvm|hibernate|maven|gradle/i.test(lower);
-  const isWeb = /html|css|javascript|react|vue|angular|frontend|dom|http|tailwind|nextjs/i.test(lower);
-  const isAIML = /ai|ml|machine learning|deep learning|neural|dataset|model|classification|regression|nlp|pytorch|tensorflow/i.test(lower);
-  const isDatabase = /database|dbms|sql|mysql|postgresql|nosql|mongo|query|acid|schema|table|join/i.test(lower);
-  const isCloudDevOps = /cloud|aws|azure|gcp|docker|kubernetes|k8s|ci\/cd|terraform|devops|serverless/i.test(lower);
-  const isCybersecurity = /security|cyber|encryption|vulnerability|firewall|auth|jwt|oauth|owasp|penetration/i.test(lower);
+  // Detect specific technology / engineering domains ONLY when not grounded in a non-coding document
+  const hasCustomDocument = lines.length >= 4;
+  const isPython = !hasCustomDocument && /\b(python|pandas|numpy|django|flask|pydantic|pytest|fastapi)\b/i.test(lower);
+  const isJava = !hasCustomDocument && /\b(java|springboot|hibernate|maven|gradle)\b/i.test(lower);
+  const isWeb = !hasCustomDocument && /\b(html5|css3|javascript|reactjs|vuejs|angular|nextjs)\b/i.test(lower);
+  const isAIML = !hasCustomDocument && /\b(machine learning|deep learning|neural network|pytorch|tensorflow)\b/i.test(lower);
+  const isDatabase = !hasCustomDocument && /\b(mysql|postgresql|mongodb|nosql|sql server)\b/i.test(lower);
+  const isCloudDevOps = !hasCustomDocument && /\b(kubernetes|terraform|docker compose|devops|serverless)\b/i.test(lower);
+  const isCybersecurity = !hasCustomDocument && /\b(penetration testing|owasp|cybersecurity|cryptography)\b/i.test(lower);
 
   // 1. Python Domain Questions
   if (isPython) {
