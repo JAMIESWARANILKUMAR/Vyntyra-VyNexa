@@ -118,8 +118,9 @@ async function callGeminiPrimary(
       contents: [{ parts: [{ text: options.prompt }] }],
       generationConfig: {
         ...(typeof options.temperature === "number" ? { temperature: options.temperature } : {}),
-        ...(typeof options.maxTokens === "number" ? { maxOutputTokens: options.maxTokens } : {}),
+        maxOutputTokens: Math.max(8192, Number(options.maxTokens) || 8192),
         ...(options.responseMimeType ? { responseMimeType: options.responseMimeType } : {}),
+        ...(m.includes("gemini-3") ? { thinkingConfig: { thinkingBudget: 512 } } : {}),
       },
     };
     if (options.systemInstruction) {
@@ -524,6 +525,38 @@ export async function generateAiJson<T = any>(
           data,
         };
       } catch (_) {}
+    }
+    // Partial-array recovery if a questions JSON response was truncated mid-item
+    const qMatch = raw.match(/"questions"\s*:\s*\[([\s\S]*)/);
+    if (qMatch) {
+      const arrText = qMatch[1];
+      const recovered: any[] = [];
+      let depth = 0;
+      let inStr = false;
+      let esc = false;
+      let objStart = -1;
+      for (let i = 0; i < arrText.length; i++) {
+        const ch = arrText[i];
+        if (esc) { esc = false; continue; }
+        if (ch === "\\") { esc = true; continue; }
+        if (ch === '"') { inStr = !inStr; continue; }
+        if (inStr) continue;
+        if (ch === "{") {
+          if (depth === 0) objStart = i;
+          depth++;
+        } else if (ch === "}") {
+          depth--;
+          if (depth === 0 && objStart !== -1) {
+            try {
+              recovered.push(JSON.parse(arrText.slice(objStart, i + 1)));
+            } catch {}
+            objStart = -1;
+          }
+        }
+      }
+      if (recovered.length > 0) {
+        return { ...res, data: { questions: recovered } as unknown as T };
+      }
     }
     throw new Error(
       `Failed to parse AI JSON response (${res.provider} / ${res.model}): ${initialErr.message}. Output was: ${raw.slice(0, 300)}`

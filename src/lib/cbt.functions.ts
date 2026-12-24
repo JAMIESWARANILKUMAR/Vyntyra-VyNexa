@@ -210,8 +210,8 @@ export const generateAiTestFn = createServerFn({ method: "POST" })
       }
       return { questions: questions.slice(0, targetCount) };
     } else {
-      // Parallel batching of 10 questions per call so tokens & JSON parsing never truncate
-      const BATCH_SIZE = 10;
+      // Parallel batching of 5 questions per call so Gemini JSON never truncates
+      const BATCH_SIZE = 5;
       const totalBatches = Math.ceil(targetCount / BATCH_SIZE);
       const batchPromises: Promise<any[]>[] = [];
 
@@ -344,7 +344,7 @@ Output STRICT JSON in this exact structure:
   ]
 }`;
 
-  const tokenBudget = Math.min(8192, Math.max(3000, count * 420));
+  const tokenBudget = Math.min(8192, Math.max(4096, count * 600));
   const result = await generateAiJson<{ questions: any[] }>({
     provider: "gemini",
     prompt,

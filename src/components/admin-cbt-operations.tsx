@@ -350,6 +350,126 @@ function AdminCbtGenerateView() {
     }
   };
 
+  const handleDownloadCsvTemplate = () => {
+    const header = "question_type,question_text,option_a,option_b,option_c,option_d,correct_answer,explanation,time_limit_seconds,max_points";
+    const row1 = `mcq,"Which strategic recommendation was proposed for Reliance Retail's Tier-2/3 hiring flow?","Replace multi-step SAP registration with 1-click WhatsApp/OTP mobile apply","Require 5-page paper forms at stores","Remove all mobile responsiveness","Disable candidate tracking","A","The Task Report recommends a mobile-first WhatsApp/OTP apply flow to reduce Tier-2/3 drop-off.",60,10`;
+    const row2 = `true_false,"True or False: Splitting applications across careers.ril.com and rcareers.ril.com creates candidate friction.","True","False","","","A","The report notes fragmented search across two portals increases applicant friction.",45,5`;
+    const csv = [header, row1, row2].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "vyntyra_cbt_questions_template.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Downloaded CSV template!");
+  };
+
+  const parseCsvRows = (text: string): string[][] => {
+    const rows: string[][] = [];
+    let row: string[] = [];
+    let cell = "";
+    let inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      const next = text[i + 1];
+      if (inQuotes) {
+        if (ch === '"' && next === '"') {
+          cell += '"';
+          i++;
+        } else if (ch === '"') {
+          inQuotes = false;
+        } else {
+          cell += ch;
+        }
+      } else {
+        if (ch === '"') {
+          inQuotes = true;
+        } else if (ch === ",") {
+          row.push(cell.trim());
+          cell = "";
+        } else if (ch === "\n" || (ch === "\r" && next === "\n")) {
+          if (ch === "\r") i++;
+          row.push(cell.trim());
+          if (row.some((c) => c.length > 0)) rows.push(row);
+          row = [];
+          cell = "";
+        } else {
+          cell += ch;
+        }
+      }
+    }
+    if (cell.length > 0 || row.length > 0) {
+      row.push(cell.trim());
+      if (row.some((c) => c.length > 0)) rows.push(row);
+    }
+    return rows;
+  };
+
+  const handleCsvQuestionsUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const raw = await file.text();
+      const rows = parseCsvRows(raw);
+      if (rows.length < 2) {
+        toast.error("CSV must have a header row and at least 1 question row.");
+        return;
+      }
+      const headers = rows[0].map((h) => h.toLowerCase().replace(/\s+/g, "_"));
+      const idxOf = (names: string[]) => headers.findIndex((h) => names.includes(h));
+
+      const iType = idxOf(["question_type", "type"]);
+      const iText = idxOf(["question_text", "question"]);
+      const iA = idxOf(["option_a", "a"]);
+      const iB = idxOf(["option_b", "b"]);
+      const iC = idxOf(["option_c", "c"]);
+      const iD = idxOf(["option_d", "d"]);
+      const iAns = idxOf(["correct_answer", "answer", "correct"]);
+      const iExp = idxOf(["explanation", "rationale"]);
+      const iTime = idxOf(["time_limit_seconds", "timer", "time"]);
+      const iPts = idxOf(["max_points", "points", "marks"]);
+
+      const parsedQuestions = rows.slice(1).map((r, idx) => {
+        const qType = (iType >= 0 ? r[iType] : "mcq").toLowerCase() || "mcq";
+        const qText = (iText >= 0 ? r[iText] : r[1] || "").trim();
+        const optA = iA >= 0 ? r[iA] : "";
+        const optB = iB >= 0 ? r[iB] : "";
+        const optC = iC >= 0 ? r[iC] : "";
+        const optD = iD >= 0 ? r[iD] : "";
+        const rawOpts = [
+          { id: "A", text: optA },
+          { id: "B", text: optB },
+          { id: "C", text: optC },
+          { id: "D", text: optD },
+        ].filter((o) => o.text && o.text.trim().length > 0);
+
+        return {
+          id: `csv_q_${Date.now()}_${idx + 1}`,
+          question_type: qType,
+          question_text: qText,
+          options: qType === "short_answer" ? [] : rawOpts,
+          correct_answer: (iAns >= 0 ? r[iAns] : "A").trim(),
+          explanation: (iExp >= 0 ? r[iExp] : "").trim(),
+          time_limit_seconds: Math.max(15, Number(iTime >= 0 ? r[iTime] : defaultQuestionTime) || defaultQuestionTime),
+          max_points: Math.max(1, Number(iPts >= 0 ? r[iPts] : 10) || 10),
+        };
+      }).filter((q) => q.question_text.length > 0);
+
+      if (parsedQuestions.length === 0) {
+        toast.error("No valid questions found in CSV.");
+        return;
+      }
+      setGenerated({ questions: parsedQuestions, source: "csv_import" });
+      setManualQuestions(parsedQuestions);
+      toast.success(`Imported ${parsedQuestions.length} questions directly from CSV (no API keys used)!`);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to parse CSV file");
+    } finally {
+      e.target.value = "";
+    }
+  };
+
   const handleGenerate = async () => {
     const totalCount = targetType === "intern" 
       ? selectedInternIds.length 
@@ -1238,8 +1358,29 @@ function AdminCbtGenerateView() {
 
             <div className="mt-auto pt-4">
               <Button onClick={handleGenerate} disabled={isGenerating} className="w-full h-12 bg-slate-900 hover:bg-slate-900 font-bold rounded-xl shadow-md text-sm text-white">
-                {isGenerating ? <><Loader2 className="mr-2 animate-spin h-4 w-4" /> Generating via OpenRouter AI...</> : <><Sparkles className="mr-2 h-4 w-4" /> Step 1: Generate Document-Grounded Questions</>}
+                {isGenerating ? <><Loader2 className="mr-2 animate-spin h-4 w-4" /> Generating via Gemini AI...</> : <><Sparkles className="mr-2 h-4 w-4" /> Step 1: Generate Document-Grounded Questions</>}
               </Button>
+
+              {/* CSV Bulk Question Upload (Zero API Key Usage) */}
+              <div className="mt-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold text-slate-900">OR Upload Questions via CSV (Offline / No API Key Needed)</div>
+                    <div className="text-[10px] text-slate-500">Download the CSV template, fill questions/options/correct_answer, and upload directly.</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleDownloadCsvTemplate}
+                    className="h-8 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Download CSV Template
+                  </button>
+                </div>
+                <label className="p-2.5 border border-dashed border-slate-300 rounded-lg bg-white hover:bg-slate-50 text-center cursor-pointer block text-xs font-bold text-indigo-700">
+                  <input type="file" accept=".csv,text/csv" className="hidden" onChange={handleCsvQuestionsUpload} />
+                  Upload Filled Questions CSV → Auto-Load Questions &amp; Answers
+                </label>
+              </div>
             </div>
           </div>
         ) : (
