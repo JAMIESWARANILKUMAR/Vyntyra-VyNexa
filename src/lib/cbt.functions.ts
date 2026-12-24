@@ -7,6 +7,77 @@ import { getAdminClient } from "@/integrations/supabase/admin";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getOrSetCache, invalidateCache } from "@/lib/server-cache";
 
+export const extractDocumentTextWithAiFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    fileName: z.string(),
+    pageImages: z.array(z.string()).optional(),
+    fileBase64: z.string().optional(),
+  }).parse(d))
+  .handler(async ({ data }) => {
+    const gwConfig = getAiGatewayConfig();
+
+    // 1. OpenRouter Vision on rendered PDF page images (works for Canva / scanned PDFs)
+    if (data.pageImages && data.pageImages.length > 0 && gwConfig.hasSecondary) {
+      try {
+        const contentParts: any[] = [
+          {
+            type: "text",
+            text: `Extract ALL readable text, headings, tasks, instructions, bullet points, and tables from these pages of "${data.fileName}". Return clean plain text preserving all structure and details.`,
+          },
+          ...data.pageImages.slice(0, 4).map((img) => ({
+            type: "image_url",
+            image_url: { url: img },
+          })),
+        ];
+        const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${gwConfig.openRouterKey}`,
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://vyntyraconsultancyservices.in",
+            "X-Title": "VyNexa Connect",
+          },
+          body: JSON.stringify({
+            model: "google/gemini-2.5-flash",
+            models: ["google/gemini-2.5-flash", "openai/gpt-4o-mini"],
+            messages: [{ role: "user", content: contentParts }],
+            max_tokens: 4096,
+            temperature: 0.1,
+          }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          const txt = json?.choices?.[0]?.message?.content?.trim() || "";
+          if (txt.length > 20) return { text: txt };
+        }
+      } catch (e) {
+        console.warn("[extractDocumentTextWithAiFn] OpenRouter vision notice:", e);
+      }
+    }
+
+    // 2. Gemini inlineData PDF OCR fallback if GEMINI_API_KEY is configured
+    if (data.fileBase64 && gwConfig.hasPrimary) {
+      try {
+        const ai = new GoogleGenAI({ apiKey: gwConfig.geminiKey });
+        const cleanB64 = data.fileBase64.includes(",") ? data.fileBase64.split(",")[1] : data.fileBase64;
+        const resp = await ai.models.generateContent({
+          model: "gemini-2.5-flash",
+          contents: [
+            { text: `Extract all readable text, headings, tasks, and details from "${data.fileName}" cleanly.` },
+            { inlineData: { mimeType: "application/pdf", data: cleanB64 } },
+          ],
+        });
+        const txt = resp.text?.trim() || "";
+        if (txt.length > 20) return { text: txt };
+      } catch (e) {
+        console.warn("[extractDocumentTextWithAiFn] Gemini PDF OCR notice:", e);
+      }
+    }
+
+    return { text: "" };
+  });
+
 export const matchHandbookAndReportForCbtFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({
@@ -1273,6 +1344,21 @@ export const saveGeneratedTestFn = createServerFn({ method: "POST" })
 
     exam = examInsertRes.data;
 
+    // Persist guaranteed max_attempts & delivery metadata in site_settings (immune to optional column fallbacks)
+    const resolvedMaxAttempts = Number(max_attempts) || 1;
+    try {
+      await adminClient.from('site_settings').upsert(
+        {
+          id: `cbt_exam_meta_${exam.id}`,
+          enabled: true,
+          value: JSON.stringify({ max_attempts: resolvedMaxAttempts, updated_at: new Date().toISOString() }),
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'id' }
+      );
+      await adminClient.from('cbt_exams').update({ max_attempts: resolvedMaxAttempts }).eq('id', exam.id);
+    } catch {}
+
     // 2. Insert Questions into cbt_questions with robust multi-column schema fallback
     const questionsToInsert = args.questions.map((q: any, i: number) => ({
       exam_id: exam.id,
@@ -1348,6 +1434,20 @@ export const saveGeneratedTestFn = createServerFn({ method: "POST" })
       }
     } catch (paperErr) {
       console.error("[saveGeneratedTestFn] Branded Paper generation notice:", paperErr);
+    }
+
+    if (max_attempts !== undefined) {
+      try {
+        await adminClient.from('site_settings').upsert(
+          {
+            id: `cbt_exam_meta_${testId}`,
+            enabled: true,
+            value: JSON.stringify({ max_attempts: Number(max_attempts) || 1, updated_at: new Date().toISOString() }),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'id' }
+        );
+      } catch {}
     }
 
     invalidateCache("admin_cbt_tests");
@@ -1439,16 +1539,22 @@ export const getInternTestSessionFn = createServerFn({ method: "POST" })
   .handler(async ({ data: args, context }) => {
     const adminClient = getAdminClient();
     
-    const [{ data: test, error: testErr }, { data: questions, error: qErr }, { data: profile }, { data: userSubmissions }] = await Promise.all([
+    const [{ data: test, error: testErr }, { data: questions, error: qErr }, { data: profile }, { data: userSubmissions }, { data: metaRow }] = await Promise.all([
       adminClient.from('cbt_exams').select('*').eq('id', args.testId).single(),
       adminClient.from('cbt_questions').select('*').eq('exam_id', args.testId).order('order_index', { ascending: true }),
       adminClient.from('profiles').select('id, intern_id, employee_id, full_name, email').eq('id', context.user.id).single(),
-      adminClient.from('cbt_submissions').select('id, submitted_at, total_score').eq('exam_id', args.testId).eq('intern_id', context.user.id)
+      adminClient.from('cbt_submissions').select('id, submitted_at, total_score').eq('exam_id', args.testId).eq('intern_id', context.user.id),
+      adminClient.from('site_settings').select('value').eq('id', `cbt_exam_meta_${args.testId}`).maybeSingle()
     ]);
     if (testErr || !test) throw new Error("Test not found");
 
+    let metaMaxAttempts: number | null = null;
+    try {
+      if (metaRow?.value) metaMaxAttempts = Number(JSON.parse(String(metaRow.value)).max_attempts) || null;
+    } catch {}
+
     const attemptsUsed = userSubmissions?.length || 0;
-    const maxAttempts = Number(test.max_attempts) || 1;
+    const maxAttempts = metaMaxAttempts ?? (Number(test.max_attempts) || 1);
     const isUnlimited = maxAttempts >= 999 || maxAttempts === 0;
     const canAttempt = isUnlimited || attemptsUsed < maxAttempts;
 
@@ -1860,7 +1966,21 @@ export const deleteAdminTestFn = createServerFn({ method: "POST" })
       }
 
       // 6. Immediately invalidate server caches
-      invalidateCache("admin_cbt_tests");
+      if (max_attempts !== undefined) {
+      try {
+        await adminClient.from('site_settings').upsert(
+          {
+            id: `cbt_exam_meta_${testId}`,
+            enabled: true,
+            value: JSON.stringify({ max_attempts: Number(max_attempts) || 1, updated_at: new Date().toISOString() }),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'id' }
+        );
+      } catch {}
+    }
+
+    invalidateCache("admin_cbt_tests");
       invalidateCache("cbt_targets");
 
       return { success: true, testId };
@@ -1877,6 +1997,20 @@ export const toggleAdminTestStatusFn = createServerFn({ method: "POST" })
     const adminClient = getAdminClient();
     const { error } = await adminClient.from('cbt_exams').update({ status: data.status }).eq('id', data.testId);
     if (error) throw new Error(error.message);
+    if (max_attempts !== undefined) {
+      try {
+        await adminClient.from('site_settings').upsert(
+          {
+            id: `cbt_exam_meta_${testId}`,
+            enabled: true,
+            value: JSON.stringify({ max_attempts: Number(max_attempts) || 1, updated_at: new Date().toISOString() }),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'id' }
+        );
+      } catch {}
+    }
+
     invalidateCache("admin_cbt_tests");
     return { success: true };
   });
@@ -2070,7 +2204,18 @@ export const listInternSubmissionsFn = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<any[]> => {
     const adminClient = getAdminClient();
     const userId = context.user.id;
-    const { data: subs } = await adminClient.from('cbt_submissions').select('*, cbt_exams(*)').eq('intern_id', userId).order('started_at', { ascending: false });
+    const [{ data: subs }, { data: metaRows }] = await Promise.all([
+      adminClient.from('cbt_submissions').select('*, cbt_exams(*)').eq('intern_id', userId).order('started_at', { ascending: false }),
+      adminClient.from('site_settings').select('id, value').like('id', 'cbt_exam_meta_%')
+    ]);
+    const metaMap: Record<string, number> = {};
+    for (const r of (metaRows || [])) {
+      try {
+        const eid = String(r.id).replace('cbt_exam_meta_', '');
+        const parsed = JSON.parse(String(r.value || '{}'));
+        if (parsed.max_attempts) metaMap[eid] = Number(parsed.max_attempts);
+      } catch {}
+    }
     
     // Count submissions per exam
     const attemptsPerExam: Record<string, number> = {};
@@ -2080,7 +2225,7 @@ export const listInternSubmissionsFn = createServerFn({ method: "GET" })
 
     const enriched = (subs || []).map((sub: any) => {
       const exam = sub.cbt_exams;
-      const maxAttempts = Number(exam?.max_attempts) || 1;
+      const maxAttempts = metaMap[sub.exam_id] ?? (Number(exam?.max_attempts) || 1);
       const isUnlimited = maxAttempts >= 999 || maxAttempts === 0;
       const attemptsCount = attemptsPerExam[sub.exam_id] || 1;
       const canRetake = exam?.status === 'published' && (isUnlimited || attemptsCount < maxAttempts);
@@ -2170,11 +2315,20 @@ export const listInternAvailableExamsFn = createServerFn({ method: "GET" })
     const userId = context.user.id;
     
     // Fetch all needed data in parallel
-    const [{ data: exams }, { data: userTasks }, { data: submissions }] = await Promise.all([
+    const [{ data: exams }, { data: userTasks }, { data: submissions }, { data: metaRows }] = await Promise.all([
       adminClient.from('cbt_exams').select('*').eq('status', 'published'),
       adminClient.from('tasks').select('team_id').eq('assigned_to', userId).not('team_id', 'is', null),
-      adminClient.from('cbt_submissions').select('id, exam_id, total_score, submitted_at').eq('intern_id', userId)
+      adminClient.from('cbt_submissions').select('id, exam_id, total_score, submitted_at').eq('intern_id', userId),
+      adminClient.from('site_settings').select('id, value').like('id', 'cbt_exam_meta_%')
     ]);
+    const metaMap: Record<string, number> = {};
+    for (const r of (metaRows || [])) {
+      try {
+        const eid = String(r.id).replace('cbt_exam_meta_', '');
+        const parsed = JSON.parse(String(r.value || '{}'));
+        if (parsed.max_attempts) metaMap[eid] = Number(parsed.max_attempts);
+      } catch {}
+    }
     
     const userTeams = Array.from(new Set((userTasks || []).map(t => t.team_id)));
     
@@ -2194,7 +2348,7 @@ export const listInternAvailableExamsFn = createServerFn({ method: "GET" })
     const availableExams = targetedExams.map(exam => {
       const examSubs = subsByExam[exam.id] || [];
       const attemptsUsed = examSubs.length;
-      const maxAttempts = Number(exam.max_attempts) || 1;
+      const maxAttempts = metaMap[exam.id] ?? (Number(exam.max_attempts) || 1);
       const isUnlimited = maxAttempts >= 999 || maxAttempts === 0;
       const hasAttemptsRemaining = isUnlimited || attemptsUsed < maxAttempts;
       const lastScore = examSubs.length > 0 ? examSubs[0].total_score : null;
@@ -2326,6 +2480,20 @@ export const reassignAdminTestFn = createServerFn({ method: "POST" })
       }
     }
 
+    if (max_attempts !== undefined) {
+      try {
+        await adminClient.from('site_settings').upsert(
+          {
+            id: `cbt_exam_meta_${testId}`,
+            enabled: true,
+            value: JSON.stringify({ max_attempts: Number(max_attempts) || 1, updated_at: new Date().toISOString() }),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'id' }
+        );
+      } catch {}
+    }
+
     invalidateCache("admin_cbt_tests");
 
     // Send notification email to all newly assigned targets via Brevo
@@ -2455,7 +2623,21 @@ export const getAdminExamPaperDownloadsFn = createServerFn({ method: "POST" })
         pdf_url: pdfUrl || exam.pdf_url,
         csv_url: csvUrl || exam.csv_url,
       }).eq('id', args.testId);
-      invalidateCache("admin_cbt_tests");
+      if (max_attempts !== undefined) {
+      try {
+        await adminClient.from('site_settings').upsert(
+          {
+            id: `cbt_exam_meta_${testId}`,
+            enabled: true,
+            value: JSON.stringify({ max_attempts: Number(max_attempts) || 1, updated_at: new Date().toISOString() }),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'id' }
+        );
+      } catch {}
+    }
+
+    invalidateCache("admin_cbt_tests");
     }
 
     return { 
@@ -2490,6 +2672,20 @@ export const extendAdminTestDeadlineFn = createServerFn({ method: "POST" })
       .eq('id', testId);
 
     if (updateErr) throw new Error("Failed to extend deadline: " + updateErr.message);
+
+    if (max_attempts !== undefined) {
+      try {
+        await adminClient.from('site_settings').upsert(
+          {
+            id: `cbt_exam_meta_${testId}`,
+            enabled: true,
+            value: JSON.stringify({ max_attempts: Number(max_attempts) || 1, updated_at: new Date().toISOString() }),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'id' }
+        );
+      } catch {}
+    }
 
     invalidateCache("admin_cbt_tests");
 

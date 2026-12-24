@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { 
   generateAiTestFn, 
   matchHandbookAndReportForCbtFn,
+  extractDocumentTextWithAiFn,
   saveGeneratedTestFn, 
   listCbtTargetsFn, 
   listAdminTestsFn, 
@@ -22,7 +23,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { downloadCbtDetailedReportPdf, generateNextAttemptSuggestions, CbtQuestionAudit } from "@/lib/cbt-report";
-import { extractReadableTextFromFile } from "@/lib/doc-text-extractor";
+import { extractReadableTextFromFile, renderPdfPagesToImages } from "@/lib/doc-text-extractor";
 import { 
   BrainCircuit, Upload, Loader2, Save, Users, FileText, CheckCircle2, Trash2, 
   CheckCircle, XCircle, RefreshCw, AlertTriangle, Search, Activity, Clock, 
@@ -221,15 +222,44 @@ function AdminCbtGenerateView() {
     }
   };
 
+  const extractFileTextWithAiFallback = async (file: File): Promise<string> => {
+    let extracted = await extractReadableTextFromFile(file, 16000);
+    if (extracted && extracted.length >= 25) return extracted;
+
+    // Scanned / Canva image PDF fallback via AI Vision OCR
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith(".pdf") || file.type === "application/pdf") {
+      toast.info(`Running AI Vision OCR on "${file.name}"...`);
+      const pageImages = await renderPdfPagesToImages(file, 4);
+      const fileBase64 = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => resolve("");
+        reader.readAsDataURL(file);
+      });
+      const aiRes = await extractDocumentTextWithAiFn({
+        data: {
+          fileName: file.name,
+          pageImages: pageImages.length > 0 ? pageImages : undefined,
+          fileBase64: fileBase64 && fileBase64.length <= 4_500_000 ? fileBase64 : undefined,
+        },
+      });
+      if (aiRes?.text && aiRes.text.length >= 20) {
+        return aiRes.text.slice(0, 16000);
+      }
+    }
+    return "";
+  };
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setIsGenerating(true);
     try {
-      const extracted = await extractReadableTextFromFile(file, 16000);
+      const extracted = await extractFileTextWithAiFallback(file);
       if (!extracted) {
-        toast.error(`Could not extract readable text from "${file.name}". Please ensure it is not a scanned image PDF.`);
+        toast.error(`Could not extract readable text from "${file.name}". Please paste text manually.`);
       } else {
         setTaskContext(prev => prev + (prev ? "\n\n" : "") + `--- RESOURCE DOCUMENT: ${file.name} ---\n` + extracted);
         toast.success(`Extracted ${extracted.length.toLocaleString()} characters from "${file.name}"!`);
@@ -292,9 +322,9 @@ function AdminCbtGenerateView() {
     if (!file) return;
     setIsMatching(true);
     try {
-      const extracted = await extractReadableTextFromFile(file, 16000);
+      const extracted = await extractFileTextWithAiFallback(file);
       if (!extracted) {
-        toast.error(`Could not extract readable text from "${file.name}".`);
+        toast.error(`Could not extract readable text from "${file.name}". Please paste text manually.`);
         return;
       }
       if (kind === "handbook") {

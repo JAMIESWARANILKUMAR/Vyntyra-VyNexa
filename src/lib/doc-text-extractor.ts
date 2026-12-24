@@ -1,5 +1,13 @@
 import JSZip from "jszip";
 
+async function getPdfJs() {
+  const pdfjsLib = await import("pdfjs-dist");
+  if (pdfjsLib.GlobalWorkerOptions && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
+  }
+  return pdfjsLib;
+}
+
 /**
  * Extracts readable plain text from PDF, DOCX, or text-based files in the browser
  * so AI auditors receive real document content instead of raw binary bytes.
@@ -8,8 +16,8 @@ export async function extractReadableTextFromFile(file: File, maxChars = 16000):
   const lower = file.name.toLowerCase();
 
   try {
-    // 1. Plain text / Markdown / CSV / JSON
-    if (file.type.startsWith("text/") || /\.(txt|md|csv|json)$/i.test(lower)) {
+    // 1. Plain text / Markdown / CSV / JSON / Code
+    if (file.type.startsWith("text/") || /\.(txt|md|csv|json|sql|py|ts|js|html|css)$/i.test(lower)) {
       return (await file.text()).trim().slice(0, maxChars);
     }
 
@@ -32,12 +40,9 @@ export async function extractReadableTextFromFile(file: File, maxChars = 16000):
       }
     }
 
-    // 3. PDF (.pdf) via pdfjs-dist
+    // 3. PDF (.pdf) via pdfjs-dist with local worker
     if (lower.endsWith(".pdf") || file.type === "application/pdf") {
-      const pdfjsLib = await import("pdfjs-dist");
-      if (pdfjsLib.GlobalWorkerOptions && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
-        pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
-      }
+      const pdfjsLib = await getPdfJs();
       const data = new Uint8Array(await file.arrayBuffer());
       const pdf = await pdfjsLib.getDocument({ data, useWorkerFetch: false, isEvalSupported: false }).promise;
       const pages: string[] = [];
@@ -60,4 +65,34 @@ export async function extractReadableTextFromFile(file: File, maxChars = 16000):
   }
 
   return "";
+}
+
+/**
+ * Renders the first N pages of an image/Canva PDF to JPEG data URLs for AI Vision OCR.
+ */
+export async function renderPdfPagesToImages(file: File, maxPages = 4): Promise<string[]> {
+  try {
+    const lower = file.name.toLowerCase();
+    if (!lower.endsWith(".pdf") && file.type !== "application/pdf") return [];
+    const pdfjsLib = await getPdfJs();
+    const data = new Uint8Array(await file.arrayBuffer());
+    const pdf = await pdfjsLib.getDocument({ data, useWorkerFetch: false, isEvalSupported: false }).promise;
+    const images: string[] = [];
+    const count = Math.min(pdf.numPages, maxPages);
+    for (let i = 1; i <= count; i++) {
+      const page = await pdf.getPage(i);
+      const viewport = page.getViewport({ scale: 1.5 });
+      const canvas = document.createElement("canvas");
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) continue;
+      await page.render({ canvasContext: ctx, viewport, canvas } as any).promise;
+      images.push(canvas.toDataURL("image/jpeg", 0.8));
+    }
+    return images;
+  } catch (err) {
+    console.warn("[renderPdfPagesToImages] Failed:", err);
+    return [];
+  }
 }
