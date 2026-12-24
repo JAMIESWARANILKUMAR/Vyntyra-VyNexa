@@ -83,6 +83,7 @@ export const matchHandbookAndReportForCbtFn = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({
     internName: z.string().optional(),
     internId: z.string().optional(),
+    internDomain: z.string().optional(),
     handbookFileName: z.string().optional(),
     handbookText: z.string().min(1),
     taskReportFileName: z.string().optional(),
@@ -91,15 +92,16 @@ export const matchHandbookAndReportForCbtFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const gwConfig = getAiGatewayConfig();
     const internLabel = data.internName
-      ? `${data.internName}${data.internId ? ` (${data.internId})` : ""}`
+      ? `${data.internName}${data.internId ? ` (${data.internId})` : ""}${data.internDomain ? ` — Domain: ${data.internDomain}` : ""}`
       : "Intern";
 
     try {
-      const prompt = `You are a Corporate Assessment Coordinator at Vyntyra Consultancy Services.
+      const prompt = `You are a Senior Domain Examiner at Vyntyra Consultancy Services.
 Compare the provided HANDBOOK / TASK GUIDE against the INTERN'S SUBMITTED TASK REPORT.
 
 === INTERN ===
 ${internLabel}
+Selected Domain: ${data.internDomain || "Infer strictly from the Task Report & Handbook"}
 
 === HANDBOOK / TASK GUIDE (${data.handbookFileName || "Handbook"}) ===
 ${data.handbookText.slice(0, 9000)}
@@ -167,6 +169,7 @@ export const generateAiTestFn = createServerFn({ method: "POST" })
     taskReportText: z.string().optional(),
     internName: z.string().optional(),
     internId: z.string().optional(),
+    internDomain: z.string().optional(),
     modules: z.array(z.string()),
     questionCount: z.number().optional(),
     defaultTimeSeconds: z.number().optional()
@@ -184,6 +187,7 @@ export const generateAiTestFn = createServerFn({ method: "POST" })
         taskReportText: args.taskReportText || args.documentText || args.taskContext,
         internName: args.internName,
         internId: args.internId,
+        internDomain: args.internDomain,
       });
     } catch (studyErr: any) {
       console.warn("[generateAiTestFn] Study phase notice:", studyErr?.message);
@@ -199,6 +203,7 @@ export const generateAiTestFn = createServerFn({ method: "POST" })
         studyBrief,
         internName: args.internName,
         internId: args.internId,
+        internDomain: args.internDomain,
         modules,
         count: targetCount,
         defaultTimer,
@@ -228,6 +233,7 @@ export const generateAiTestFn = createServerFn({ method: "POST" })
               studyBrief,
               internName: args.internName,
               internId: args.internId,
+              internDomain: args.internDomain,
               modules,
               count: currentBatchCount,
               defaultTimer,
@@ -255,20 +261,22 @@ async function studyHandbookAndTaskReport(params: {
   taskReportText?: string;
   internName?: string;
   internId?: string;
+  internDomain?: string;
 }): Promise<string> {
-  const studyPrompt = `You are a Senior Domain Examiner at Vyntyra Consultancy Services.
-Perform a TWO-STEP DEEP STUDY before any test questions are written:
+  const domainLabel = params.internDomain || "the intern's selected domain in the Task Report";
+  const studyPrompt = `You are a Senior Domain Examiner in "${domainLabel}" at Vyntyra Consultancy Services.
+You are preparing to cross-examine the intern directly (${params.internName || "Intern"}${params.internId ? `, ID: ${params.internId}` : ""}, Domain: ${domainLabel}) to verify they personally authored and deeply understand their own submitted Task Report.
 
 STEP 1 — STUDY THE HANDBOOK:
 ${(params.handbookText || "None").slice(0, 7000)}
 
-STEP 2 — STUDY THE INTERN'S SUBMITTED TASK REPORT (${params.internName || "Intern"} ${params.internId ? `/ ${params.internId}` : ""}):
+STEP 2 — STUDY THE INTERN'S SUBMITTED TASK REPORT:
 ${(params.taskReportText || "None").slice(0, 9000)}
 
-Analyze:
+Analyze strictly within "${domainLabel}":
 1. Exact topics, deliverables, workflows, and standards required by the Handbook.
-2. Specific information, methods, findings, metrics, decisions, and steps the intern actually wrote in their Task Report.
-3. High-rigor verification angles (application, root-cause reasoning, trade-offs, compliance gaps, and edge cases) that distinguish someone who truly understands and authored this Task Report from someone guessing or using surface-level recall.
+2. Specific claims, numbers, methods, findings, metrics, decisions, and steps the intern wrote in their Task Report.
+3. Subtle, probing ("sly") cross-examination angles directly questioning the intern about why they made specific choices in their report, what happens if a constraint/metric changes, and any hidden assumptions or trade-offs — strictly within "${domainLabel}" (zero out-of-domain topics).
 
 Return strict JSON:
 {
@@ -301,17 +309,20 @@ async function generateQuestionBatch(params: {
   studyBrief?: string;
   internName?: string;
   internId?: string;
+  internDomain?: string;
   modules: string[];
   count: number;
   defaultTimer: number;
   batchIndex: number;
   totalBatches: number;
 }): Promise<any[]> {
-  const { taskContext, documentText, handbookText, taskReportText, studyBrief, internName, internId, modules, count, defaultTimer, batchIndex, totalBatches } = params;
+  const { taskContext, documentText, handbookText, taskReportText, studyBrief, internName, internId, internDomain, modules, count, defaultTimer, batchIndex, totalBatches } = params;
   const entropy = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
   const gwConfig = getAiGatewayConfig();
+  const domainLabel = internDomain || "the exact domain of the Task Report";
 
-  const prompt = `You are a Senior Corporate Examiner designing a HIGH-RIGOR, NON-TRIVIAL CBT Assessment to verify whether ${internName ? `${internName}${internId ? ` (${internId})` : ""}` : "the intern"} genuinely understands and authored their submitted Task Report in alignment with the Handbook.
+  const prompt = `You are a Senior Domain Examiner in "${domainLabel}" at Vyntyra Consultancy Services.
+You are directly questioning the intern ${internName ? `${internName}${internId ? ` (ID: ${internId})` : ""}` : ""} (Selected Domain: ${domainLabel}) in a 1-on-1 CBT defense of THEIR OWN submitted Task Report.
 
 === DEEP STUDY ANALYSIS (HANDBOOK + TASK REPORT) ===
 ${studyBrief || "Use the Handbook and Intern Task Report below."}
@@ -319,20 +330,27 @@ ${studyBrief || "Use the Handbook and Intern Task Report below."}
 === TASK HANDBOOK / GUIDE ===
 ${(handbookText || taskContext || "None").slice(0, 6500)}
 
-=== INTERN SUBMITTED TASK REPORT (PRIMARY SOURCE FOR EVERY QUESTION) ===
+=== INTERN'S SUBMITTED TASK REPORT (PRIMARY SOURCE FOR EVERY QUESTION) ===
 ${(taskReportText || documentText || taskContext || "None").slice(0, 8500)}
 
 === ASSESSMENT PARAMETERS ===
+- Intern Domain (STRICT BOUNDARY): ${domainLabel}
 - Requested Question Count for this batch: ${count} (Batch ${batchIndex} of ${totalBatches})
 - Requested Modules: ${modules.join(', ')}
 - Entropy / Variation Key: ${entropy}
 - Base timer per question: ${defaultTimer} seconds
 
 === STRICT RULES (CRITICAL) ===
-1. 100% TASK REPORT & HANDBOOK GROUNDING: Every single question MUST be directly tied to the specific topics, workflows, decisions, metrics, and findings present in the INTERN'S SUBMITTED TASK REPORT and the HANDBOOK above.
-2. HIGH RIGOR — NO EASY OR OBVIOUS QUESTIONS: Do NOT write simple definition questions, "What does X stand for?", or obvious common-sense MCQs. Test **application, analysis, reasoning, trade-offs, failure modes, and why a specific approach in the report works or fails**. Make all 4 MCQ options plausible, domain-accurate, and challenging so guessing fails.
-3. ZERO UNRELATED TECHNICAL BIAS: NEVER invent Python, HTML, CSS, SQL, or unrelated IT questions unless explicitly present in the Task Report or Handbook.
-4. PRE-MARKED SOLUTIONS & EXPLANATION: Every question MUST have "correct_answer" pre-marked and an in-depth "explanation" referencing the exact concept from the Task Report / Handbook.
+1. QUESTION THE INTERN DIRECTLY ("YOU" / "YOUR REPORT") — NEVER FROM HR'S PERSPECTIVE:
+   - Address the intern directly in second person (e.g., "In your submitted report on...", "When you evaluated...", "Why did your analysis conclude...", "If you were asked to defend your rating of...").
+   - Do NOT phrase questions as if asking HR, a recruiter, or an external admin. The intern is defending their own task submission.
+2. SLY, PROBING VERIFICATION OF THEIR OWN ANSWERS:
+   - Do NOT ask obvious definitions or surface-level recall. Cross-examine the intern slyly on the exact figures, decisions, methods, gaps, and recommendations they wrote in their report.
+   - Test whether they truly did the work vs. copy-pasted it: introduce subtle variations, challenge an assumption or metric from their report, or include plausible domain traps in the 4 MCQ options.
+3. 100% DOMAIN-LOCKED TO "${domainLabel}" ONLY:
+   - Every single question MUST stay strictly inside "${domainLabel}" and the uploaded Task Report / Handbook.
+   - NEVER ask any unrelated technical or non-technical questions outside "${domainLabel}" (e.g., zero Python/SQL/HTML/coding/software questions if the domain is HR/Management/Marketing/Finance; zero HR/admin questions if the domain is Software/AI/Engineering).
+4. PRE-MARKED SOLUTIONS & EXPLANATION: Every question MUST have "correct_answer" pre-marked and an in-depth "explanation" citing the exact section/finding from the intern's Task Report and Handbook.
 5. Timers: Set "time_limit_seconds" to ${defaultTimer} seconds (or 45-180s). Set "max_points" (typically 10).
 
 Output STRICT JSON in this exact structure:
@@ -2297,11 +2315,11 @@ export const listInternSubmissionsFn = createServerFn({ method: "GET" })
 export const listCbtTargetsFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async () => {
-    return getOrSetCache("cbt_targets", 10000, async () => {
+    return getOrSetCache("cbt_targets_v2", 10000, async () => {
       const supabase = getAdminClient();
       
       const [{ data: interns }, { data: tasks }] = await Promise.all([
-        supabase.from("profiles").select("id, full_name, email").in("role", ["intern", "employee"]),
+        supabase.from("profiles").select("id, full_name, email, intern_id, position, department").in("role", ["intern", "employee"]),
         supabase.from("tasks").select("team_id, team_name").not("team_id", "is", null)
       ]);
       

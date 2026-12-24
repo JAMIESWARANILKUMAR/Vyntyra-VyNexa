@@ -108,6 +108,7 @@ function AdminCbtGenerateView() {
   const [selectedInternIds, setSelectedInternIds] = useState<string[]>([]);
   const [selectedTeamIds, setSelectedTeamIds] = useState<string[]>([]);
   const [targetSearchQuery, setTargetSearchQuery] = useState("");
+  const [domainFilter, setDomainFilter] = useState<string>("all");
   const [questionCount, setQuestionCount] = useState<number>(10);
   const [defaultQuestionTime, setDefaultQuestionTime] = useState<number>(60);
   const [savedExamDownloads, setSavedExamDownloads] = useState<{ pdfUrl: string; csvUrl: string; title: string } | null>(null);
@@ -276,6 +277,16 @@ function AdminCbtGenerateView() {
   const primarySelectedIntern = selectedInternIds.length > 0
     ? targets.interns.find((i: any) => i.id === selectedInternIds[0]) || null
     : null;
+  const primaryInternDomain =
+    primarySelectedIntern?.position || primarySelectedIntern?.department || undefined;
+
+  const availableDomains = Array.from(
+    new Set(
+      (targets.interns || [])
+        .map((i: any) => (i.position || i.department || "").trim())
+        .filter(Boolean)
+    )
+  ).sort();
 
   const runTopicMatch = async (hbTxt: string, hbName: string, repTxt: string, repName: string) => {
     if (!hbTxt.trim() || !repTxt.trim()) return;
@@ -285,6 +296,7 @@ function AdminCbtGenerateView() {
         data: {
           internName: primarySelectedIntern?.full_name || undefined,
           internId: primarySelectedIntern?.intern_id || undefined,
+          internDomain: primaryInternDomain,
           handbookFileName: hbName || "Handbook",
           handbookText: hbTxt,
           taskReportFileName: repName || "Task Report",
@@ -492,6 +504,7 @@ function AdminCbtGenerateView() {
         taskReportText: taskReportText.trim() || undefined,
         internName: primarySelectedIntern?.full_name || undefined,
         internId: primarySelectedIntern?.intern_id || undefined,
+        internDomain: primaryInternDomain,
         modules,
         questionCount,
         defaultTimeSeconds: defaultQuestionTime
@@ -1048,18 +1061,38 @@ function AdminCbtGenerateView() {
               </button>
             </div>
 
-            {/* Search Filter & Bulk Action Row */}
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Filter candidates or teams by name or email..."
-                  value={targetSearchQuery}
-                  onChange={e => setTargetSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-slate-900"
-                />
-              </div>
+            {/* Search Filter & Domain Filter */}
+            <div className="space-y-2">
+              {targetType !== "team" && availableDomains.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+                    Filter by Domain:
+                  </span>
+                  <select
+                    value={domainFilter}
+                    onChange={(e) => setDomainFilter(e.target.value)}
+                    className="flex-1 text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white text-slate-900 font-medium outline-none focus:ring-1 focus:ring-slate-900"
+                  >
+                    <option value="all">All Intern Domains ({targets.interns.length})</option>
+                    {availableDomains.map((dom) => (
+                      <option key={dom} value={dom}>
+                        {dom}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1">
+                  <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="Filter by Intern ID, Name, Domain, or Email..."
+                    value={targetSearchQuery}
+                    onChange={e => setTargetSearchQuery(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-lg outline-none focus:ring-1 focus:ring-slate-900"
+                  />
+                </div>
               <Button
                 type="button"
                 variant="outline"
@@ -1094,6 +1127,7 @@ function AdminCbtGenerateView() {
               >
                 Clear
               </Button>
+              </div>
             </div>
 
             {/* Checkbox Target List */}
@@ -1108,12 +1142,20 @@ function AdminCbtGenerateView() {
                   )}
                   {targets.interns
                     .filter(i => {
+                      const internDom = (i.position || i.department || "").trim();
+                      if (domainFilter !== "all" && internDom !== domainFilter) return false;
                       if (!targetSearchQuery.trim()) return true;
                       const q = targetSearchQuery.toLowerCase();
-                      return (i.full_name?.toLowerCase().includes(q) || i.email?.toLowerCase().includes(q));
+                      return (
+                        i.full_name?.toLowerCase().includes(q) ||
+                        i.email?.toLowerCase().includes(q) ||
+                        i.intern_id?.toLowerCase().includes(q) ||
+                        internDom.toLowerCase().includes(q)
+                      );
                     })
                     .map(intern => {
                       const isChecked = selectedInternIds.includes(intern.id);
+                      const internDom = intern.position || intern.department;
                       return (
                         <label
                           key={intern.id}
@@ -1135,7 +1177,19 @@ function AdminCbtGenerateView() {
                               className="h-4 w-4 rounded text-slate-900 focus:ring-slate-900 border-slate-300"
                             />
                             <div>
-                              <div className="font-bold text-slate-900">{intern.full_name}</div>
+                              <div className="font-bold text-slate-900 flex flex-wrap items-center gap-1.5">
+                                <span>{intern.full_name}</span>
+                                {intern.intern_id && (
+                                  <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px] font-semibold">
+                                    {intern.intern_id}
+                                  </span>
+                                )}
+                                {internDom && (
+                                  <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-semibold">
+                                    {internDom}
+                                  </span>
+                                )}
+                              </div>
                               <div className="text-[11px] text-slate-500">{intern.email}</div>
                             </div>
                           </div>
@@ -1254,15 +1308,17 @@ function AdminCbtGenerateView() {
                 <div>
                   <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
                     <BrainCircuit className="h-4 w-4 text-indigo-600" />
-                    Handbook &amp; Intern Task Report Matcher (OpenRouter AI)
+                    Handbook &amp; Intern Task Report Matcher (Gemini AI)
                   </h3>
                   <p className="text-[11px] text-slate-600 mt-0.5">
-                    1) Select Intern on the left · 2) Upload Handbook / Task Guide · 3) Upload Intern&apos;s Task Report (PDF/Word). Matching auto-updates Exam Name &amp; Description and generates 100% document-grounded questions.
+                    1) Select Intern (by Intern ID &amp; Domain) on the left · 2) Upload Handbook / Task Guide · 3) Upload Intern&apos;s Task Report (PDF/Word). Questions will directly cross-examine the intern on their own report, strictly within their domain.
                   </p>
                 </div>
                 {primarySelectedIntern && (
                   <span className="px-2.5 py-1 rounded-full bg-slate-900 text-white text-[10px] font-bold">
-                    {primarySelectedIntern.full_name} {primarySelectedIntern.intern_id ? `(${primarySelectedIntern.intern_id})` : ""}
+                    {primarySelectedIntern.full_name}
+                    {primarySelectedIntern.intern_id ? ` (${primarySelectedIntern.intern_id})` : ""}
+                    {primaryInternDomain ? ` · ${primaryInternDomain}` : ""}
                   </span>
                 )}
               </div>
