@@ -124,7 +124,7 @@ Return strictly valid JSON:
 
       const res = await generateAiJson<any>({
         provider: "auto",
-        model: "gemini-2.5-flash",
+        model: "gemini-4-hydrogen",
         openRouterModel: "google/gemini-2.5-flash",
         temperature: 0.2,
         maxTokens: 1200,
@@ -303,7 +303,7 @@ Output STRICT JSON in this exact structure:
   const result = await generateAiJson<{ questions: any[] }>({
     provider: "auto",
     prompt,
-    model: 'gemini-2.5-flash',
+    model: 'gemini-4-hydrogen',
     openRouterModel: 'google/gemini-2.5-flash',
     temperature: 0.35,
     maxTokens: tokenBudget,
