@@ -99,51 +99,62 @@ async function callGeminiPrimary(
   options: AiRequestOptions, 
   geminiKey: string
 ): Promise<{ text: string; model: string }> {
-  const model = options.model || DEFAULT_PRIMARY_MODEL;
+  const requestedModel = options.model || DEFAULT_PRIMARY_MODEL;
 
-  // Support Google AI Studio Auth Keys (AQ.*) and the Gemini Interactions API (v1beta/interactions)
-  if (geminiKey.startsWith("AQ.") || model === "gemini-4-hydrogen") {
-    const targetModel = model === "gemini-4-hydrogen" || geminiKey.startsWith("AQ.") ? "gemini-4-hydrogen" : model;
-    const combinedInput = options.systemInstruction
-      ? `${options.systemInstruction}\n\n${options.prompt}`
-      : options.prompt;
+  // Support Google AI Studio Auth Keys (AQ.*) directly via v1beta generateContent with x-goog-api-key
+  if (geminiKey.startsWith("AQ.")) {
+    const candidateModels = Array.from(
+      new Set([
+        requestedModel === "gemini-4-hydrogen" || requestedModel === "gemini-2.5-flash"
+          ? "gemini-3-flash-preview"
+          : requestedModel,
+        "gemini-3-flash-preview",
+        "gemini-flash-latest",
+        "gemini-3.1-pro-preview",
+      ])
+    );
 
-    const res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": geminiKey,
+    const payload: any = {
+      contents: [{ parts: [{ text: options.prompt }] }],
+      generationConfig: {
+        ...(typeof options.temperature === "number" ? { temperature: options.temperature } : {}),
+        ...(typeof options.maxTokens === "number" ? { maxOutputTokens: options.maxTokens } : {}),
+        ...(options.responseMimeType ? { responseMimeType: options.responseMimeType } : {}),
       },
-      body: JSON.stringify({
-        model: targetModel,
-        input: combinedInput,
-      }),
-    });
-
-    if (!res.ok) {
-      const errText = await res.text().catch(() => "");
-      throw new Error(`Gemini Interactions API error (${res.status}): ${errText.slice(0, 300)}`);
+    };
+    if (options.systemInstruction) {
+      payload.systemInstruction = { parts: [{ text: options.systemInstruction }] };
     }
 
-    const data = await res.json();
-    let text = "";
-    if (Array.isArray(data?.outputs) && data.outputs.length > 0) {
-      const last = data.outputs[data.outputs.length - 1];
-      text = last?.text || last?.content?.parts?.map((p: any) => p?.text || "").join("") || "";
-    } else if (typeof data?.output === "string") {
-      text = data.output;
-    } else if (data?.output?.text) {
-      text = data.output.text;
-    } else if (data?.text) {
-      text = data.text;
+    let lastErr = "";
+    for (const m of candidateModels) {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": geminiKey,
+          },
+          body: JSON.stringify(payload),
+        }
+      );
+      if (!res.ok) {
+        lastErr = `(${res.status}) ${(await res.text().catch(() => "")).slice(0, 220)}`;
+        continue;
+      }
+      const data = await res.json();
+      const text =
+        data?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text || "").join("") || "";
+      if (text) {
+        return { text, model: m };
+      }
     }
-    if (!text) {
-      throw new Error(`Empty response returned by Gemini Interactions model ${targetModel}`);
-    }
-    return { text, model: targetModel };
+    throw new Error(`Gemini API failed for models [${candidateModels.join(", ")}]: ${lastErr}`);
   }
   
   // Use official @google/genai client for standard AIza... keys
+  const model = requestedModel;
   const ai = new GoogleGenAI({ apiKey: geminiKey });
   
   const config: any = {};

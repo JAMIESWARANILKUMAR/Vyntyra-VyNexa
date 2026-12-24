@@ -123,9 +123,8 @@ Return strictly valid JSON:
 }`;
 
       const res = await generateAiJson<any>({
-        provider: "auto",
-        model: "gemini-4-hydrogen",
-        openRouterModel: "google/gemini-2.5-flash",
+        provider: "gemini",
+        model: "gemini-3-flash-preview",
         temperature: 0.2,
         maxTokens: 1200,
         prompt,
@@ -190,68 +189,59 @@ export const generateAiTestFn = createServerFn({ method: "POST" })
       console.warn("[generateAiTestFn] Study phase notice:", studyErr?.message);
     }
 
-    // 2. Stage 2: Attempt AI Generation via AI Gateway (Gemini Interactions + OpenRouter failover)
-    try {
-      if (targetCount <= 10) {
-        const questions = await generateQuestionBatch({
-          taskContext: args.taskContext,
-          documentText: args.documentText,
-          handbookText: args.handbookText,
-          taskReportText: args.taskReportText,
-          studyBrief,
-          internName: args.internName,
-          internId: args.internId,
-          modules,
-          count: targetCount,
-          defaultTimer,
-          batchIndex: 1,
-          totalBatches: 1
-        });
-        if (questions && questions.length > 0) {
-          return { questions: questions.slice(0, targetCount) };
-        }
-      } else {
-        // Parallel batching of 10 questions per call so tokens & JSON parsing never truncate or exceed limits
-        const BATCH_SIZE = 10;
-        const totalBatches = Math.ceil(targetCount / BATCH_SIZE);
-        const batchPromises: Promise<any[]>[] = [];
-
-        for (let i = 0; i < totalBatches; i++) {
-          const currentBatchCount = Math.min(BATCH_SIZE, targetCount - (i * BATCH_SIZE));
-          batchPromises.push(
-            generateQuestionBatch({
-              taskContext: args.taskContext,
-              documentText: args.documentText,
-              handbookText: args.handbookText,
-              taskReportText: args.taskReportText,
-              studyBrief,
-              internName: args.internName,
-              internId: args.internId,
-              modules,
-              count: currentBatchCount,
-              defaultTimer,
-              batchIndex: i + 1,
-              totalBatches,
-            }).catch(err => {
-              console.warn(`[generateAiTestFn] Sub-batch ${i + 1} failed:`, err.message);
-              return [];
-            })
-          );
-        }
-
-        const batchResults = await Promise.all(batchPromises);
-        const aggregatedQuestions = batchResults.flat();
-        if (aggregatedQuestions.length >= Math.min(targetCount, 5)) {
-          return { questions: aggregatedQuestions.slice(0, targetCount) };
-        }
+    // 2. Stage 2: Attempt AI Generation strictly via Google Gemini AI (no garbage template fallback)
+    if (targetCount <= 10) {
+      const questions = await generateQuestionBatch({
+        taskContext: args.taskContext,
+        documentText: args.documentText,
+        handbookText: args.handbookText,
+        taskReportText: args.taskReportText,
+        studyBrief,
+        internName: args.internName,
+        internId: args.internId,
+        modules,
+        count: targetCount,
+        defaultTimer,
+        batchIndex: 1,
+        totalBatches: 1
+      });
+      if (!questions || questions.length === 0) {
+        throw new Error("Gemini AI returned 0 questions. Please verify your Handbook & Task Report content.");
       }
-    } catch (aiErr: any) {
-      console.warn("[generateAiTestFn] AI Gateway generation error, using curriculum synthesizer:", aiErr.message);
-    }
+      return { questions: questions.slice(0, targetCount) };
+    } else {
+      // Parallel batching of 10 questions per call so tokens & JSON parsing never truncate
+      const BATCH_SIZE = 10;
+      const totalBatches = Math.ceil(targetCount / BATCH_SIZE);
+      const batchPromises: Promise<any[]>[] = [];
 
-    // 2. High-Yield Contextual Curriculum Synthesizer Fallback (Strictly from provided Handbook/Report)
-    const fallbackDoc = [args.taskReportText, args.handbookText, args.documentText].filter(Boolean).join("\n\n");
-    return synthesizeQuestionsFromContext(args.taskContext, fallbackDoc, args.modules, targetCount, defaultTimer);
+      for (let i = 0; i < totalBatches; i++) {
+        const currentBatchCount = Math.min(BATCH_SIZE, targetCount - (i * BATCH_SIZE));
+        batchPromises.push(
+          generateQuestionBatch({
+            taskContext: args.taskContext,
+            documentText: args.documentText,
+            handbookText: args.handbookText,
+            taskReportText: args.taskReportText,
+            studyBrief,
+            internName: args.internName,
+            internId: args.internId,
+            modules,
+            count: currentBatchCount,
+            defaultTimer,
+            batchIndex: i + 1,
+            totalBatches,
+          })
+        );
+      }
+
+      const batchResults = await Promise.all(batchPromises);
+      const aggregatedQuestions = batchResults.flat();
+      if (aggregatedQuestions.length === 0) {
+        throw new Error("Gemini AI failed to generate questions for the uploaded Handbook & Task Report.");
+      }
+      return { questions: aggregatedQuestions.slice(0, targetCount) };
+    }
   });
 
 async function studyHandbookAndTaskReport(params: {
@@ -282,9 +272,8 @@ Return strict JSON:
 }`;
 
   const res = await generateAiJson<any>({
-    provider: "auto",
-    model: "gemini-4-hydrogen",
-    openRouterModel: "google/gemini-2.5-flash",
+    provider: "gemini",
+    model: "gemini-3-flash-preview",
     temperature: 0.2,
     maxTokens: 1600,
     prompt: studyPrompt,
@@ -355,12 +344,11 @@ Output STRICT JSON in this exact structure:
   ]
 }`;
 
-  const tokenBudget = Math.min(3500, Math.max(2000, count * 320));
+  const tokenBudget = Math.min(8192, Math.max(3000, count * 420));
   const result = await generateAiJson<{ questions: any[] }>({
-    provider: "auto",
+    provider: "gemini",
     prompt,
-    model: 'gemini-4-hydrogen',
-    openRouterModel: 'google/gemini-2.5-flash',
+    model: 'gemini-3-flash-preview',
     temperature: 0.35,
     maxTokens: tokenBudget,
   });
