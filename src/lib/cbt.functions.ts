@@ -177,7 +177,20 @@ export const generateAiTestFn = createServerFn({ method: "POST" })
     const defaultTimer = Number(args.defaultTimeSeconds) > 0 ? Number(args.defaultTimeSeconds) : 60;
     const modules = (args.modules && args.modules.length > 0) ? args.modules : ["mcq"];
 
-    // 1. Attempt AI Generation via AI Gateway (Gemini + OpenRouter seamless failover)
+    // 1. Stage 1: Deep Study of Handbook first, then Intern's Submitted Task Report
+    let studyBrief = "";
+    try {
+      studyBrief = await studyHandbookAndTaskReport({
+        handbookText: args.handbookText || args.taskContext,
+        taskReportText: args.taskReportText || args.documentText || args.taskContext,
+        internName: args.internName,
+        internId: args.internId,
+      });
+    } catch (studyErr: any) {
+      console.warn("[generateAiTestFn] Study phase notice:", studyErr?.message);
+    }
+
+    // 2. Stage 2: Attempt AI Generation via AI Gateway (Gemini Interactions + OpenRouter failover)
     try {
       if (targetCount <= 10) {
         const questions = await generateQuestionBatch({
@@ -185,6 +198,7 @@ export const generateAiTestFn = createServerFn({ method: "POST" })
           documentText: args.documentText,
           handbookText: args.handbookText,
           taskReportText: args.taskReportText,
+          studyBrief,
           internName: args.internName,
           internId: args.internId,
           modules,
@@ -197,7 +211,7 @@ export const generateAiTestFn = createServerFn({ method: "POST" })
           return { questions: questions.slice(0, targetCount) };
         }
       } else {
-        // Parallel batching of 10 questions per call so tokens & JSON parsing never truncate or exceed OpenRouter limits
+        // Parallel batching of 10 questions per call so tokens & JSON parsing never truncate or exceed limits
         const BATCH_SIZE = 10;
         const totalBatches = Math.ceil(targetCount / BATCH_SIZE);
         const batchPromises: Promise<any[]>[] = [];
@@ -210,6 +224,7 @@ export const generateAiTestFn = createServerFn({ method: "POST" })
               documentText: args.documentText,
               handbookText: args.handbookText,
               taskReportText: args.taskReportText,
+              studyBrief,
               internName: args.internName,
               internId: args.internId,
               modules,
@@ -239,11 +254,56 @@ export const generateAiTestFn = createServerFn({ method: "POST" })
     return synthesizeQuestionsFromContext(args.taskContext, fallbackDoc, args.modules, targetCount, defaultTimer);
   });
 
+async function studyHandbookAndTaskReport(params: {
+  handbookText?: string;
+  taskReportText?: string;
+  internName?: string;
+  internId?: string;
+}): Promise<string> {
+  const studyPrompt = `You are a Senior Domain Examiner at Vyntyra Consultancy Services.
+Perform a TWO-STEP DEEP STUDY before any test questions are written:
+
+STEP 1 — STUDY THE HANDBOOK:
+${(params.handbookText || "None").slice(0, 7000)}
+
+STEP 2 — STUDY THE INTERN'S SUBMITTED TASK REPORT (${params.internName || "Intern"} ${params.internId ? `/ ${params.internId}` : ""}):
+${(params.taskReportText || "None").slice(0, 9000)}
+
+Analyze:
+1. Exact topics, deliverables, workflows, and standards required by the Handbook.
+2. Specific information, methods, findings, metrics, decisions, and steps the intern actually wrote in their Task Report.
+3. High-rigor verification angles (application, root-cause reasoning, trade-offs, compliance gaps, and edge cases) that distinguish someone who truly understands and authored this Task Report from someone guessing or using surface-level recall.
+
+Return strict JSON:
+{
+  "handbookCoreTopics": ["<topic 1>", "<topic 2>"],
+  "reportSpecificFindings": ["<specific claim/method/metric from intern report>"],
+  "deepVerificationAngles": ["<challenging analytical angle testing real mastery of the report>"]
+}`;
+
+  const res = await generateAiJson<any>({
+    provider: "auto",
+    model: "gemini-4-hydrogen",
+    openRouterModel: "google/gemini-2.5-flash",
+    temperature: 0.2,
+    maxTokens: 1600,
+    prompt: studyPrompt,
+  });
+
+  const d = res.data || {};
+  return [
+    `HANDBOOK CORE TOPICS: ${(d.handbookCoreTopics || []).join("; ")}`,
+    `INTERN REPORT SPECIFIC FINDINGS: ${(d.reportSpecificFindings || []).join("; ")}`,
+    `CHALLENGING VERIFICATION ANGLES: ${(d.deepVerificationAngles || []).join("; ")}`,
+  ].join("\n");
+}
+
 async function generateQuestionBatch(params: {
   taskContext: string;
   documentText?: string;
   handbookText?: string;
   taskReportText?: string;
+  studyBrief?: string;
   internName?: string;
   internId?: string;
   modules: string[];
@@ -252,21 +312,20 @@ async function generateQuestionBatch(params: {
   batchIndex: number;
   totalBatches: number;
 }): Promise<any[]> {
-  const { taskContext, documentText, handbookText, taskReportText, internName, internId, modules, count, defaultTimer, batchIndex, totalBatches } = params;
+  const { taskContext, documentText, handbookText, taskReportText, studyBrief, internName, internId, modules, count, defaultTimer, batchIndex, totalBatches } = params;
   const entropy = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
   const gwConfig = getAiGatewayConfig();
 
-  const prompt = `You are an expert corporate & domain assessor (for BOTH technical and non-technical domains: HR, Marketing, Operations, Finance, Management, Design, Software, AI, etc.).
-Generate EXACTLY ${count} unique, 100% accurate examination questions grounded STRICTLY in the Intern's Submitted Task Report and the Task Handbook / Guide provided below.
+  const prompt = `You are a Senior Corporate Examiner designing a HIGH-RIGOR, NON-TRIVIAL CBT Assessment to verify whether ${internName ? `${internName}${internId ? ` (${internId})` : ""}` : "the intern"} genuinely understands and authored their submitted Task Report in alignment with the Handbook.
 
-=== TARGET INTERN ===
-${internName ? `${internName}${internId ? ` (${internId})` : ""}` : "Assigned Intern"}
+=== DEEP STUDY ANALYSIS (HANDBOOK + TASK REPORT) ===
+${studyBrief || "Use the Handbook and Intern Task Report below."}
 
 === TASK HANDBOOK / GUIDE ===
-${(handbookText || taskContext || "None").slice(0, 7500)}
+${(handbookText || taskContext || "None").slice(0, 6500)}
 
-=== INTERN SUBMITTED TASK REPORT (PRIMARY SOURCE FOR QUESTIONS) ===
-${(taskReportText || documentText || taskContext || "None").slice(0, 9500)}
+=== INTERN SUBMITTED TASK REPORT (PRIMARY SOURCE FOR EVERY QUESTION) ===
+${(taskReportText || documentText || taskContext || "None").slice(0, 8500)}
 
 === ASSESSMENT PARAMETERS ===
 - Requested Question Count for this batch: ${count} (Batch ${batchIndex} of ${totalBatches})
@@ -275,14 +334,11 @@ ${(taskReportText || documentText || taskContext || "None").slice(0, 9500)}
 - Base timer per question: ${defaultTimer} seconds
 
 === STRICT RULES (CRITICAL) ===
-1. 100% DOCUMENT GROUNDING: Every single question MUST directly test concepts, tasks, procedures, findings, metrics, or deliverables from the INTERN'S SUBMITTED TASK REPORT and HANDBOOK above.
-2. ZERO UNRELATED TECHNICAL BIAS: Under NO circumstances should you invent HTML, CSS, JavaScript, Python, SQL, or generic IT/coding questions unless those exact topics are explicitly written in the Task Report or Handbook! Whether the document is non-technical (HR, business, sales, research, operations) or technical, stay 100% faithful to its actual domain.
-3. DIVERSITY & UNIQUENESS: Every question must be distinct and non-repeating across tests.
-4. PRE-MARKED SOLUTIONS: Every question MUST have its solution pre-marked in "correct_answer".
-5. For MCQ/Aptitude/Scenario/True_False: Provide 4 distinct options with option IDs A, B, C, D (2 options for true_false) and pre-mark correct_answer ("A", "B", "C", or "D"). Also include an in-depth "explanation" citing why the solution is correct according to the report/handbook.
-6. For Coding questions (ONLY if the document is about coding): Include problem description, reference code in "correct_answer", and at least 2 test cases in "test_cases".
-7. For Subjective / Short Answer: Include the model answer and evaluation rubric in "correct_answer" and "explanation".
-8. Timers: Set "time_limit_seconds" to ${defaultTimer} seconds (or 30-180s based on difficulty). Set "max_points" (typically 10).
+1. 100% TASK REPORT & HANDBOOK GROUNDING: Every single question MUST be directly tied to the specific topics, workflows, decisions, metrics, and findings present in the INTERN'S SUBMITTED TASK REPORT and the HANDBOOK above.
+2. HIGH RIGOR — NO EASY OR OBVIOUS QUESTIONS: Do NOT write simple definition questions, "What does X stand for?", or obvious common-sense MCQs. Test **application, analysis, reasoning, trade-offs, failure modes, and why a specific approach in the report works or fails**. Make all 4 MCQ options plausible, domain-accurate, and challenging so guessing fails.
+3. ZERO UNRELATED TECHNICAL BIAS: NEVER invent Python, HTML, CSS, SQL, or unrelated IT questions unless explicitly present in the Task Report or Handbook.
+4. PRE-MARKED SOLUTIONS & EXPLANATION: Every question MUST have "correct_answer" pre-marked and an in-depth "explanation" referencing the exact concept from the Task Report / Handbook.
+5. Timers: Set "time_limit_seconds" to ${defaultTimer} seconds (or 45-180s). Set "max_points" (typically 10).
 
 Output STRICT JSON in this exact structure:
 {
