@@ -114,21 +114,25 @@ async function callGeminiPrimary(
       ])
     );
 
-    const payload: any = {
-      contents: [{ parts: [{ text: options.prompt }] }],
-      generationConfig: {
-        ...(typeof options.temperature === "number" ? { temperature: options.temperature } : {}),
-        maxOutputTokens: Math.max(8192, Number(options.maxTokens) || 8192),
-        ...(options.responseMimeType ? { responseMimeType: options.responseMimeType } : {}),
-        ...(m.includes("gemini-3") ? { thinkingConfig: { thinkingBudget: 512 } } : {}),
-      },
+    const baseGenerationConfig: any = {
+      ...(typeof options.temperature === "number" ? { temperature: options.temperature } : {}),
+      maxOutputTokens: Math.max(8192, Number(options.maxTokens) || 8192),
+      ...(options.responseMimeType ? { responseMimeType: options.responseMimeType } : {}),
     };
-    if (options.systemInstruction) {
-      payload.systemInstruction = { parts: [{ text: options.systemInstruction }] };
-    }
 
     let lastErr = "";
     for (const m of candidateModels) {
+      const payload: any = {
+        contents: [{ parts: [{ text: options.prompt }] }],
+        generationConfig: {
+          ...baseGenerationConfig,
+          ...(m.includes("gemini-3") ? { thinkingConfig: { thinkingBudget: 512 } } : {}),
+        },
+      };
+      if (options.systemInstruction) {
+        payload.systemInstruction = { parts: [{ text: options.systemInstruction }] };
+      }
+
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,
         {
