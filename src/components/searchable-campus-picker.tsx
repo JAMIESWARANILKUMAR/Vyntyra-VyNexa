@@ -51,19 +51,20 @@ export function SearchableCampusPicker({
 
   const effectiveState = selectedState && selectedState !== "ALL" ? selectedState : stateFilter;
 
-  const filtered = useMemo(() => {
+  const { filtered, totalMatches } = useMemo(() => {
     const q = query.trim().toLowerCase();
     const res: SelectedCampusInfo[] = [];
+    let count = 0;
     for (const item of allCampuses) {
       if (effectiveState !== "ALL" && item.state !== effectiveState) continue;
       if (q) {
         const hay = `${item.name} ${item.area} ${item.state}`.toLowerCase();
         if (!hay.includes(q)) continue;
       }
-      res.push(item);
-      if (res.length >= 60) break;
+      count++;
+      if (res.length < 120) res.push(item);
     }
-    return res;
+    return { filtered: res, totalMatches: count };
   }, [allCampuses, effectiveState, query]);
 
   const boxCls = dark
@@ -135,6 +136,9 @@ export function SearchableCampusPicker({
               : "border-border bg-card divide-border"
           }`}
         >
+          <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-muted/30">
+            Showing {filtered.length} of {totalMatches.toLocaleString()} colleges across India ({allCampuses.length.toLocaleString()} total)
+          </div>
           {filtered.length === 0 ? (
             <div className="p-3 text-xs text-muted-foreground text-center">
               No matching campuses found for &ldquo;{query}&rdquo;.

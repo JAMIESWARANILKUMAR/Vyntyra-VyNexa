@@ -1,22 +1,33 @@
 import { createServerFn } from "@tanstack/react-start";
 import { Resend } from "resend";
 import { getAdminClient } from "@/integrations/supabase/admin";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getEnv } from "@/lib/env";
 
 export const CAMPUS_FEATURE_OPTIONS = [
   { id: "dashboard_overview", label: "Campus Overview & Analytics" },
   { id: "department_management", label: "Departments & Programs (BBA/MBA/Tech)" },
-  { id: "hod_management", label: "Departmental HOD Dashboards" },
-  { id: "staff_management", label: "Faculty / Staff Management" },
-  { id: "intern_monitoring", label: "Intern Monitoring & Applications" },
-  { id: "cbt_assessments", label: "CBT Assessments & Scores" },
+  { id: "hod_management", label: "HOD & Assistant HOD Dashboards" },
+  { id: "staff_management", label: "Faculty / Professor Management" },
+  { id: "intern_monitoring", label: "Intern Monitoring (Application → Completion)" },
+  { id: "cbt_assessments", label: "Student CBT & Internship Scores" },
   { id: "task_reviews", label: "Task Reports & Reviews" },
   { id: "attendance_reports", label: "Attendance & Progress Logs" },
   { id: "automated_emails", label: "Automated Email Console & Logs" },
   { id: "certificates_marksheets", label: "Certificates & Marksheets" },
 ] as const;
 
+export const PROFESSOR_FEATURE_OPTIONS = [
+  { id: "prof_overview", label: "Faculty Overview & Assigned Interns" },
+  { id: "prof_intern_referrals", label: "Intern Referrals & Access Invites" },
+  { id: "prof_attendance", label: "Manage Intern Attendance" },
+  { id: "prof_task_emails", label: "Send Task Emails to Interns" },
+  { id: "prof_messaging", label: "Direct Mentor-Intern Messaging" },
+  { id: "prof_scores_view", label: "View Assigned Intern Scores (Read-Only)" },
+] as const;
+
 export type CampusFeatureId = (typeof CAMPUS_FEATURE_OPTIONS)[number]["id"];
+export type ProfessorFeatureId = (typeof PROFESSOR_FEATURE_OPTIONS)[number]["id"];
 
 export interface CustomCampusItem {
   id: string;
@@ -41,6 +52,7 @@ export interface CampusHod {
   email: string;
   department: string;
   program: string;
+  roleType?: "HOD" | "ASST_HOD";
   isActive: boolean;
   createdAt: string;
 }
@@ -79,6 +91,7 @@ export interface CampusConfig {
   adminEmail: string;
   authUserId?: string | null;
   enabledFeatures: string[];
+  professorEnabledFeatures?: string[];
   autoEmailEnabled: boolean;
   isActive: boolean;
   departments: CampusDepartment[];
@@ -327,6 +340,7 @@ export const provisionCampusAdminFn = createServerFn({ method: "POST" })
       adminEmail: string;
       adminPassword: string;
       enabledFeatures: string[];
+      professorEnabledFeatures?: string[];
       autoEmailEnabled: boolean;
     }) => d
   )
@@ -409,6 +423,7 @@ export const provisionCampusAdminFn = createServerFn({ method: "POST" })
       adminEmail: data.adminEmail.trim().toLowerCase(),
       authUserId,
       enabledFeatures: data.enabledFeatures,
+      professorEnabledFeatures: data.professorEnabledFeatures ?? prev?.professorEnabledFeatures ?? PROFESSOR_FEATURE_OPTIONS.map((f) => f.id),
       autoEmailEnabled: data.autoEmailEnabled,
       isActive: true,
       departments: prev?.departments || [],
@@ -429,10 +444,12 @@ export const provisionCampusAdminFn = createServerFn({ method: "POST" })
   });
 
 export const updateCampusFeaturesFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator(
     (d: {
       campusId: string;
       enabledFeatures?: string[];
+      professorEnabledFeatures?: string[];
       isActive?: boolean;
       autoEmailEnabled?: boolean;
     }) => d
@@ -444,6 +461,7 @@ export const updateCampusFeaturesFn = createServerFn({ method: "POST" })
         ? {
             ...c,
             enabledFeatures: data.enabledFeatures ?? c.enabledFeatures,
+            professorEnabledFeatures: data.professorEnabledFeatures ?? c.professorEnabledFeatures ?? PROFESSOR_FEATURE_OPTIONS.map((f) => f.id),
             isActive: data.isActive ?? c.isActive,
             autoEmailEnabled: data.autoEmailEnabled ?? c.autoEmailEnabled,
             updatedAt: new Date().toISOString(),
@@ -490,6 +508,7 @@ export const campusAddDepartmentFn = createServerFn({ method: "POST" })
   });
 
 export const campusProvisionHodFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator(
     (d: {
       campusId: string;
@@ -498,6 +517,7 @@ export const campusProvisionHodFn = createServerFn({ method: "POST" })
       password: string;
       department: string;
       program: string;
+      roleType?: "HOD" | "ASST_HOD";
     }) => d
   )
   .handler(async ({ data }) => {
@@ -509,13 +529,14 @@ export const campusProvisionHodFn = createServerFn({ method: "POST" })
     if (idx < 0) throw new Error("Campus configuration not found.");
     const campus = configs[idx];
 
+    const roleType = data.roleType || "HOD";
     const hodId = `hod_${Date.now()}`;
     const authUserId = await ensureSupabaseAuthAccount({
       email: data.email,
       password: data.password,
       fullName: data.name.trim(),
       roleMeta: {
-        campus_role: "campus_hod",
+        campus_role: roleType === "ASST_HOD" ? "campus_asst_hod" : "campus_hod",
         campus_id: campus.id,
         campus_name: campus.campusName,
         department: data.department.trim(),
@@ -530,6 +551,7 @@ export const campusProvisionHodFn = createServerFn({ method: "POST" })
       email: data.email.trim().toLowerCase(),
       department: data.department.trim(),
       program: data.program.trim(),
+      roleType,
       isActive: true,
       createdAt: new Date().toISOString(),
     };
@@ -734,12 +756,24 @@ export const getMyCampusPortalContextFn = createServerFn({ method: "POST" })
     }
 
     // Fetch applications & intern profiles belonging to this campus
-    const { data: apps } = await admin
-      .from("applications")
-      .select("id, full_name, email, phone, status, college, state, domain, sub_domain, role_applied, graduation_year, created_at")
-      .ilike("college", `%${campus.campusName.split(",")[0].trim()}%`)
-      .order("created_at", { ascending: false })
-      .limit(300);
+    const campusKeyword = campus.campusName.split(",")[0].trim();
+    const [{ data: apps }, { data: cbtSubs }, draftsRow, attendanceList, messagesList, referralsList] = await Promise.all([
+      admin
+        .from("applications")
+        .select("id, full_name, email, phone, status, college, state, domain, sub_domain, role_applied, graduation_year, created_at")
+        .ilike("college", `%${campusKeyword}%`)
+        .order("created_at", { ascending: false })
+        .limit(300),
+      admin
+        .from("cbt_submissions")
+        .select("id, exam_id, total_score, submitted_at, profiles(email, full_name, intern_id), cbt_exams(title, passing_score)")
+        .order("submitted_at", { ascending: false })
+        .limit(400),
+      readSettingJson<any[]>("handbook_task_drafts", []),
+      readSettingJson<any[]>(`campus_attendance_${campus.id}`, []),
+      readSettingJson<any[]>(`campus_messages_${campus.id}`, []),
+      readSettingJson<any[]>(`campus_referrals_${campus.id}`, []),
+    ]);
 
     let interns = (apps || []) as any[];
     if (tier === "campus_hod" && hodRecord) {
@@ -763,6 +797,39 @@ export const getMyCampusPortalContextFn = createServerFn({ method: "POST" })
       }
     }
 
+    const internEmailSet = new Set(interns.map((i) => String(i.email || "").toLowerCase()));
+    const studentScores: any[] = [];
+    for (const s of (cbtSubs || []) as any[]) {
+      const em = String(s.profiles?.email || "").toLowerCase();
+      if (internEmailSet.has(em)) {
+        studentScores.push({
+          id: s.id,
+          source: "CBT Exam",
+          studentName: s.profiles?.full_name || em,
+          studentEmail: em,
+          internId: s.profiles?.intern_id || "",
+          title: s.cbt_exams?.title || "CBT Assessment",
+          score: s.total_score ?? 0,
+          date: s.submitted_at,
+        });
+      }
+    }
+    for (const d of draftsRow || []) {
+      const em = String(d.internEmail || "").toLowerCase();
+      if (internEmailSet.has(em)) {
+        studentScores.push({
+          id: d.id,
+          source: "Task Audit",
+          studentName: d.internName || em,
+          studentEmail: em,
+          internId: d.internId || "",
+          title: d.taskTitle || d.handbookTitle || "Task Review",
+          score: d.overallScore ?? 0,
+          date: d.reviewedAt,
+        });
+      }
+    }
+
     return {
       found: true,
       tier,
@@ -770,6 +837,70 @@ export const getMyCampusPortalContextFn = createServerFn({ method: "POST" })
       hodRecord,
       staffRecord,
       interns,
+      studentScores,
+      attendanceList,
+      messagesList,
+      referralsList,
       allCampuses: configs,
     };
+  });
+
+export const campusMarkInternAttendanceFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { campusId: string; internEmail: string; internName: string; date: string; status: "PRESENT" | "ABSENT" | "LATE"; markedBy: string }) => d)
+  .handler(async ({ data }) => {
+    const key = `campus_attendance_${data.campusId}`;
+    const list = await readSettingJson<any[]>(key, []);
+    const rec = {
+      id: `att_${Date.now()}`,
+      internEmail: data.internEmail.toLowerCase(),
+      internName: data.internName,
+      date: data.date,
+      status: data.status,
+      markedBy: data.markedBy,
+      markedAt: new Date().toISOString(),
+    };
+    const next = [rec, ...list.filter((x) => !(x.internEmail === rec.internEmail && x.date === rec.date))].slice(0, 500);
+    await writeSettingJson(key, next);
+    return { record: rec };
+  });
+
+export const campusSendMentorMessageFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { campusId: string; toEmail: string; toName: string; fromName: string; fromEmail: string; message: string }) => d)
+  .handler(async ({ data }) => {
+    const key = `campus_messages_${data.campusId}`;
+    const list = await readSettingJson<any[]>(key, []);
+    const rec = {
+      id: `msg_${Date.now()}`,
+      toEmail: data.toEmail.toLowerCase(),
+      toName: data.toName,
+      fromName: data.fromName,
+      fromEmail: data.fromEmail.toLowerCase(),
+      message: data.message.trim(),
+      sentAt: new Date().toISOString(),
+    };
+    await writeSettingJson(key, [rec, ...list].slice(0, 300));
+    return { message: rec };
+  });
+
+export const campusCreateReferralFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { campusId: string; facultyName: string; facultyEmail: string; studentName: string; studentEmail: string; program: string }) => d)
+  .handler(async ({ data }) => {
+    const key = `campus_referrals_${data.campusId}`;
+    const list = await readSettingJson<any[]>(key, []);
+    const code = `VYNT-${data.program.replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(0, 4) || "CAMP"}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+    const rec = {
+      id: `ref_${Date.now()}`,
+      referralCode: code,
+      facultyName: data.facultyName,
+      facultyEmail: data.facultyEmail.toLowerCase(),
+      studentName: data.studentName.trim(),
+      studentEmail: data.studentEmail.trim().toLowerCase(),
+      program: data.program,
+      createdAt: new Date().toISOString(),
+    };
+    await writeSettingJson(key, [rec, ...list].slice(0, 300));
+    return { referral: rec };
   });
