@@ -41,7 +41,8 @@ function AuthenticatedLayout() {
             const p = location.pathname;
             const isAdminRoute = p.startsWith("/admin") || p === "/cms" || p === "/templates";
             const isInternRoute = p.startsWith("/intern") || p.startsWith("/cbt");
-            navigate({ to: isAdminRoute ? "/auth/admin" : isInternRoute ? "/auth/intern" : "/auth/employee" });
+            const isCampusRoute = p.startsWith("/campus");
+            navigate({ to: isAdminRoute ? "/auth/admin" : isInternRoute ? "/auth/intern" : isCampusRoute ? "/auth/campus" : "/auth/employee" });
           } else {
             setIsAuthenticated(true);
             setChecking(false);
@@ -64,7 +65,8 @@ function AuthenticatedLayout() {
         const p = location.pathname;
         const isAdminRoute = p.startsWith("/admin") || p === "/cms" || p === "/templates";
         const isInternRoute = p.startsWith("/intern") || p.startsWith("/cbt");
-        navigate({ to: isAdminRoute ? "/auth/admin" : isInternRoute ? "/auth/intern" : "/auth/employee" });
+        const isCampusRoute = p.startsWith("/campus");
+        navigate({ to: isAdminRoute ? "/auth/admin" : isInternRoute ? "/auth/intern" : isCampusRoute ? "/auth/campus" : "/auth/employee" });
       } else if (session) {
         setIsAuthenticated(true);
         setChecking(false);

@@ -39,6 +39,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { COLLEGES, STATES, graduationYears, type StateName } from "@/lib/colleges";
+import { SearchableCampusPicker } from "@/components/searchable-campus-picker";
 import { WorldClocks } from "@/components/world-clocks";
 import { InstallPwaButton } from "@/components/install-pwa-button";
 import { CloudflareTurnstile } from "@/components/cloudflare-turnstile";
@@ -881,16 +882,7 @@ function ApplicationPage() {
                       <SelectContent>{STATES.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
                     </Select>
                   </Field>
-                  <Field label="College / Institution" required>
-                    <Select value={form.college} onValueChange={update("college")} disabled={!form.state}>
-                      <SelectTrigger><SelectValue placeholder={form.state ? "Select college" : "Select state first"} /></SelectTrigger>
-                      <SelectContent className="max-h-72">
-                        {(form.state ? COLLEGES[form.state as StateName] : []).map((c) => (
-                          <SelectItem key={c} value={c}>{c}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
+                  <Field label="College / Institution" required><SearchableCampusPicker value={form.college} selectedState={form.state || undefined} placeholder={form.state ? "Search campus by name or area..." : "Search campus by name, area, or state..."} onSelect={(c) => { if (!form.state && c.state) { update("state")(c.state); } update("college")(c.name); }} /></Field>
                   <Field label="Graduation year" required>
                     <Select value={form.graduation_year} onValueChange={update("graduation_year")}>
                       <SelectTrigger><SelectValue placeholder="Select year" /></SelectTrigger>

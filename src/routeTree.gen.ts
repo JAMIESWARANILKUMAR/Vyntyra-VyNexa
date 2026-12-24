@@ -32,11 +32,13 @@ import { Route as InterviewSessionIdRouteImport } from './routes/interview/$sess
 import { Route as CandidateInterviewsRouteImport } from './routes/candidate/interviews'
 import { Route as AuthInternRouteImport } from './routes/auth/intern'
 import { Route as AuthEmployeeRouteImport } from './routes/auth/employee'
+import { Route as AuthCampusRouteImport } from './routes/auth/campus'
 import { Route as AuthAdminRouteImport } from './routes/auth/admin'
 import { Route as AuthenticatedTemplatesRouteImport } from './routes/_authenticated/templates'
 import { Route as AuthenticatedInternRouteImport } from './routes/_authenticated/intern'
 import { Route as AuthenticatedEmployeeRouteImport } from './routes/_authenticated/employee'
 import { Route as AuthenticatedCmsRouteImport } from './routes/_authenticated/cms'
+import { Route as AuthenticatedCampusRouteImport } from './routes/_authenticated/campus'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
 import { Route as InterviewReportSessionIdRouteImport } from './routes/interview/report.$sessionId'
 import { Route as AuthenticatedEmployeeInterviewsRouteImport } from './routes/_authenticated/employee/interviews'
@@ -48,7 +50,9 @@ import { Route as AuthenticatedAdminOperationsRouteImport } from './routes/_auth
 import { Route as AuthenticatedAdminMarksheetsRouteImport } from './routes/_authenticated/admin/marksheets'
 import { Route as AuthenticatedAdminInterviewsRouteImport } from './routes/_authenticated/admin/interviews'
 import { Route as AuthenticatedAdminEmailCampaignsRouteImport } from './routes/_authenticated/admin/email-campaigns'
+import { Route as AuthenticatedAdminCampusesRouteImport } from './routes/_authenticated/admin/campuses'
 import { Route as AuthenticatedAdminB2bPlaybookRouteImport } from './routes/_authenticated/admin/b2b-playbook'
+import { Route as AuthenticatedAdminAiAuditsRouteImport } from './routes/_authenticated/admin/ai-audits'
 import { Route as AuthenticatedCbtResultsTestIdRouteImport } from './routes/_authenticated/cbt/results/$testId'
 
 const VerifyRoute = VerifyRouteImport.update({
@@ -165,6 +169,11 @@ const AuthEmployeeRoute = AuthEmployeeRouteImport.update({
   path: '/auth/employee',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthCampusRoute = AuthCampusRouteImport.update({
+  id: '/auth/campus',
+  path: '/auth/campus',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthAdminRoute = AuthAdminRouteImport.update({
   id: '/auth/admin',
   path: '/auth/admin',
@@ -188,6 +197,11 @@ const AuthenticatedEmployeeRoute = AuthenticatedEmployeeRouteImport.update({
 const AuthenticatedCmsRoute = AuthenticatedCmsRouteImport.update({
   id: '/cms',
   path: '/cms',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedCampusRoute = AuthenticatedCampusRouteImport.update({
+  id: '/campus',
+  path: '/campus',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
@@ -254,10 +268,22 @@ const AuthenticatedAdminEmailCampaignsRoute =
     path: '/admin/email-campaigns',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAdminCampusesRoute =
+  AuthenticatedAdminCampusesRouteImport.update({
+    id: '/admin/campuses',
+    path: '/admin/campuses',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminB2bPlaybookRoute =
   AuthenticatedAdminB2bPlaybookRouteImport.update({
     id: '/admin/b2b-playbook',
     path: '/admin/b2b-playbook',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAdminAiAuditsRoute =
+  AuthenticatedAdminAiAuditsRouteImport.update({
+    id: '/admin/ai-audits',
+    path: '/admin/ai-audits',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedCbtResultsTestIdRoute =
@@ -282,11 +308,13 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/track': typeof TrackRoute
   '/verify': typeof VerifyRoute
+  '/campus': typeof AuthenticatedCampusRoute
   '/cms': typeof AuthenticatedCmsRoute
   '/employee': typeof AuthenticatedEmployeeRouteWithChildren
   '/intern': typeof AuthenticatedInternRoute
   '/templates': typeof AuthenticatedTemplatesRoute
   '/auth/admin': typeof AuthAdminRoute
+  '/auth/campus': typeof AuthCampusRoute
   '/auth/employee': typeof AuthEmployeeRoute
   '/auth/intern': typeof AuthInternRoute
   '/candidate/interviews': typeof CandidateInterviewsRoute
@@ -295,7 +323,9 @@ export interface FileRoutesByFullPath {
   '/status/$token': typeof StatusTokenRoute
   '/interview/': typeof InterviewIndexRoute
   '/meet/': typeof MeetIndexRoute
+  '/admin/ai-audits': typeof AuthenticatedAdminAiAuditsRoute
   '/admin/b2b-playbook': typeof AuthenticatedAdminB2bPlaybookRoute
+  '/admin/campuses': typeof AuthenticatedAdminCampusesRoute
   '/admin/email-campaigns': typeof AuthenticatedAdminEmailCampaignsRoute
   '/admin/interviews': typeof AuthenticatedAdminInterviewsRoute
   '/admin/marksheets': typeof AuthenticatedAdminMarksheetsRoute
@@ -324,11 +354,13 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/track': typeof TrackRoute
   '/verify': typeof VerifyRoute
+  '/campus': typeof AuthenticatedCampusRoute
   '/cms': typeof AuthenticatedCmsRoute
   '/employee': typeof AuthenticatedEmployeeRouteWithChildren
   '/intern': typeof AuthenticatedInternRoute
   '/templates': typeof AuthenticatedTemplatesRoute
   '/auth/admin': typeof AuthAdminRoute
+  '/auth/campus': typeof AuthCampusRoute
   '/auth/employee': typeof AuthEmployeeRoute
   '/auth/intern': typeof AuthInternRoute
   '/candidate/interviews': typeof CandidateInterviewsRoute
@@ -337,7 +369,9 @@ export interface FileRoutesByTo {
   '/status/$token': typeof StatusTokenRoute
   '/interview': typeof InterviewIndexRoute
   '/meet': typeof MeetIndexRoute
+  '/admin/ai-audits': typeof AuthenticatedAdminAiAuditsRoute
   '/admin/b2b-playbook': typeof AuthenticatedAdminB2bPlaybookRoute
+  '/admin/campuses': typeof AuthenticatedAdminCampusesRoute
   '/admin/email-campaigns': typeof AuthenticatedAdminEmailCampaignsRoute
   '/admin/interviews': typeof AuthenticatedAdminInterviewsRoute
   '/admin/marksheets': typeof AuthenticatedAdminMarksheetsRoute
@@ -368,11 +402,13 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/track': typeof TrackRoute
   '/verify': typeof VerifyRoute
+  '/_authenticated/campus': typeof AuthenticatedCampusRoute
   '/_authenticated/cms': typeof AuthenticatedCmsRoute
   '/_authenticated/employee': typeof AuthenticatedEmployeeRouteWithChildren
   '/_authenticated/intern': typeof AuthenticatedInternRoute
   '/_authenticated/templates': typeof AuthenticatedTemplatesRoute
   '/auth/admin': typeof AuthAdminRoute
+  '/auth/campus': typeof AuthCampusRoute
   '/auth/employee': typeof AuthEmployeeRoute
   '/auth/intern': typeof AuthInternRoute
   '/candidate/interviews': typeof CandidateInterviewsRoute
@@ -381,7 +417,9 @@ export interface FileRoutesById {
   '/status/$token': typeof StatusTokenRoute
   '/interview/': typeof InterviewIndexRoute
   '/meet/': typeof MeetIndexRoute
+  '/_authenticated/admin/ai-audits': typeof AuthenticatedAdminAiAuditsRoute
   '/_authenticated/admin/b2b-playbook': typeof AuthenticatedAdminB2bPlaybookRoute
+  '/_authenticated/admin/campuses': typeof AuthenticatedAdminCampusesRoute
   '/_authenticated/admin/email-campaigns': typeof AuthenticatedAdminEmailCampaignsRoute
   '/_authenticated/admin/interviews': typeof AuthenticatedAdminInterviewsRoute
   '/_authenticated/admin/marksheets': typeof AuthenticatedAdminMarksheetsRoute
@@ -412,11 +450,13 @@ export interface FileRouteTypes {
     | '/terms'
     | '/track'
     | '/verify'
+    | '/campus'
     | '/cms'
     | '/employee'
     | '/intern'
     | '/templates'
     | '/auth/admin'
+    | '/auth/campus'
     | '/auth/employee'
     | '/auth/intern'
     | '/candidate/interviews'
@@ -425,7 +465,9 @@ export interface FileRouteTypes {
     | '/status/$token'
     | '/interview/'
     | '/meet/'
+    | '/admin/ai-audits'
     | '/admin/b2b-playbook'
+    | '/admin/campuses'
     | '/admin/email-campaigns'
     | '/admin/interviews'
     | '/admin/marksheets'
@@ -454,11 +496,13 @@ export interface FileRouteTypes {
     | '/terms'
     | '/track'
     | '/verify'
+    | '/campus'
     | '/cms'
     | '/employee'
     | '/intern'
     | '/templates'
     | '/auth/admin'
+    | '/auth/campus'
     | '/auth/employee'
     | '/auth/intern'
     | '/candidate/interviews'
@@ -467,7 +511,9 @@ export interface FileRouteTypes {
     | '/status/$token'
     | '/interview'
     | '/meet'
+    | '/admin/ai-audits'
     | '/admin/b2b-playbook'
+    | '/admin/campuses'
     | '/admin/email-campaigns'
     | '/admin/interviews'
     | '/admin/marksheets'
@@ -497,11 +543,13 @@ export interface FileRouteTypes {
     | '/terms'
     | '/track'
     | '/verify'
+    | '/_authenticated/campus'
     | '/_authenticated/cms'
     | '/_authenticated/employee'
     | '/_authenticated/intern'
     | '/_authenticated/templates'
     | '/auth/admin'
+    | '/auth/campus'
     | '/auth/employee'
     | '/auth/intern'
     | '/candidate/interviews'
@@ -510,7 +558,9 @@ export interface FileRouteTypes {
     | '/status/$token'
     | '/interview/'
     | '/meet/'
+    | '/_authenticated/admin/ai-audits'
     | '/_authenticated/admin/b2b-playbook'
+    | '/_authenticated/admin/campuses'
     | '/_authenticated/admin/email-campaigns'
     | '/_authenticated/admin/interviews'
     | '/_authenticated/admin/marksheets'
@@ -542,6 +592,7 @@ export interface RootRouteChildren {
   TrackRoute: typeof TrackRoute
   VerifyRoute: typeof VerifyRoute
   AuthAdminRoute: typeof AuthAdminRoute
+  AuthCampusRoute: typeof AuthCampusRoute
   AuthEmployeeRoute: typeof AuthEmployeeRoute
   AuthInternRoute: typeof AuthInternRoute
   CandidateInterviewsRoute: typeof CandidateInterviewsRoute
@@ -715,6 +766,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthEmployeeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth/campus': {
+      id: '/auth/campus'
+      path: '/auth/campus'
+      fullPath: '/auth/campus'
+      preLoaderRoute: typeof AuthCampusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth/admin': {
       id: '/auth/admin'
       path: '/auth/admin'
@@ -748,6 +806,13 @@ declare module '@tanstack/react-router' {
       path: '/cms'
       fullPath: '/cms'
       preLoaderRoute: typeof AuthenticatedCmsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/campus': {
+      id: '/_authenticated/campus'
+      path: '/campus'
+      fullPath: '/campus'
+      preLoaderRoute: typeof AuthenticatedCampusRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/admin/': {
@@ -827,11 +892,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminEmailCampaignsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin/campuses': {
+      id: '/_authenticated/admin/campuses'
+      path: '/admin/campuses'
+      fullPath: '/admin/campuses'
+      preLoaderRoute: typeof AuthenticatedAdminCampusesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/b2b-playbook': {
       id: '/_authenticated/admin/b2b-playbook'
       path: '/admin/b2b-playbook'
       fullPath: '/admin/b2b-playbook'
       preLoaderRoute: typeof AuthenticatedAdminB2bPlaybookRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin/ai-audits': {
+      id: '/_authenticated/admin/ai-audits'
+      path: '/admin/ai-audits'
+      fullPath: '/admin/ai-audits'
+      preLoaderRoute: typeof AuthenticatedAdminAiAuditsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/cbt/results/$testId': {
@@ -858,11 +937,14 @@ const AuthenticatedEmployeeRouteWithChildren =
   )
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedCampusRoute: typeof AuthenticatedCampusRoute
   AuthenticatedCmsRoute: typeof AuthenticatedCmsRoute
   AuthenticatedEmployeeRoute: typeof AuthenticatedEmployeeRouteWithChildren
   AuthenticatedInternRoute: typeof AuthenticatedInternRoute
   AuthenticatedTemplatesRoute: typeof AuthenticatedTemplatesRoute
+  AuthenticatedAdminAiAuditsRoute: typeof AuthenticatedAdminAiAuditsRoute
   AuthenticatedAdminB2bPlaybookRoute: typeof AuthenticatedAdminB2bPlaybookRoute
+  AuthenticatedAdminCampusesRoute: typeof AuthenticatedAdminCampusesRoute
   AuthenticatedAdminEmailCampaignsRoute: typeof AuthenticatedAdminEmailCampaignsRoute
   AuthenticatedAdminInterviewsRoute: typeof AuthenticatedAdminInterviewsRoute
   AuthenticatedAdminMarksheetsRoute: typeof AuthenticatedAdminMarksheetsRoute
@@ -876,11 +958,14 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedCampusRoute: AuthenticatedCampusRoute,
   AuthenticatedCmsRoute: AuthenticatedCmsRoute,
   AuthenticatedEmployeeRoute: AuthenticatedEmployeeRouteWithChildren,
   AuthenticatedInternRoute: AuthenticatedInternRoute,
   AuthenticatedTemplatesRoute: AuthenticatedTemplatesRoute,
+  AuthenticatedAdminAiAuditsRoute: AuthenticatedAdminAiAuditsRoute,
   AuthenticatedAdminB2bPlaybookRoute: AuthenticatedAdminB2bPlaybookRoute,
+  AuthenticatedAdminCampusesRoute: AuthenticatedAdminCampusesRoute,
   AuthenticatedAdminEmailCampaignsRoute: AuthenticatedAdminEmailCampaignsRoute,
   AuthenticatedAdminInterviewsRoute: AuthenticatedAdminInterviewsRoute,
   AuthenticatedAdminMarksheetsRoute: AuthenticatedAdminMarksheetsRoute,
@@ -924,6 +1009,7 @@ const rootRouteChildren: RootRouteChildren = {
   TrackRoute: TrackRoute,
   VerifyRoute: VerifyRoute,
   AuthAdminRoute: AuthAdminRoute,
+  AuthCampusRoute: AuthCampusRoute,
   AuthEmployeeRoute: AuthEmployeeRoute,
   AuthInternRoute: AuthInternRoute,
   CandidateInterviewsRoute: CandidateInterviewsRoute,
