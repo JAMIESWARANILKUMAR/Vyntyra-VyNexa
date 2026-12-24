@@ -210,32 +210,38 @@ export const generateAiTestFn = createServerFn({ method: "POST" })
       }
       return { questions: questions.slice(0, targetCount) };
     } else {
-      // Parallel batching of 5 questions per call so Gemini JSON never truncates
-      const BATCH_SIZE = 5;
+      // Staggered batching (8 questions/call, max 2 concurrent) to avoid Gemini 429 RPM bursts & JSON truncation
+      const BATCH_SIZE = 8;
       const totalBatches = Math.ceil(targetCount / BATCH_SIZE);
-      const batchPromises: Promise<any[]>[] = [];
+      const batchResults: any[][] = [];
 
-      for (let i = 0; i < totalBatches; i++) {
-        const currentBatchCount = Math.min(BATCH_SIZE, targetCount - (i * BATCH_SIZE));
-        batchPromises.push(
-          generateQuestionBatch({
-            taskContext: args.taskContext,
-            documentText: args.documentText,
-            handbookText: args.handbookText,
-            taskReportText: args.taskReportText,
-            studyBrief,
-            internName: args.internName,
-            internId: args.internId,
-            modules,
-            count: currentBatchCount,
-            defaultTimer,
-            batchIndex: i + 1,
-            totalBatches,
-          })
-        );
+      for (let i = 0; i < totalBatches; i += 2) {
+        const wave: Promise<any[]>[] = [];
+        for (let j = i; j < Math.min(i + 2, totalBatches); j++) {
+          const currentBatchCount = Math.min(BATCH_SIZE, targetCount - (j * BATCH_SIZE));
+          wave.push(
+            generateQuestionBatch({
+              taskContext: args.taskContext,
+              documentText: args.documentText,
+              handbookText: args.handbookText,
+              taskReportText: args.taskReportText,
+              studyBrief,
+              internName: args.internName,
+              internId: args.internId,
+              modules,
+              count: currentBatchCount,
+              defaultTimer,
+              batchIndex: j + 1,
+              totalBatches,
+            })
+          );
+        }
+        const waveResults = await Promise.all(wave);
+        batchResults.push(...waveResults);
+        if (i + 2 < totalBatches) {
+          await new Promise((r) => setTimeout(r, 500));
+        }
       }
-
-      const batchResults = await Promise.all(batchPromises);
       const aggregatedQuestions = batchResults.flat();
       if (aggregatedQuestions.length === 0) {
         throw new Error("Gemini AI failed to generate questions for the uploaded Handbook & Task Report.");

@@ -105,12 +105,13 @@ async function callGeminiPrimary(
   if (geminiKey.startsWith("AQ.")) {
     const candidateModels = Array.from(
       new Set([
-        requestedModel === "gemini-4-hydrogen" || requestedModel === "gemini-2.5-flash"
+        requestedModel === "gemini-4-hydrogen"
           ? "gemini-3-flash-preview"
           : requestedModel,
         "gemini-3-flash-preview",
+        "gemini-2.5-flash",
         "gemini-flash-latest",
-        "gemini-3.1-pro-preview",
+        "gemini-2.0-flash",
       ])
     );
 
@@ -121,6 +122,7 @@ async function callGeminiPrimary(
     };
 
     let lastErr = "";
+    let saw429 = false;
     for (const m of candidateModels) {
       const payload: any = {
         contents: [{ parts: [{ text: options.prompt }] }],
@@ -133,27 +135,43 @@ async function callGeminiPrimary(
         payload.systemInstruction = { parts: [{ text: options.systemInstruction }] };
       }
 
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": geminiKey,
-          },
-          body: JSON.stringify(payload),
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": geminiKey,
+            },
+            body: JSON.stringify(payload),
+          }
+        );
+        if (!res.ok) {
+          const errText = await res.text().catch(() => "");
+          lastErr = `(${res.status}) ${errText.slice(0, 220)}`;
+          if (res.status === 429) {
+            saw429 = true;
+            if (attempt === 0) {
+              await new Promise((r) => setTimeout(r, 2000));
+              continue;
+            }
+          }
+          break;
         }
+        const data = await res.json();
+        const text =
+          data?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text || "").join("") || "";
+        if (text) {
+          return { text, model: m };
+        }
+        break;
+      }
+    }
+    if (saw429) {
+      throw new Error(
+        `Gemini API rate/quota limit (429) reached across [${candidateModels.join(", ")}]. Wait ~60s and retry, lower Total Questions, or use the offline "Download CSV Template" & "Upload Filled Questions CSV" option below (no API key needed).`
       );
-      if (!res.ok) {
-        lastErr = `(${res.status}) ${(await res.text().catch(() => "")).slice(0, 220)}`;
-        continue;
-      }
-      const data = await res.json();
-      const text =
-        data?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text || "").join("") || "";
-      if (text) {
-        return { text, model: m };
-      }
     }
     throw new Error(`Gemini API failed for models [${candidateModels.join(", ")}]: ${lastErr}`);
   }
