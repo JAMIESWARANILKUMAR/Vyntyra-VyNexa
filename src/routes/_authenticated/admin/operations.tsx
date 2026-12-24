@@ -16,6 +16,7 @@ import {
 , PanelLeftClose, PanelLeftOpen, Menu, X, ChevronRight, BookOpen, Settings2, LogOut } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { EnterpriseDatasetVaultView } from "@/components/enterprise-dataset-vault";
+import { AdminCampusManagement } from "@/components/admin-campus-management";
 import { AdminB2bPlaybook } from "@/components/admin-b2b-playbook";
 import { EmailCampaignsPage } from "@/routes/_authenticated/admin/email-campaigns";
 import { TemplatesPage } from "@/routes/_authenticated/templates";
@@ -71,6 +72,7 @@ import { CbtOperationsTab } from "@/components/admin-cbt-operations";
 import { AdminMockInterviewsOperationsView } from "@/components/admin-mock-interviews-operations";
 import { AdminAmbassadorOperations } from "@/components/admin-ambassador-operations";
 import { AdminCommunicationPromosView } from "@/components/admin-communication-promos-view";
+import { StudentDailyTimetable } from "@/components/student-daily-timetable";
 import { MonthlyCalendar } from "@/components/monthly-calendar";
 import { toast } from "sonner";
 import { TaskRichDescription } from "@/components/task-rich-description";
@@ -1063,6 +1065,9 @@ function OperationsDashboard() {
         { id: "finances", label: "Finances & Payouts", icon: DollarSign, count: null },
         { id: "cbt", label: "AI CBT Engine", icon: BrainCircuit, count: null },
         { id: "ambassador", label: "Campus Ambassador", icon: Award, count: null },
+        { id: "campus-admin", label: "Campus Administration", icon: Building2, count: null },
+        { id: "student-details", label: "Student Details", icon: GraduationCap, count: null },
+        { id: "daily-timetable", label: "Daily Timetable", icon: CalendarDays, count: null },
         { id: "dataset-vault", label: "Dataset Vault & CSV Hub", icon: Database, count: null },
         { id: "profile_approvals", label: "Profile Approvals", icon: UserCheck, count: null },
         { id: "support", label: "Support & Feedback", icon: LifeBuoy, count: (supportQueries || []).filter((q: any) => q.status === "open").length || null },
@@ -3250,10 +3255,26 @@ function OperationsDashboard() {
           </section>
         )}
 
+        {/* 🏛️ TAB: CAMPUS ADMINISTRATION & HIERARCHY */}
+        {activeTab === "campus-admin" && (
+          <section id="campus-admin-section">
+            <AdminCampusManagement />
+          </section>
+        )}
+
         {/* 🗄️ TAB: ENTERPRISE DATASET VAULT & CSV HUB */}
-        {activeTab === "dataset-vault" && (
+        {(activeTab === "dataset-vault" || activeTab === "student-details") && (
           <section id="dataset-vault-section">
-            <EnterpriseDatasetVaultView isSuperAdmin={true} />
+            <EnterpriseDatasetVaultView
+              isSuperAdmin={true}
+              initialCategory={activeTab === "student-details" ? "students" : "all"}
+            />
+          </section>
+        )}
+
+        {activeTab === "daily-timetable" && (
+          <section id="daily-timetable-section" className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
+            <StudentDailyTimetable />
           </section>
         )}
 
