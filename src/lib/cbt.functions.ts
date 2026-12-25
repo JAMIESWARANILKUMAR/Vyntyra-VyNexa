@@ -2782,22 +2782,6 @@ export const extendAdminTestDeadlineFn = createServerFn({ method: "POST" })
     if (updateErr) throw new Error("Failed to extend deadline: " + updateErr.message);
     invalidateCache("admin_cbt_tests");
 
-    if (max_attempts !== undefined) {
-      try {
-        await adminClient.from('site_settings').upsert(
-          {
-            id: `cbt_exam_meta_${testId}`,
-            enabled: true,
-            value: JSON.stringify({ max_attempts: Number(max_attempts) || 1, updated_at: new Date().toISOString() }),
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'id' }
-        );
-      } catch {}
-    }
-
-    invalidateCache("admin_cbt_tests");
-
     if (notifyInterns) {
       try {
         let targetEmails: { email: string; name: string; internId?: string; internRole?: string }[] = [];
