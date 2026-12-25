@@ -29,7 +29,7 @@ import {
   CheckCircle, XCircle, RefreshCw, AlertTriangle, Search, Activity, Clock, 
   UserPlus, Camera, CameraOff, Calendar, Plus, Edit3, Eye, ShieldAlert, 
   ShieldCheck, Award, Check, Sparkles, AlertCircle, RotateCcw, Sliders, Shield, 
-  Shuffle, CheckSquare, ChevronDown, ChevronUp, Download, X, Terminal, Monitor
+  Shuffle, CheckSquare, ChevronDown, ChevronUp, Download, X, Terminal, Monitor, ExternalLink
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
