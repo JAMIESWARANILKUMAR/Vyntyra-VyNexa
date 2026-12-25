@@ -105,13 +105,15 @@ async function callGeminiPrimary(
   if (geminiKey.startsWith("AQ.")) {
     const candidateModels = Array.from(
       new Set([
-        requestedModel === "gemini-4-hydrogen"
-          ? "gemini-3-flash-preview"
+        "gemini-3.5-flash-lite",
+        requestedModel === "gemini-4-hydrogen" ||
+        requestedModel === "gemini-2.5-flash" ||
+        requestedModel === "gemini-2.0-flash"
+          ? "gemini-3.5-flash-lite"
           : requestedModel,
         "gemini-3-flash-preview",
-        "gemini-2.5-flash",
+        "gemini-3.8-flash",
         "gemini-flash-latest",
-        "gemini-2.0-flash",
       ])
     );
 
@@ -123,7 +125,9 @@ async function callGeminiPrimary(
 
     let lastErr = "";
     let saw429 = false;
-    for (const m of candidateModels) {
+    for (let idx = 0; idx < candidateModels.length; idx++) {
+      const m = candidateModels[idx];
+      const isLast = idx === candidateModels.length - 1;
       const payload: any = {
         contents: [{ parts: [{ text: options.prompt }] }],
         generationConfig: {
@@ -152,7 +156,7 @@ async function callGeminiPrimary(
           lastErr = `(${res.status}) ${errText.slice(0, 220)}`;
           if (res.status === 429) {
             saw429 = true;
-            if (attempt === 0) {
+            if (isLast && attempt === 0) {
               await new Promise((r) => setTimeout(r, 2000));
               continue;
             }
@@ -160,8 +164,13 @@ async function callGeminiPrimary(
           break;
         }
         const data = await res.json();
+        const parts: any[] = data?.candidates?.[0]?.content?.parts || [];
+        const nonThoughtText = parts
+          .filter((p: any) => !p?.thought)
+          .map((p: any) => p?.text || "")
+          .join("");
         const text =
-          data?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text || "").join("") || "";
+          nonThoughtText || parts.map((p: any) => p?.text || "").join("") || "";
         if (text) {
           return { text, model: m };
         }
