@@ -19,6 +19,7 @@ import {
   Menu, X, ChevronRight
 } from "lucide-react";
 import { EnterpriseDatasetVaultView } from "@/components/enterprise-dataset-vault";
+import { CelebrationBannerWidget } from "@/components/celebration-banner-widget";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useState, useEffect } from "react";
@@ -1775,6 +1776,7 @@ function EmployeeDashboard() {
           {/* ─── OVERVIEW ─── */}
           {activeTab === "overview" && (
             <motion.div key="overview" variants={pageVariants} initial="initial" animate="animate" exit="exit" className="space-y-6">
+              <CelebrationBannerWidget />
               
               {/* Executive Command Banner (Pure Black + White CTAs) */}
               <motion.div

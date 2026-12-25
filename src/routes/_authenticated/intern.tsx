@@ -63,6 +63,7 @@ import { getMyMarksheet } from "@/lib/marksheets.functions";
 import { MarksheetPreviewCard } from "@/components/marksheet-preview-and-pdf";
 import { generatePayuCheckout, confirmInternPayment, generateKotakCheckout, confirmKotakPayment, getPaymentGstConfigFn } from "@/lib/payu.functions";
 import { listCareerDomains, resolveDomainPricing, type DomainItem } from "@/lib/domains.functions";
+import { CelebrationBannerWidget } from "@/components/celebration-banner-widget";
 
 export const Route = createFileRoute("/_authenticated/intern")({
   head: () => ({ meta: [{ title: "Intern Dashboard — Vyntyra" }] }),
@@ -1841,6 +1842,7 @@ function InternDashboard() {
         {/* ─── OVERVIEW ─── */}
         {activeTab === "overview" && (
           <>
+            <CelebrationBannerWidget />
             {/* ─── CORPORATE EXECUTIVE HERO BANNER ─── */}
             <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
               <div className="space-y-2">

@@ -29,6 +29,7 @@ import { Route as InterviewIndexRouteImport } from './routes/interview/index'
 import { Route as StatusTokenRouteImport } from './routes/status.$token'
 import { Route as MeetRoomIdRouteImport } from './routes/meet/$roomId'
 import { Route as InterviewSessionIdRouteImport } from './routes/interview/$sessionId'
+import { Route as CelebrationIdRouteImport } from './routes/celebration.$id'
 import { Route as CandidateInterviewsRouteImport } from './routes/candidate/interviews'
 import { Route as AuthInternRouteImport } from './routes/auth/intern'
 import { Route as AuthEmployeeRouteImport } from './routes/auth/employee'
@@ -152,6 +153,11 @@ const MeetRoomIdRoute = MeetRoomIdRouteImport.update({
 const InterviewSessionIdRoute = InterviewSessionIdRouteImport.update({
   id: '/interview/$sessionId',
   path: '/interview/$sessionId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CelebrationIdRoute = CelebrationIdRouteImport.update({
+  id: '/celebration/$id',
+  path: '/celebration/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CandidateInterviewsRoute = CandidateInterviewsRouteImport.update({
@@ -318,6 +324,7 @@ export interface FileRoutesByFullPath {
   '/auth/employee': typeof AuthEmployeeRoute
   '/auth/intern': typeof AuthInternRoute
   '/candidate/interviews': typeof CandidateInterviewsRoute
+  '/celebration/$id': typeof CelebrationIdRoute
   '/interview/$sessionId': typeof InterviewSessionIdRoute
   '/meet/$roomId': typeof MeetRoomIdRoute
   '/status/$token': typeof StatusTokenRoute
@@ -364,6 +371,7 @@ export interface FileRoutesByTo {
   '/auth/employee': typeof AuthEmployeeRoute
   '/auth/intern': typeof AuthInternRoute
   '/candidate/interviews': typeof CandidateInterviewsRoute
+  '/celebration/$id': typeof CelebrationIdRoute
   '/interview/$sessionId': typeof InterviewSessionIdRoute
   '/meet/$roomId': typeof MeetRoomIdRoute
   '/status/$token': typeof StatusTokenRoute
@@ -412,6 +420,7 @@ export interface FileRoutesById {
   '/auth/employee': typeof AuthEmployeeRoute
   '/auth/intern': typeof AuthInternRoute
   '/candidate/interviews': typeof CandidateInterviewsRoute
+  '/celebration/$id': typeof CelebrationIdRoute
   '/interview/$sessionId': typeof InterviewSessionIdRoute
   '/meet/$roomId': typeof MeetRoomIdRoute
   '/status/$token': typeof StatusTokenRoute
@@ -460,6 +469,7 @@ export interface FileRouteTypes {
     | '/auth/employee'
     | '/auth/intern'
     | '/candidate/interviews'
+    | '/celebration/$id'
     | '/interview/$sessionId'
     | '/meet/$roomId'
     | '/status/$token'
@@ -506,6 +516,7 @@ export interface FileRouteTypes {
     | '/auth/employee'
     | '/auth/intern'
     | '/candidate/interviews'
+    | '/celebration/$id'
     | '/interview/$sessionId'
     | '/meet/$roomId'
     | '/status/$token'
@@ -553,6 +564,7 @@ export interface FileRouteTypes {
     | '/auth/employee'
     | '/auth/intern'
     | '/candidate/interviews'
+    | '/celebration/$id'
     | '/interview/$sessionId'
     | '/meet/$roomId'
     | '/status/$token'
@@ -596,6 +608,7 @@ export interface RootRouteChildren {
   AuthEmployeeRoute: typeof AuthEmployeeRoute
   AuthInternRoute: typeof AuthInternRoute
   CandidateInterviewsRoute: typeof CandidateInterviewsRoute
+  CelebrationIdRoute: typeof CelebrationIdRoute
   InterviewSessionIdRoute: typeof InterviewSessionIdRoute
   MeetRoomIdRoute: typeof MeetRoomIdRoute
   InterviewIndexRoute: typeof InterviewIndexRoute
@@ -743,6 +756,13 @@ declare module '@tanstack/react-router' {
       path: '/interview/$sessionId'
       fullPath: '/interview/$sessionId'
       preLoaderRoute: typeof InterviewSessionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/celebration/$id': {
+      id: '/celebration/$id'
+      path: '/celebration/$id'
+      fullPath: '/celebration/$id'
+      preLoaderRoute: typeof CelebrationIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/candidate/interviews': {
@@ -1013,6 +1033,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthEmployeeRoute: AuthEmployeeRoute,
   AuthInternRoute: AuthInternRoute,
   CandidateInterviewsRoute: CandidateInterviewsRoute,
+  CelebrationIdRoute: CelebrationIdRoute,
   InterviewSessionIdRoute: InterviewSessionIdRoute,
   MeetRoomIdRoute: MeetRoomIdRoute,
   InterviewIndexRoute: InterviewIndexRoute,

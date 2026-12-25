@@ -18,6 +18,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { EnterpriseDatasetVaultView } from "@/components/enterprise-dataset-vault";
 import { AdminCampusManagement } from "@/components/admin-campus-management";
 import { AdminB2bPlaybook } from "@/components/admin-b2b-playbook";
+import { AdminCelebrationsHub } from "@/components/admin-celebrations-hub";
 import { EmailCampaignsPage } from "@/routes/_authenticated/admin/email-campaigns";
 import { TemplatesPage } from "@/routes/_authenticated/templates";
 import { AdminPaymentEmailsView } from "@/components/admin-payment-emails";
@@ -1077,6 +1078,7 @@ function OperationsDashboard() {
       title: "Growth & Enterprise",
       items: [
         { id: "b2b-playbook", label: "B2B Sales Playbook", icon: BookOpen, count: null },
+        { id: "celebrations", label: "Celebrations & Festivals", icon: PartyPopper, count: null },
         { id: "email-campaigns", label: "Email Campaigns", icon: Mail, count: null },
         { id: "email-templates", label: "Application Email Templates", icon: FileText, count: null },
         { id: "payment-emails", label: "Payment & Invoice Emails", icon: CreditCard, count: null },
@@ -3282,6 +3284,13 @@ function OperationsDashboard() {
         {activeTab === "b2b-playbook" && (
           <section id="b2b-playbook-section" className="space-y-4">
             <AdminB2bPlaybook />
+          </section>
+        )}
+
+        {/* ─── TAB: CELEBRATIONS & FESTIVALS ─── */}
+        {activeTab === "celebrations" && (
+          <section id="celebrations-section" className="space-y-4">
+            <AdminCelebrationsHub />
           </section>
         )}
 

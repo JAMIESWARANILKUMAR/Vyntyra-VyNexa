@@ -37,6 +37,7 @@ import {
   ClipboardList,
   BookOpen,
   Check,
+  PartyPopper,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -586,6 +587,7 @@ function AdminDashboard() {
       title: "Growth & Enterprise",
       items: [
         { id: "b2b-playbook", label: "B2B Sales Playbook", icon: BookOpen, href: "/admin/operations?tab=b2b-playbook" },
+        { id: "celebrations", label: "Celebrations & Festivals", icon: PartyPopper, href: "/admin/operations?tab=celebrations" },
         { id: "email-campaigns", label: "Email Campaigns", icon: Mail, href: "/admin/operations?tab=email-campaigns" },
         { id: "security", label: "Security & SOC2 Audit", icon: Shield, href: "/admin/operations?tab=security" },
         { id: "settings", label: "Admin Settings", icon: Settings2, href: "/admin/operations?tab=settings" },
