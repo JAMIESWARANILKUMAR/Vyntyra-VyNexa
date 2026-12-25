@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getAdminClient } from "@/integrations/supabase/admin";
+import { applyDynamicYear, extractYouTubeId } from "@/lib/indian-festivals";
 
 export interface CelebrationEventItem {
   id: string;
@@ -11,6 +12,8 @@ export interface CelebrationEventItem {
   subject: string;
   message_body: string;
   custom_animation_html: string;
+  youtube_url?: string;
+  theme_gradient?: string;
   is_published_for_all: boolean;
   sender_email: string;
   sender_name: string;
@@ -92,6 +95,8 @@ export const saveCelebrationEventFn = createServerFn({ method: "POST" })
       subject: z.string().min(1),
       message_body: z.string().min(1),
       custom_animation_html: z.string().default(""),
+      youtube_url: z.string().optional(),
+      theme_gradient: z.string().optional(),
       is_published_for_all: z.boolean().default(false),
       sender_email: z.string().email().default("noreply@vyntyraconsultancyservices.in"),
       sender_name: z.string().min(1).default("Vyntyra Consultancy Services"),
@@ -101,15 +106,18 @@ export const saveCelebrationEventFn = createServerFn({ method: "POST" })
     const list = await loadCelebrationsList();
     const id = data.id || `cel_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const existing = list.find((c) => c.id === id);
+    const yr = new Date().getFullYear();
 
     const item: CelebrationEventItem = {
       id,
-      title: data.title.trim(),
+      title: applyDynamicYear(data.title.trim(), yr),
       event_type: data.event_type,
-      greeting_headline: data.greeting_headline.trim(),
-      subject: data.subject.trim(),
-      message_body: data.message_body,
-      custom_animation_html: data.custom_animation_html || "",
+      greeting_headline: applyDynamicYear(data.greeting_headline.trim(), yr),
+      subject: applyDynamicYear(data.subject.trim(), yr),
+      message_body: applyDynamicYear(data.message_body, yr),
+      custom_animation_html: applyDynamicYear(data.custom_animation_html || "", yr),
+      youtube_url: data.youtube_url?.trim() || "",
+      theme_gradient: data.theme_gradient || "linear-gradient(135deg, #0f172a 0%, #312e81 55%, #b45309 100%)",
       is_published_for_all: data.is_published_for_all,
       sender_email: data.sender_email,
       sender_name: data.sender_name,
@@ -154,6 +162,8 @@ export const sendCelebrationEmailFn = createServerFn({ method: "POST" })
       subject: z.string().min(1),
       message_body: z.string().min(1),
       custom_animation_html: z.string().default(""),
+      youtube_url: z.string().optional(),
+      theme_gradient: z.string().optional(),
       recipient_mode: z.enum(["test", "interns", "employees", "everyone", "manual"]),
       test_email: z.string().optional(),
       selected_user_ids: z.array(z.string()).optional(),
@@ -165,6 +175,15 @@ export const sendCelebrationEmailFn = createServerFn({ method: "POST" })
     const admin = getAdminClient();
     const { sendStatusChangeEmail } = await import("./status-email.server");
 
+    const yr = new Date().getFullYear();
+    const resolvedTitle = applyDynamicYear(data.title, yr);
+    const resolvedHeadline = applyDynamicYear(data.greeting_headline, yr);
+    const resolvedSubject = applyDynamicYear(data.subject, yr);
+    const resolvedBody = applyDynamicYear(data.message_body, yr);
+    const resolvedCustomHtml = applyDynamicYear(data.custom_animation_html || "", yr);
+    const resolvedYoutubeUrl = (data.youtube_url || "").trim();
+    const heroGradient = data.theme_gradient || "linear-gradient(135deg, #0f172a 0%, #312e81 55%, #b45309 100%)";
+
     // Ensure celebration is saved so the live animated link /celebration/<id> always works
     let celebrationId = data.celebration_id;
     const list = await loadCelebrationsList();
@@ -172,12 +191,14 @@ export const sendCelebrationEmailFn = createServerFn({ method: "POST" })
       celebrationId = celebrationId || `cel_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       const newItem: CelebrationEventItem = {
         id: celebrationId,
-        title: data.title,
+        title: resolvedTitle,
         event_type: data.event_type,
-        greeting_headline: data.greeting_headline,
-        subject: data.subject,
-        message_body: data.message_body,
-        custom_animation_html: data.custom_animation_html || "",
+        greeting_headline: resolvedHeadline,
+        subject: resolvedSubject,
+        message_body: resolvedBody,
+        custom_animation_html: resolvedCustomHtml,
+        youtube_url: resolvedYoutubeUrl,
+        theme_gradient: heroGradient,
         is_published_for_all: false,
         sender_email: data.sender_email,
         sender_name: data.sender_name,
@@ -244,7 +265,8 @@ export const sendCelebrationEmailFn = createServerFn({ method: "POST" })
     };
     const badge = badgeMap[data.event_type] || badgeMap.festival;
     const liveGreetingUrl = `${BASE_APP_URL}/celebration/${celebrationId}`;
-    const emailSafeCustomHtml = stripScriptsForEmail(data.custom_animation_html);
+    const ytId = extractYouTubeId(resolvedYoutubeUrl);
+    const ytThumbUrl = ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : null;
 
     let sent = 0;
     let failed = 0;
@@ -252,26 +274,43 @@ export const sendCelebrationEmailFn = createServerFn({ method: "POST" })
     for (const rec of recipients) {
       const innerHtml = `
         <div style="font-family:'Segoe UI',Arial,sans-serif;color:#0f172a;line-height:1.65;">
-          <div style="display:inline-block;background:${badge.bg};color:${badge.color};border:1px solid ${badge.border};border-radius:999px;padding:4px 12px;font-size:11px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;margin-bottom:14px;">
-            ${badge.label}
+          <!-- Luxury Gradient Hero Card -->
+          <div style="background:${heroGradient};border-radius:16px;padding:28px 24px;text-align:center;color:#ffffff;margin-bottom:20px;box-shadow:0 10px 25px rgba(15,23,42,0.18);">
+            <div style="display:inline-block;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.35);border-radius:999px;padding:4px 14px;font-size:10.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#ffffff;margin-bottom:12px;">
+              ${badge.label} &bull; ${yr}
+            </div>
+            <h1 style="margin:0 0 8px 0;font-size:24px;font-weight:900;color:#ffffff;line-height:1.25;">
+              ${resolvedHeadline}
+            </h1>
+            <div style="font-size:12.5px;color:rgba(255,255,255,0.9);font-weight:600;">
+              Warm Festive &amp; Corporate Wishes from Vyntyra Consultancy Services
+            </div>
           </div>
-          <h2 style="margin:0 0 12px 0;font-size:22px;font-weight:800;color:#0f172a;line-height:1.3;">
-            ${data.greeting_headline}
-          </h2>
-          <p style="margin:0 0 14px 0;font-size:15px;">Dear <strong>${rec.full_name}</strong>,</p>
-          <div style="font-size:14.5px;color:#334155;margin-bottom:18px;white-space:pre-line;">
-            ${data.message_body}
+
+          <!-- Personal Greeting Body -->
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:20px 22px;margin-bottom:18px;">
+            <p style="margin:0 0 10px 0;font-size:15px;color:#0f172a;">Dear <strong>${rec.full_name}</strong>,</p>
+            <div style="font-size:14.5px;color:#334155;white-space:pre-line;line-height:1.7;">
+              ${resolvedBody}
+            </div>
           </div>
+
           ${
-            emailSafeCustomHtml
-              ? `<div style="margin:18px 0;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;background:#ffffff;padding:12px;">
-                   ${emailSafeCustomHtml}
+            ytThumbUrl
+              ? `<div style="margin:18px 0;border:2px solid #e2e8f0;border-radius:14px;overflow:hidden;background:#0f172a;text-align:center;">
+                   <a href="${liveGreetingUrl}" style="display:block;text-decoration:none;">
+                     <img src="${ytThumbUrl}" alt="Celebration Video Preview" style="width:100%;max-height:280px;object-fit:cover;display:block;" />
+                     <div style="padding:12px 16px;background:#0f172a;color:#ffffff;font-size:13px;font-weight:800;letter-spacing:0.4px;">
+                       &#9654; Watch Auto-Playing Festival Video &amp; Live Animation &rarr;
+                     </div>
+                   </a>
                  </div>`
               : ""
           }
-          <div style="text-align:center;margin:24px 0;">
-            <a href="${liveGreetingUrl}" style="display:inline-block;background:#0f172a;color:#ffffff;padding:14px 28px;border-radius:10px;text-decoration:none;font-weight:700;font-size:14px;">
-              Watch Animated Greeting Experience &rarr;
+
+          <div style="text-align:center;margin:24px 0 8px;">
+            <a href="${liveGreetingUrl}" style="display:inline-block;background:${heroGradient};color:#ffffff;padding:14px 30px;border-radius:12px;text-decoration:none;font-weight:800;font-size:14px;letter-spacing:0.3px;box-shadow:0 8px 20px rgba(15,23,42,0.16);">
+              &#10024; Open Interactive Animated Greeting &rarr;
             </a>
           </div>
         </div>
@@ -286,7 +325,7 @@ export const sendCelebrationEmailFn = createServerFn({ method: "POST" })
           applicationId: celebrationId,
           portalLink: liveGreetingUrl,
           template: {
-            subject: data.subject,
+            subject: resolvedSubject,
             html_body: innerHtml,
           },
           idempotencyKey: `cel-${celebrationId}-${rec.email}-${Date.now()}`,

@@ -10,6 +10,12 @@ import {
   listCelebrationRecipientsFn,
   type CelebrationEventItem,
 } from "@/lib/celebrations.functions";
+import {
+  INDIAN_FESTIVAL_PRESETS,
+  applyDynamicYear,
+  extractYouTubeId,
+  type FestivalPreset,
+} from "@/lib/indian-festivals";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -28,47 +34,15 @@ import {
   Search,
   Globe,
   ExternalLink,
+  Youtube,
+  Play,
 } from "lucide-react";
-
-const SAMPLE_SANKRANTI_HTML = `<!DOCTYPE html>
-<html>
-<head>
-<style>
-  body { margin:0; padding:24px; background:linear-gradient(135deg,#fff7ed 0%,#fef3c7 50%,#ffedd5 100%); font-family:'Segoe UI',sans-serif; text-align:center; overflow:hidden; }
-  .card { position:relative; max-width:520px; margin:0 auto; background:rgba(255,255,255,0.92); border:2px solid #f59e0b; border-radius:20px; padding:28px 20px; box-shadow:0 16px 40px rgba(217,119,6,0.18); }
-  .kite { font-size:42px; display:inline-block; animation:floatKite 3s ease-in-out infinite; }
-  .kite2 { font-size:32px; display:inline-block; animation:floatKite 2.4s ease-in-out infinite reverse; margin-left:12px; }
-  @keyframes floatKite { 0%,100%{ transform:translateY(0) rotate(-6deg); } 50%{ transform:translateY(-14px) rotate(8deg); } }
-  h1 { margin:10px 0 6px; font-size:26px; font-weight:900; background:linear-gradient(90deg,#b45309,#ea580c,#d97706); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
-  p { color:#475569; font-size:14px; line-height:1.6; margin:6px 0 0; }
-  .badge { display:inline-block; margin-top:14px; padding:6px 14px; border-radius:999px; background:#0f172a; color:#fff; font-size:11px; font-weight:700; letter-spacing:0.6px; }
-</style>
-</head>
-<body>
-  <div class="card">
-    <div><span class="kite">🪁</span><span class="kite2">☀️</span></div>
-    <h1>Happy Sankranti!</h1>
-    <p>Wishing you &amp; your family joy, prosperity, and soaring success from <strong>Vyntyra Consultancy Services</strong>.</p>
-    <div class="badge">PROJECT VYNEXA • CELEBRATIONS</div>
-  </div>
-  <script>
-    // Subtle sparkle particles
-    for (let i = 0; i < 12; i++) {
-      const s = document.createElement('div');
-      s.textContent = '✨';
-      s.style.position = 'fixed';
-      s.style.left = Math.random() * 100 + '%';
-      s.style.top = Math.random() * 100 + '%';
-      s.style.opacity = '0.5';
-      s.style.pointerEvents = 'none';
-      document.body.appendChild(s);
-    }
-  </script>
-</body>
-</html>`;
 
 export function AdminCelebrationsHub() {
   const qc = useQueryClient();
+  const currentYear = new Date().getFullYear();
+  const initialPreset = INDIAN_FESTIVAL_PRESETS[0];
+
   const fetchEvents = useServerFn(listCelebrationEventsFn);
   const fetchRecipients = useServerFn(listCelebrationRecipientsFn);
   const doSave = useServerFn(saveCelebrationEventFn);
@@ -86,14 +60,20 @@ export function AdminCelebrationsHub() {
   });
 
   const [editingId, setEditingId] = useState<string | undefined>(undefined);
-  const [title, setTitle] = useState("Happy Sankranti 2026");
-  const [eventType, setEventType] = useState<"festival" | "celebration" | "event" | "congratulations">("festival");
-  const [greetingHeadline, setGreetingHeadline] = useState("Happy Sankranti Wishes from Vyntyra Consultancy Services");
-  const [subject, setSubject] = useState("Happy Sankranti Wishes from Vyntyra Consultancy Services");
-  const [messageBody, setMessageBody] = useState(
-    "On this auspicious occasion of Sankranti, Vyntyra Consultancy Services wishes you and your family abundant happiness, good health, and continued success. Thank you for being a valued part of Project VyNexa!"
+  const [title, setTitle] = useState(applyDynamicYear(`${initialPreset.name} {{year}}`, currentYear));
+  const [eventType, setEventType] = useState<"festival" | "celebration" | "event" | "congratulations">(
+    initialPreset.event_type
   );
-  const [customAnimationHtml, setCustomAnimationHtml] = useState(SAMPLE_SANKRANTI_HTML);
+  const [themeGradient, setThemeGradient] = useState(initialPreset.gradient);
+  const [greetingHeadline, setGreetingHeadline] = useState(
+    applyDynamicYear(initialPreset.greeting_headline, currentYear)
+  );
+  const [subject, setSubject] = useState(applyDynamicYear(initialPreset.subject, currentYear));
+  const [messageBody, setMessageBody] = useState(applyDynamicYear(initialPreset.message_body, currentYear));
+  const [youtubeUrl, setYoutubeUrl] = useState("");
+  const [customAnimationHtml, setCustomAnimationHtml] = useState(
+    applyDynamicYear(initialPreset.animation_html, currentYear)
+  );
   const [isPublishedForAll, setIsPublishedForAll] = useState(true);
   const [senderEmail, setSenderEmail] = useState("noreply@vyntyraconsultancyservices.in");
   const [senderName, setSenderName] = useState("Vyntyra Consultancy Services");
@@ -122,34 +102,18 @@ export function AdminCelebrationsHub() {
     );
   }, [recipients, userSearch]);
 
-  const applyPreset = (preset: "sankranti" | "congrats" | "event") => {
+  const applyFestivalPreset = (preset: FestivalPreset) => {
+    const yr = new Date().getFullYear();
     setEditingId(undefined);
-    if (preset === "sankranti") {
-      setEventType("festival");
-      setTitle("Happy Sankranti");
-      setGreetingHeadline("Happy Sankranti Wishes from Vyntyra Consultancy Services");
-      setSubject("Happy Sankranti Wishes from Vyntyra Consultancy Services");
-      setMessageBody(
-        "On this auspicious occasion of Sankranti, Vyntyra Consultancy Services wishes you and your family abundant joy, harvest of success, and bright new beginnings!"
-      );
-      setCustomAnimationHtml(SAMPLE_SANKRANTI_HTML);
-    } else if (preset === "congrats") {
-      setEventType("congratulations");
-      setTitle("Congratulations Milestone");
-      setGreetingHeadline("Congratulations from Vyntyra Consultancy Services!");
-      setSubject("Congratulations on Your Achievement — Vyntyra Consultancy Services");
-      setMessageBody(
-        "Congratulations on your outstanding performance and dedication with Project VyNexa! We are proud to celebrate this milestone with you."
-      );
-    } else {
-      setEventType("event");
-      setTitle("Vyntyra Annual Celebration Event");
-      setGreetingHeadline("You're Invited: Special Celebration Event at Vyntyra");
-      setSubject("Special Event Invitation — Vyntyra Consultancy Services");
-      setMessageBody(
-        "Join us in celebrating our community's achievements at Vyntyra Consultancy Services. Click below to view the interactive celebration greeting."
-      );
-    }
+    setEventType(preset.event_type);
+    setThemeGradient(preset.gradient);
+    setTitle(applyDynamicYear(`${preset.name} {{year}}`, yr));
+    setGreetingHeadline(applyDynamicYear(preset.greeting_headline, yr));
+    setSubject(applyDynamicYear(preset.subject, yr));
+    setMessageBody(applyDynamicYear(preset.message_body, yr));
+    setCustomAnimationHtml(applyDynamicYear(preset.animation_html, yr));
+    if (preset.youtube_url) setYoutubeUrl(preset.youtube_url);
+    toast.success(`Loaded "${preset.name}" (${yr}) ultra-premium animated template!`);
   };
 
   const handleSave = async () => {
@@ -167,6 +131,8 @@ export function AdminCelebrationsHub() {
           subject,
           message_body: messageBody,
           custom_animation_html: customAnimationHtml,
+          youtube_url: youtubeUrl,
+          theme_gradient: themeGradient,
           is_published_for_all: isPublishedForAll,
           sender_email: senderEmail,
           sender_name: senderName,
@@ -202,6 +168,8 @@ export function AdminCelebrationsHub() {
           subject,
           message_body: messageBody,
           custom_animation_html: customAnimationHtml,
+          youtube_url: youtubeUrl,
+          theme_gradient: themeGradient,
           recipient_mode: "test",
           test_email: testEmail.trim(),
           sender_email: senderEmail,
@@ -230,7 +198,7 @@ export function AdminCelebrationsHub() {
         : recipientMode === "employees"
         ? "ALL Employees"
         : `${selectedUserIds.length} selected recipient(s)`;
-    if (!confirm(`Send "${subject}" to ${label}?`)) return;
+    if (!confirm(`Send "${applyDynamicYear(subject, currentYear)}" to ${label}?`)) return;
 
     setIsSending(true);
     try {
@@ -243,6 +211,8 @@ export function AdminCelebrationsHub() {
           subject,
           message_body: messageBody,
           custom_animation_html: customAnimationHtml,
+          youtube_url: youtubeUrl,
+          theme_gradient: themeGradient,
           recipient_mode: recipientMode,
           selected_user_ids: selectedUserIds,
           sender_email: senderEmail,
@@ -263,9 +233,11 @@ export function AdminCelebrationsHub() {
     setEditingId(ev.id);
     setTitle(ev.title);
     setEventType(ev.event_type);
+    setThemeGradient(ev.theme_gradient || initialPreset.gradient);
     setGreetingHeadline(ev.greeting_headline);
     setSubject(ev.subject);
     setMessageBody(ev.message_body);
+    setYoutubeUrl(ev.youtube_url || "");
     setCustomAnimationHtml(ev.custom_animation_html || "");
     setIsPublishedForAll(Boolean(ev.is_published_for_all));
     setSenderEmail(ev.sender_email || "noreply@vyntyraconsultancyservices.in");
@@ -287,45 +259,63 @@ export function AdminCelebrationsHub() {
   };
 
   const savedEvents = (eventsQ.data || []) as CelebrationEventItem[];
+  const ytId = extractYouTubeId(youtubeUrl);
+  const resolvedAnimHtml = applyDynamicYear(customAnimationHtml, currentYear);
+  const resolvedHeadline = applyDynamicYear(greetingHeadline, currentYear);
+  const resolvedBody = applyDynamicYear(messageBody, currentYear);
 
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-start gap-3.5">
-          <div className="h-11 w-11 rounded-2xl bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-xs">
-            <PartyPopper className="h-5 w-5" />
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="h-11 w-11 rounded-2xl bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <PartyPopper className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
+                Celebrations, Events &amp; Indian Festivals Hub ({currentYear})
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Pick any Indian Festival preset (auto-updates for {currentYear}) or paste your Google Gemini HTML/CSS/JS animation + auto-playing YouTube video. Sends inside Vyntyra&apos;s official branded email shell.
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
-              Celebrations, Events &amp; Festivals Hub
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Paste your Google Gemini animated HTML, CSS &amp; JavaScript greeting, preview it with Vyntyra&apos;s official header/signature/footer, publish for everyone, or dispatch emails to Interns, Employees, or a Test Email.
-            </p>
-          </div>
+          <span className="px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-extrabold shrink-0">
+            Auto-Year: {currentYear}
+          </span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outline" onClick={() => applyPreset("sankranti")} className="text-xs font-bold">
-            🪁 Sankranti Preset
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => applyPreset("congrats")} className="text-xs font-bold">
-            🎉 Congratulations Preset
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => applyPreset("event")} className="text-xs font-bold">
-            ✨ Event Preset
-          </Button>
+
+        {/* All Indian Festivals & Milestone Presets Strip */}
+        <div>
+          <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-2">
+            Ultra-Premium Indian Festivals &amp; Celebrations Templates (Click to Load):
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {INDIAN_FESTIVAL_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => applyFestivalPreset(preset)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-900 hover:text-white hover:border-slate-900 text-xs font-bold text-slate-800 transition-all cursor-pointer"
+              >
+                <span>{preset.emoji}</span>
+                <span>{preset.name}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        {/* Left 7 cols: Content + Google Gemini HTML/CSS/JS + Live Preview */}
+        {/* Left 7 cols: Content + YouTube + Google Gemini HTML/CSS/JS + Live Preview */}
         <div className="xl:col-span-7 space-y-5">
           <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">Celebration / Festival Name</label>
-                <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Happy Sankranti 2026" />
+                <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Makar Sankranti 2026" />
               </div>
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">Category</label>
@@ -334,16 +324,18 @@ export function AdminCelebrationsHub() {
                   onChange={(e) => setEventType(e.target.value as any)}
                   className="w-full h-10 rounded-md border border-input bg-white px-3 text-sm"
                 >
-                  <option value="festival">Festival Wishes (Sankranti, Diwali, etc.)</option>
+                  <option value="festival">Indian Festival Wishes</option>
                   <option value="congratulations">Congratulations / Milestone</option>
-                  <option value="celebration">Team Celebration</option>
+                  <option value="celebration">Team Celebration / New Year</option>
                   <option value="event">Special Corporate Event</option>
                 </select>
               </div>
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Email Subject Line</label>
+              <label className="text-xs font-bold text-slate-700 block mb-1">
+                Email Subject Line <span className="text-[10px] text-slate-400">(Supports {"{{year}}"} auto-update)</span>
+              </label>
               <Input
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
@@ -352,7 +344,7 @@ export function AdminCelebrationsHub() {
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Greeting Headline (Inside Vyntyra Email)</label>
+              <label className="text-xs font-bold text-slate-700 block mb-1">Greeting Headline (Inside Vyntyra Email &amp; Banner)</label>
               <Input
                 value={greetingHeadline}
                 onChange={(e) => setGreetingHeadline(e.target.value)}
@@ -371,18 +363,25 @@ export function AdminCelebrationsHub() {
             </div>
 
             <div>
+              <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5 mb-1">
+                <Youtube className="h-4 w-4 text-rose-600" />
+                YouTube Celebration Video URL (Auto-Plays on Greeting Page &amp; Previewed in Email)
+              </label>
+              <Input
+                value={youtubeUrl}
+                onChange={(e) => setYoutubeUrl(e.target.value)}
+                placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
+                className="text-xs"
+              />
+            </div>
+
+            <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                   <Code2 className="h-3.5 w-3.5 text-indigo-600" />
-                  Paste Animated Video / Greeting Code from Google Gemini (HTML + CSS + JS)
+                  Animated Greeting Code from Google Gemini (HTML + CSS + JS)
                 </label>
-                <button
-                  type="button"
-                  onClick={() => setCustomAnimationHtml(SAMPLE_SANKRANTI_HTML)}
-                  className="text-[11px] font-bold text-indigo-600 hover:underline"
-                >
-                  Load Sample Sankranti Animation
-                </button>
+                <span className="text-[10px] text-slate-400 font-semibold">Auto-replaces {"{{year}}"} &rarr; {currentYear}</span>
               </div>
               <Textarea
                 rows={8}
@@ -418,7 +417,7 @@ export function AdminCelebrationsHub() {
 
           {/* Live Preview Card */}
           <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-            <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+            <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900">
                 <Eye className="h-4 w-4 text-indigo-600" /> Live Preview
               </div>
@@ -430,7 +429,7 @@ export function AdminCelebrationsHub() {
                     previewMode === "animated" ? "bg-slate-900 text-white" : "text-slate-600"
                   }`}
                 >
-                  Animated Greeting (HTML+CSS+JS)
+                  Auto-Play Video &amp; Animation
                 </button>
                 <button
                   type="button"
@@ -439,23 +438,34 @@ export function AdminCelebrationsHub() {
                     previewMode === "email" ? "bg-slate-900 text-white" : "text-slate-600"
                   }`}
                 >
-                  Vyntyra Branded Email Shell
+                  Luxury Vyntyra Email Preview
                 </button>
               </div>
             </div>
 
             {previewMode === "animated" ? (
-              <div className="p-4 bg-slate-100">
-                {customAnimationHtml.trim() ? (
+              <div className="p-4 bg-slate-100 space-y-3">
+                {ytId && (
+                  <div className="rounded-xl overflow-hidden border border-slate-200 bg-black aspect-video shadow-sm">
+                    <iframe
+                      title="YouTube Autoplay Preview"
+                      src={`https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1&loop=1&playlist=${ytId}&rel=0`}
+                      allow="autoplay; encrypted-media; picture-in-picture"
+                      allowFullScreen
+                      className="w-full h-full"
+                    />
+                  </div>
+                )}
+                {resolvedAnimHtml.trim() ? (
                   <iframe
                     title="Animated Celebration Preview"
-                    srcDoc={customAnimationHtml}
+                    srcDoc={resolvedAnimHtml}
                     sandbox="allow-scripts"
                     className="w-full h-80 rounded-xl border border-slate-200 bg-white"
                   />
                 ) : (
                   <div className="h-48 flex items-center justify-center text-xs text-slate-400">
-                    Paste HTML/CSS/JS code above to preview the live animation.
+                    Select a festival preset above or paste HTML/CSS/JS code to preview the live animation.
                   </div>
                 )}
               </div>
@@ -467,19 +477,48 @@ export function AdminCelebrationsHub() {
                     <img src="/icon-512.png" alt="Vyntyra Logo" className="h-7 w-7 rounded-md" />
                     <span className="font-semibold text-slate-900 text-sm">Vyntyra Consultancy Services</span>
                   </div>
-                  {/* Customizable Inside Content */}
-                  <div className="p-6 space-y-3 text-slate-700 text-sm">
-                    <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-50 text-amber-800 border border-amber-200">
-                      {eventType} • Project VyNexa
-                    </span>
-                    <h3 className="text-lg font-extrabold text-slate-900">{greetingHeadline}</h3>
-                    <p>Dear <strong>[Recipient Name]</strong>,</p>
-                    <p className="whitespace-pre-line text-slate-600">{messageBody}</p>
-                    <div className="pt-2 text-center">
-                      <span className="inline-block bg-slate-900 text-white px-5 py-2.5 rounded-lg text-xs font-bold">
-                        Watch Animated Greeting Experience &rarr;
+                  {/* Luxury Gradient Hero Inside Email */}
+                  <div className="p-6 space-y-4 text-slate-700 text-sm">
+                    <div
+                      className="rounded-2xl p-6 text-center text-white shadow-md"
+                      style={{ background: themeGradient }}
+                    >
+                      <span className="inline-block px-3 py-1 rounded-full bg-white/20 border border-white/30 text-[10px] font-extrabold uppercase tracking-widest mb-2">
+                        {eventType} • {currentYear}
+                      </span>
+                      <h3 className="text-xl font-black leading-snug">{resolvedHeadline}</h3>
+                      <p className="text-[11px] text-white/90 mt-1">
+                        Warm Festive &amp; Corporate Wishes from Vyntyra Consultancy Services
+                      </p>
+                    </div>
+
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
+                      <p>Dear <strong>[Recipient Name]</strong>,</p>
+                      <p className="whitespace-pre-line text-slate-600">{resolvedBody}</p>
+                    </div>
+
+                    {ytId && (
+                      <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-900 text-center">
+                        <img
+                          src={`https://img.youtube.com/vi/${ytId}/hqdefault.jpg`}
+                          alt="YouTube Thumbnail"
+                          className="w-full h-44 object-cover"
+                        />
+                        <div className="py-2.5 px-4 text-white text-xs font-extrabold flex items-center justify-center gap-1.5">
+                          <Play className="h-3.5 w-3.5 fill-white" /> Watch Auto-Playing Festival Video &amp; Live Animation &rarr;
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="pt-1 text-center">
+                      <span
+                        className="inline-block text-white px-6 py-3 rounded-xl text-xs font-extrabold shadow-sm"
+                        style={{ background: themeGradient }}
+                      >
+                        ✨ Open Interactive Animated Greeting &rarr;
                       </span>
                     </div>
+
                     {/* Same Founder Signature */}
                     <div className="pt-4 mt-4 border-t border-slate-200">
                       <div className="text-xs text-slate-700">Sincerely,</div>
@@ -506,7 +545,7 @@ export function AdminCelebrationsHub() {
               <Mail className="h-4 w-4 text-sky-600" /> Send Test Email
             </h3>
             <p className="text-xs text-slate-500">
-              Enter any email address to preview how the Vyntyra-branded greeting email and animated link look in an inbox.
+              Enter any email address to preview the luxury Vyntyra greeting email, YouTube preview card, and live animated link.
             </p>
             <div className="flex gap-2">
               <Input
