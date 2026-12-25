@@ -7,6 +7,28 @@ import { getAdminClient } from "@/integrations/supabase/admin";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getOrSetCache, invalidateCache } from "@/lib/server-cache";
 
+function normalizeCbtDeadlineIso(deadline?: string | null): string | null {
+  if (!deadline || !String(deadline).trim()) return null;
+  const raw = String(deadline).trim();
+  const hasTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
+  const parsed = new Date(hasTz ? raw : `${raw}:00+05:30`.replace(/:00:00\+/, ":00+"));
+  if (Number.isNaN(parsed.getTime())) return raw;
+  return parsed.toISOString();
+}
+
+function formatCbtDeadlineIST(deadline?: string | null): string {
+  if (!deadline) return "No expiration deadline (Continuous evaluation)";
+  const d = new Date(deadline);
+  if (Number.isNaN(d.getTime())) return String(deadline);
+  return (
+    d.toLocaleString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      dateStyle: "medium",
+      timeStyle: "short",
+    }) + " IST"
+  );
+}
+
 export const extractDocumentTextWithAiFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({
@@ -929,12 +951,7 @@ async function sendCbtAssignmentEmail(params: SendCbtAssignmentEmailInput) {
   const appUrl = "https://vynexaconnect.vyntyraconsultancyservices.in";
   const examUrl = `${portalUrl}/cbt/${resolvedExamId}`;
   const mirrorExamUrl = `${appUrl}/cbt/${resolvedExamId}`;
-  const formattedDeadline = deadline
-    ? new Date(deadline).toLocaleString("en-US", {
-        dateStyle: "medium",
-        timeStyle: "short",
-      })
-    : "No expiration deadline (Continuous evaluation)";
+  const formattedDeadline = formatCbtDeadlineIST(deadline);
 
   const formattedTypes = formatQuestionTypes(questionTypes);
   const proctoringLabel = enableCamera !== false 
@@ -1361,7 +1378,7 @@ export const saveGeneratedTestFn = createServerFn({ method: "POST" })
       proctoring_mode: resolvedProctoringMode,
       allow_ctrl_keys: Boolean(allow_ctrl_keys),
       allow_screen_share: Boolean(args.testMetadata?.allow_screen_share),
-      deadline: deadline || null,
+      deadline: normalizeCbtDeadlineIso(deadline),
       shuffle_questions: Boolean(shuffle_questions),
       show_instant_results: show_instant_results !== false,
       max_attempts: Number(max_attempts) || 1,
@@ -1387,7 +1404,7 @@ export const saveGeneratedTestFn = createServerFn({ method: "POST" })
         time_limit_minutes: Number(time_limit_minutes) || 30,
         enable_camera: enable_camera !== false,
         camera_required: enable_camera !== false,
-        deadline: deadline || null,
+        deadline: normalizeCbtDeadlineIso(deadline),
       };
       examInsertRes = await adminClient.from('cbt_exams').insert(reducedPayload).select('id, title, passing_score, time_limit_minutes').single();
     }
@@ -1972,10 +1989,28 @@ Return JSON with exactly this schema: { "score": number, "feedback": "reasoning"
 export const listAdminTestsFn = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async (): Promise<any[]> => {
-    return getOrSetCache("admin_cbt_tests", 10000, async () => {
+    return getOrSetCache("admin_cbt_tests", 5000, async () => {
       const adminClient = getAdminClient();
-      const { data } = await adminClient.from('cbt_exams').select('*').order('created_at', { ascending: false });
-      return data || [];
+      const [{ data: exams }, { data: subs }] = await Promise.all([
+        adminClient.from('cbt_exams').select('*').order('created_at', { ascending: false }),
+        adminClient.from('cbt_submissions').select('id, exam_id, intern_id, status, started_at, submitted_at'),
+      ]);
+      const statsByExam: Record<string, { inProgress: number; submitted: number }> = {};
+      for (const s of (subs || [])) {
+        const eid = s.exam_id;
+        if (!eid) continue;
+        if (!statsByExam[eid]) statsByExam[eid] = { inProgress: 0, submitted: 0 };
+        if (s.submitted_at || s.status === 'submitted' || s.status === 'graded') {
+          statsByExam[eid].submitted += 1;
+        } else {
+          statsByExam[eid].inProgress += 1;
+        }
+      }
+      return (exams || []).map((ex: any) => ({
+        ...ex,
+        in_progress_count: statsByExam[ex.id]?.inProgress || 0,
+        submitted_count: statsByExam[ex.id]?.submitted || 0,
+      }));
     });
   });
 
@@ -2490,7 +2525,10 @@ export const reassignAdminTestFn = createServerFn({ method: "POST" })
       status: 'published',
     };
 
-    if (deadline !== undefined) updatePayload.deadline = deadline || null;
+    if (deadline !== undefined) {
+      updatePayload.deadline = normalizeCbtDeadlineIso(deadline);
+      invalidateCache("admin_cbt_tests");
+    }
     if (enable_camera !== undefined) {
       updatePayload.enable_camera = enable_camera;
       updatePayload.camera_required = enable_camera;
@@ -2738,10 +2776,11 @@ export const extendAdminTestDeadlineFn = createServerFn({ method: "POST" })
 
     const { error: updateErr } = await adminClient
       .from('cbt_exams')
-      .update({ deadline })
+      .update({ deadline: normalizeCbtDeadlineIso(deadline) || deadline })
       .eq('id', testId);
 
     if (updateErr) throw new Error("Failed to extend deadline: " + updateErr.message);
+    invalidateCache("admin_cbt_tests");
 
     if (max_attempts !== undefined) {
       try {
@@ -2825,7 +2864,7 @@ export const extendAdminTestDeadlineFn = createServerFn({ method: "POST" })
 
     return { 
       success: true, 
-      message: `Deadline extended to ${new Date(deadline).toLocaleString()}` 
+      message: `Deadline updated to ${formatCbtDeadlineIST(normalizeCbtDeadlineIso(deadline) || deadline)}` 
     };
   });
 

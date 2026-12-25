@@ -43,6 +43,14 @@ const ALL_MODULES = [
   { id: "scenario", label: "Scenario Based" }
 ];
 
+function toLocalDateTimeInputValue(isoStr?: string | null): string {
+  if (!isoStr) return "";
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export function CbtOperationsTab() {
   const [activeSubTab, setActiveSubTab] = useState<"monitor" | "generate">("monitor");
 
@@ -2318,16 +2326,27 @@ function AdminCbtSubmissionsView() {
                     <tr key={t.id} className="hover:bg-slate-50">
                       <td className="px-6 py-4">
                         <div className="font-bold text-slate-900">{t.title}</div>
-                        <div className="flex items-center gap-2 mt-1">
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
                           <span className="text-[10px] font-mono text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
                             {t.time_limit_minutes || 30} mins
-                          </span>
-                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${t.enable_camera !== false ? "bg-slate-100 text-slate-700 border-slate-300 font-mono border border-slate-200" : "bg-slate-100 text-slate-700 border-slate-300 font-mono border border-slate-200"}`}>
-                            {t.enable_camera !== false ? "Camera Enforced" : "Focus Only"}
                           </span>
                           <span className="text-[10px] font-bold bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded">
                             Pass: {t.passing_score || 50}%
                           </span>
+                          {(t.in_progress_count || 0) > 0 ? (
+                            <span className="text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded inline-flex items-center gap-1">
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-ping" />
+                              {t.in_progress_count} Taking Live
+                            </span>
+                          ) : (t.submitted_count || 0) > 0 ? (
+                            <span className="text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200 px-1.5 py-0.5 rounded">
+                              {t.submitted_count} Submitted
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded">
+                              Awaiting Attempt
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="px-6 py-4">
@@ -2360,7 +2379,7 @@ function AdminCbtSubmissionsView() {
                         {t.deadline ? (
                           <div>
                             <span className={`text-xs font-semibold ${isExpired ? "text-red-600 font-bold" : "text-slate-700"}`}>
-                              {new Date(t.deadline).toLocaleDateString()} {new Date(t.deadline).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              {new Date(t.deadline).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST
                             </span>
                             {isExpired && (
                               <span className="block text-[10px] font-bold text-red-600 uppercase tracking-wider">
@@ -2418,6 +2437,21 @@ function AdminCbtSubmissionsView() {
                             <Button
                               size="sm"
                               variant="outline"
+                              className="text-xs gap-1 border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold h-7 px-2.5"
+                              onClick={() => {
+                                const url = `${window.location.origin}/cbt/${t.id}`;
+                                navigator.clipboard?.writeText(url);
+                                toast.success("Live CBT Test link copied! Opening preview tab...");
+                                window.open(url, "_blank");
+                              }}
+                              title="Open & Copy Live / Demo CBT Test Link"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5 text-emerald-700" /> Live / Demo Link
+                            </Button>
+
+                            <Button
+                              size="sm"
+                              variant="outline"
                               className="text-xs gap-1 border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-800 font-bold h-7 px-2.5"
                               onClick={() => {
                                 setAdjustingExam(t);
@@ -2429,7 +2463,7 @@ function AdminCbtSubmissionsView() {
                                 setAdjustAllowScreenShare(Boolean(t.allow_screen_share));
                                 setAdjustMaxAttempts(t.max_attempts ?? 1);
                                 setAdjustStrictness(t.camera_strictness || "standard");
-                                setAdjustDeadline(t.deadline ? new Date(t.deadline).toISOString().slice(0, 16) : "");
+                                setAdjustDeadline(toLocalDateTimeInputValue(t.deadline));
                               }}
                               title="Adjust Time Limit, Passing Score, Camera Strictness & Deadline"
                             >

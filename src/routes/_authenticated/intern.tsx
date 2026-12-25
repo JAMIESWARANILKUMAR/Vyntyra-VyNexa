@@ -6183,10 +6183,22 @@ function CbtAvailableExamsSection() {
                   <span className="bg-white/80 px-2 py-0.5 rounded border border-slate-200 font-medium">
                     🔄 Attempts: {exam.isUnlimited ? "Unlimited" : `${exam.attemptsUsed || 0} / ${exam.maxAttempts}`}
                   </span>
+                  {exam.deadline && (
+                    <span className={`px-2 py-0.5 rounded border font-semibold ${new Date(exam.deadline).getTime() < Date.now() ? "bg-rose-50 text-rose-700 border-rose-200" : "bg-amber-50 text-amber-800 border-amber-200"}`}>
+                      📅 Deadline: {new Date(exam.deadline).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST
+                    </span>
+                  )}
                 </div>
               </div>
               <div>
-                {exam.canRetake ? (
+                {exam.deadline && new Date(exam.deadline).getTime() < Date.now() ? (
+                  <Button
+                    disabled
+                    className="w-full bg-slate-200 text-slate-500 font-bold flex items-center justify-center gap-2 cursor-not-allowed"
+                  >
+                    Deadline Passed
+                  </Button>
+                ) : exam.canRetake ? (
                   <Button
                     onClick={() => window.location.href = "/cbt/" + exam.id}
                     className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold flex items-center justify-center gap-2 shadow-xs"
