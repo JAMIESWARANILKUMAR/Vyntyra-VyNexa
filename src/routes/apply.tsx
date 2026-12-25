@@ -48,7 +48,7 @@ import { AccreditationsRouteMap } from "@/components/accreditations-route-map";
 import { CareerJourneyRouteMap } from "@/components/career-journey-route-map";
 import { HiringCompaniesMarquee } from "@/components/hiring-companies-marquee";
 import { lookupReferralCodePricing } from "@/lib/operations.functions";
-import { listCareerDomains, type DomainItem, DEFAULT_CAREER_DOMAINS } from "@/lib/domains.functions";
+import { listCareerDomains, resolveDomainPricing, type DomainItem, DEFAULT_CAREER_DOMAINS } from "@/lib/domains.functions";
 import { GLOBAL_SEO_META_TAGS } from "@/lib/seo-metadata";
 
 export const Route = createFileRoute("/apply")({
@@ -775,11 +775,18 @@ function ApplicationPage() {
                           <SelectItem key={d.id || d.name} value={d.name}>
                             <div className="flex items-center justify-between gap-2 w-full">
                               <span>{d.name}</span>
-                              {d.is_new && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-emerald-600 text-white shadow-xs animate-pulse">
-                                  <Sparkles className="h-2.5 w-2.5" /> NEW
-                                </span>
-                              )}
+                              <div className="flex items-center gap-1.5">
+                                {d.fee_amount !== undefined && d.fee_amount !== null && (
+                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    ₹{d.fee_amount}
+                                  </span>
+                                )}
+                                {d.is_new && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-emerald-600 text-white shadow-xs animate-pulse">
+                                    <Sparkles className="h-2.5 w-2.5" /> NEW
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </SelectItem>
                         ))}
@@ -820,6 +827,35 @@ function ApplicationPage() {
                       </SelectContent>
                     </Select>
                   </Field>
+
+                  {/* Auto-Displayed Domain Pricing & 14-Day Post-Joining Policy */}
+                  {form.domain && (() => {
+                    const pricing = resolveDomainPricing(careerDomains, form.domain, form.sub_domain);
+                    if (pricing.feeAmount === null) return null;
+                    return (
+                      <div className="md:col-span-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-700 text-white">
+                              Domain Program Pricing
+                            </span>
+                            <span className="text-xs font-bold text-slate-900">
+                              {form.sub_domain || form.domain}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-700 leading-relaxed">
+                            <strong>No upfront payment needed to register.</strong> If you are interested and join, you can pay the domain fee after{" "}
+                            <strong>{pricing.paymentAfterDays} days since joining</strong>.
+                          </p>
+                        </div>
+                        <div className="shrink-0 bg-white border border-emerald-200 rounded-xl px-4 py-2.5 text-center shadow-xs">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Domain Fee</div>
+                          <div className="text-2xl font-black text-emerald-700 font-mono">₹{pricing.feeAmount}</div>
+                          <div className="text-[10px] text-slate-500 font-medium">Pay after {pricing.paymentAfterDays} days</div>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {/* Profile Photo URL & Upload Field */}
                   <Field label="Profile Photo URL (used for your Dashboard Avatar if selected)" className="md:col-span-2">

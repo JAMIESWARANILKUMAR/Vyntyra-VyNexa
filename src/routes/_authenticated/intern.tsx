@@ -62,6 +62,7 @@ import { listMyNotifications, markUserNotificationRead, markAllUserNotifications
 import { getMyMarksheet } from "@/lib/marksheets.functions";
 import { MarksheetPreviewCard } from "@/components/marksheet-preview-and-pdf";
 import { generatePayuCheckout, confirmInternPayment, generateKotakCheckout, confirmKotakPayment, getPaymentGstConfigFn } from "@/lib/payu.functions";
+import { listCareerDomains, resolveDomainPricing, type DomainItem } from "@/lib/domains.functions";
 
 export const Route = createFileRoute("/_authenticated/intern")({
   head: () => ({ meta: [{ title: "Intern Dashboard — Vyntyra" }] }),
@@ -645,7 +646,39 @@ function InternDashboard() {
       window.location.assign("/employee");
     }
   }, [profile?.role]);
+  const fetchDomains = useServerFn(listCareerDomains);
+  const careerDomainsQ = useQuery({
+    queryKey: ["career-domains"],
+    queryFn: () => fetchDomains(),
+  });
+
+  const resolvedDomainPricing = resolveDomainPricing(
+    (careerDomainsQ.data || []) as DomainItem[],
+    profile?.department || profile?.domain,
+    profile?.position
+  );
+  const effectiveExamFee =
+    profile?.exam_fee_amount !== undefined && profile?.exam_fee_amount !== null
+      ? Number(profile.exam_fee_amount)
+      : (resolvedDomainPricing.feeAmount ?? 199);
+  const domainPayAfterDays = resolvedDomainPricing.paymentAfterDays || 14;
+  const computedPostJoiningDeadline = (() => {
+    if (profile?.fee_payment_deadline) return profile.fee_payment_deadline;
+    const baseDateStr = profile?.joining_date || profile?.start_date || profile?.created_at;
+    if (!baseDateStr) return null;
+    const d = new Date(baseDateStr);
+    if (Number.isNaN(d.getTime())) return null;
+    d.setDate(d.getDate() + domainPayAfterDays);
+    return d.toISOString();
+  })();
+
   const isFeePaymentPending = Boolean(profile?.fee_payment_scheduled && !profile?.exam_fee_paid && !profile?.is_fee_exempted);
+  const hasDomainFeeOffer = Boolean(
+    !profile?.exam_fee_paid &&
+    !profile?.is_fee_exempted &&
+    resolvedDomainPricing.feeAmount !== null &&
+    resolvedDomainPricing.feeAmount > 0
+  );
   const doDismissUrgentPopup = useServerFn(dismissUrgentPopup);
   const [isDismissingPopup, setIsDismissingPopup] = useState(false);
   const [holidayPopupDismissed, setHolidayPopupDismissed] = useState(false);
@@ -721,7 +754,7 @@ function InternDashboard() {
     const urlAmount = Number(urlParams.get("amount") || 0);
 
     if (autoPay === "true" && session?.user?.id && profile) {
-      const baseAmt = urlAmount > 0 ? urlAmount : (profile?.exam_fee_amount ?? 799);
+      const baseAmt = urlAmount > 0 ? urlAmount : effectiveExamFee;
       window.history.replaceState({}, document.title, window.location.pathname);
       toast.info(`Redirecting to PayU Payment Gateway (₹${baseAmt})...`);
       generatePayuCheckout({
@@ -3267,7 +3300,7 @@ function InternDashboard() {
                           <div className="flex items-start gap-1.5">
                             <CreditCard className="h-3.5 w-3.5 text-slate-700 shrink-0 mt-0.5" />
                             <span>
-                              <strong>Exam Fee:</strong> <strong>{profile?.is_fee_exempted ? "FEE exemption provided by VYNTYRA" : `₹${profile?.exam_fee_amount || 199} (Inclusive of all GST)`}</strong>
+                              <strong>Exam Fee:</strong> <strong>{profile?.is_fee_exempted ? "FEE exemption provided by VYNTYRA" : `₹${effectiveExamFee} (Inclusive of all GST)`}</strong>
                               {!profile?.is_fee_exempted && " — Mandatory skilling & credential verification fee."}
                             </span>
                           </div>
@@ -3326,9 +3359,9 @@ function InternDashboard() {
                                   </span>
                                 </div>
                                 <p className="text-xs text-slate-700 mt-1 font-medium leading-relaxed">
-                                  Please pay the mandatory exam fee of <strong>₹{profile?.exam_fee_amount || 199}</strong> on or before{" "}
+                                  Please pay the mandatory exam fee of <strong>₹{effectiveExamFee}</strong> on or before{" "}
                                   <strong>
-                                    {formatDeadlineDisplay(profile?.fee_payment_deadline)}
+                                    {formatDeadlineDisplay(computedPostJoiningDeadline)}
                                   </strong>{" "}
                                   to unlock your final certification exam, task deliverables, and verified credentials.
                                 </p>
@@ -3336,7 +3369,7 @@ function InternDashboard() {
                             </div>
 
                             <Button size="lg" className="bg-rose-600 hover:bg-rose-700 text-white font-black px-6 shadow-md shadow-rose-500/20 h-12 shrink-0 rounded-xl cursor-pointer" onClick={() => setShowPaymentModal(true)}>
-                              Pay ₹{profile?.exam_fee_amount || 199} Now
+                              Pay ₹{effectiveExamFee} Now
                             </Button>
                           </div>
 
@@ -3347,17 +3380,43 @@ function InternDashboard() {
                               <div>
                                 <span className="text-xs font-black text-slate-900 block">Time Remaining to Complete Payment:</span>
                                 <span className="text-[10px] text-slate-600 font-medium">
-                                  Pay on or before {formatDeadlineDisplay(profile?.fee_payment_deadline, "the scheduled date")}
+                                  Pay on or before {formatDeadlineDisplay(computedPostJoiningDeadline, `after ${domainPayAfterDays} days of joining`)}
                                 </span>
                               </div>
                             </div>
 
-                            <FeeCountdownTimer deadline={profile?.fee_payment_deadline} />
+                            <FeeCountdownTimer deadline={computedPostJoiningDeadline} />
                           </div>
 
                           <div className="p-3.5 bg-slate-100 border border-slate-200 rounded-2xl text-xs text-slate-900 font-semibold leading-relaxed">
                             <strong>Note / Information:</strong> Exam fee is payable to receive certificate and stipend will be provided for top 10% interns up to ₹5,000 to ₹15,000 (terms and eligibility apply). Once the payment is done, only then your dashboard will be fully functional.
                           </div>
+                        </div>
+                      )}
+                      {!isFeePaymentPending && hasDomainFeeOffer && (
+                        <div className="mt-5 p-5 rounded-2xl border border-emerald-200 bg-emerald-50/70 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-700 text-white">
+                                Domain Fee Policy
+                              </span>
+                              <span className="text-sm font-extrabold text-slate-900">
+                                {resolvedDomainPricing.matchedDomain || profile?.department || profile?.position} · ₹{effectiveExamFee}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-700 leading-relaxed">
+                              If you are interested in certification &amp; full domain credentials, you can pay the{" "}
+                              <strong>₹{effectiveExamFee}</strong> fee after <strong>{domainPayAfterDays} days since joining</strong>
+                              {computedPostJoiningDeadline ? ` (on/after ${formatDeadlineDisplay(computedPostJoiningDeadline)})` : ""}.
+                            </p>
+                          </div>
+                          <Button
+                            size="lg"
+                            className="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-5 h-11 shrink-0 rounded-xl cursor-pointer"
+                            onClick={() => setShowPaymentModal(true)}
+                          >
+                            Pay ₹{effectiveExamFee} (Optional / Interested)
+                          </Button>
                         </div>
                       )}
                     </div>
@@ -4817,7 +4876,7 @@ function InternDashboard() {
                     <div className="text-left sm:text-right shrink-0 bg-white dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
                       <div className="text-[11px] text-slate-400 line-through">Standard: ₹999</div>
                       <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-mono leading-tight">
-                        ₹{Math.max(0, (profile?.exam_fee_amount !== undefined ? profile.exam_fee_amount : 199) - (appliedPromo?.discount || 0))}
+                        ₹{Math.max(0, effectiveExamFee - (appliedPromo?.discount || 0))}
                       </div>
                       <div className="text-[9px] text-slate-700 dark:text-slate-600 font-extrabold uppercase">
                         Incl. 18% GST (CGST+SGST)
@@ -5043,7 +5102,7 @@ function InternDashboard() {
                 {/* GST / IGST Breakdown & Submit Payment CTA */}
                 <div className="space-y-3 pt-1">
                   {(() => {
-                    const baseFee = Math.max(0, (profile?.exam_fee_amount !== undefined ? profile.exam_fee_amount : 199) - (appliedPromo?.discount || 0));
+                    const baseFee = Math.max(0, effectiveExamFee - (appliedPromo?.discount || 0));
                     const isGstActive = gstConfig.applyGst && gstConfig.gstType !== "NONE";
                     const isSplitGst = gstConfig.gstType === "CGST+SGST" || (gstConfig.gstType as string) === "CGST_SGST";
                     const effectiveGstPercent = !isGstActive
@@ -5084,7 +5143,7 @@ function InternDashboard() {
                     size="lg" 
                     disabled={!paymentGatewaySelected}
                     onClick={async () => {
-                      const amountToCharge = Math.max(0, (profile?.exam_fee_amount !== undefined ? profile.exam_fee_amount : 199) - (appliedPromo?.discount || 0));
+                      const amountToCharge = Math.max(0, effectiveExamFee - (appliedPromo?.discount || 0));
                       const isGstActive = gstConfig.applyGst && gstConfig.gstType !== "NONE";
                       const isSplitGst = gstConfig.gstType === "CGST+SGST" || (gstConfig.gstType as string) === "CGST_SGST";
                       const effectiveGstPercent = !isGstActive
@@ -5230,7 +5289,7 @@ function InternDashboard() {
                         : "bg-gradient-to-r from-emerald-600 via-emerald-500 to-emerald-600 hover:from-emerald-700 hover:to-emerald-700 shadow-emerald-600/25"
                     }`}
                   >
-                    <Lock className="h-4 w-4" /> Pay ₹{Math.max(0, (profile?.exam_fee_amount !== undefined ? profile.exam_fee_amount : 199) - (appliedPromo?.discount || 0))} Securely with {paymentGatewaySelected === "kotak" ? "Kotak Mahindra Bank" : paymentGatewaySelected === "payu" ? "PayU Enterprise" : "Secure Gateway"}
+                    <Lock className="h-4 w-4" /> Pay ₹{Math.max(0, effectiveExamFee - (appliedPromo?.discount || 0))} Securely with {paymentGatewaySelected === "kotak" ? "Kotak Mahindra Bank" : paymentGatewaySelected === "payu" ? "PayU Enterprise" : "Secure Gateway"}
                   </Button>
                   
                   {/* Legal and Management Footer */}
@@ -5332,25 +5391,25 @@ function InternDashboard() {
                             </td>
                             <td className="p-2.5 text-center font-mono text-[11px]">999293</td>
                             <td className="p-2.5 text-right font-mono font-bold">
-                              ₹{(Math.max(0, (profile?.exam_fee_amount !== undefined ? profile.exam_fee_amount : 199) - (appliedPromo?.discount || 0)) / 1.18).toFixed(2)}
+                              ₹{(Math.max(0, effectiveExamFee - (appliedPromo?.discount || 0)) / 1.18).toFixed(2)}
                             </td>
                           </tr>
                           <tr>
                             <td colSpan={2} className="p-2 text-right text-[11px] text-slate-500">CGST (9%)</td>
                             <td className="p-2 text-right font-mono text-[11px]">
-                              ₹{((Math.max(0, (profile?.exam_fee_amount !== undefined ? profile.exam_fee_amount : 199) - (appliedPromo?.discount || 0)) / 1.18) * 0.09).toFixed(2)}
+                              ₹{((Math.max(0, effectiveExamFee - (appliedPromo?.discount || 0)) / 1.18) * 0.09).toFixed(2)}
                             </td>
                           </tr>
                           <tr>
                             <td colSpan={2} className="p-2 text-right text-[11px] text-slate-500">SGST (9%)</td>
                             <td className="p-2 text-right font-mono text-[11px]">
-                              ₹{((Math.max(0, (profile?.exam_fee_amount !== undefined ? profile.exam_fee_amount : 199) - (appliedPromo?.discount || 0)) / 1.18) * 0.09).toFixed(2)}
+                              ₹{((Math.max(0, effectiveExamFee - (appliedPromo?.discount || 0)) / 1.18) * 0.09).toFixed(2)}
                             </td>
                           </tr>
                           <tr className="bg-slate-50 dark:bg-slate-100/30 font-bold">
                             <td colSpan={2} className="p-2.5 text-right text-slate-900 dark:text-emerald-200">Total Net Amount Payable (INR):</td>
                             <td className="p-2.5 text-right font-mono text-sm text-slate-900 dark:text-emerald-200">
-                              ₹{Math.max(0, (profile?.exam_fee_amount !== undefined ? profile.exam_fee_amount : 199) - (appliedPromo?.discount || 0))}
+                              ₹{Math.max(0, effectiveExamFee - (appliedPromo?.discount || 0))}
                             </td>
                           </tr>
                         </tbody>
@@ -5369,7 +5428,7 @@ function InternDashboard() {
                   </Button>
 
                   <Button onClick={() => setPaymentModalTab("checkout")} className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs">
-                    Proceed to Pay ₹{Math.max(0, (profile?.exam_fee_amount !== undefined ? profile.exam_fee_amount : 199) - (appliedPromo?.discount || 0))}
+                    Proceed to Pay ₹{Math.max(0, effectiveExamFee - (appliedPromo?.discount || 0))}
                   </Button>
                 </div>
               </div>
@@ -5836,7 +5895,7 @@ function InternDashboard() {
                   setShowPaymentModal(true);
                 }}
               >
-                <DollarSign className="h-4 w-4" /> Pay ₹{profile?.exam_fee_amount || 199} Now
+                <DollarSign className="h-4 w-4" /> Pay ₹{effectiveExamFee} Now
               </Button>
             </div>
           </div>

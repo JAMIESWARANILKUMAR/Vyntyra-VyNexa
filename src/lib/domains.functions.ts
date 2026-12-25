@@ -9,6 +9,7 @@ export interface SubDomainItem {
   id: string;
   name: string;
   is_new?: boolean;
+  fee_amount?: number;
 }
 
 export interface DomainItem {
@@ -16,7 +17,56 @@ export interface DomainItem {
   name: string;
   category: "Internship" | "Full Time Role" | "Both";
   is_new?: boolean;
+  fee_amount?: number;
+  payment_after_days?: number;
   subdomains: SubDomainItem[];
+}
+
+export function resolveDomainPricing(
+  domains: DomainItem[],
+  domainName?: string | null,
+  subDomainName?: string | null
+): { feeAmount: number | null; paymentAfterDays: number; matchedDomain?: string } {
+  const list = Array.isArray(domains) ? domains : [];
+  const dLower = (domainName || "").trim().toLowerCase();
+  const sLower = (subDomainName || "").trim().toLowerCase();
+
+  let matchedDom = dLower
+    ? list.find((d) => d.name.trim().toLowerCase() === dLower || dLower.includes(d.name.trim().toLowerCase()))
+    : undefined;
+
+  if (!matchedDom && sLower) {
+    matchedDom = list.find((d) =>
+      (d.subdomains || []).some(
+        (s) => s.name.trim().toLowerCase() === sLower || sLower.includes(s.name.trim().toLowerCase())
+      )
+    );
+  }
+
+  if (!matchedDom) {
+    return { feeAmount: null, paymentAfterDays: 14 };
+  }
+
+  const matchedSub = sLower
+    ? (matchedDom.subdomains || []).find(
+        (s) => s.name.trim().toLowerCase() === sLower || sLower.includes(s.name.trim().toLowerCase())
+      )
+    : undefined;
+
+  const rawFee =
+    matchedSub?.fee_amount !== undefined && matchedSub?.fee_amount !== null
+      ? Number(matchedSub.fee_amount)
+      : matchedDom.fee_amount !== undefined && matchedDom.fee_amount !== null
+      ? Number(matchedDom.fee_amount)
+      : null;
+
+  const feeAmount = rawFee !== null && Number.isFinite(rawFee) && rawFee >= 0 ? rawFee : null;
+  const paymentAfterDays =
+    matchedDom.payment_after_days && Number(matchedDom.payment_after_days) > 0
+      ? Number(matchedDom.payment_after_days)
+      : 14;
+
+  return { feeAmount, paymentAfterDays, matchedDomain: matchedDom.name };
 }
 
 export const DEFAULT_CAREER_DOMAINS: DomainItem[] = [
@@ -145,11 +195,14 @@ export const saveCareerDomains = createServerFn({ method: "POST" })
             name: z.string().min(1),
             category: z.enum(["Internship", "Full Time Role", "Both"]),
             is_new: z.boolean().optional(),
+            fee_amount: z.number().min(0).optional(),
+            payment_after_days: z.number().min(1).max(365).optional(),
             subdomains: z.array(
               z.object({
                 id: z.string(),
                 name: z.string().min(1),
                 is_new: z.boolean().optional(),
+                fee_amount: z.number().min(0).optional(),
               })
             ),
           })
@@ -179,6 +232,8 @@ export const addOrUpdateCareerDomain = createServerFn({ method: "POST" })
         category: z.enum(["Internship", "Full Time Role", "Both"]).default("Both"),
         isNew: z.boolean().default(true),
         subdomainName: z.string().optional(),
+        feeAmount: z.number().min(0).optional(),
+        paymentAfterDays: z.number().min(1).max(365).optional(),
       }).parse(d)
   )
   .handler(async ({ data, context }) => {
@@ -202,11 +257,14 @@ export const addOrUpdateCareerDomain = createServerFn({ method: "POST" })
             id: `sub-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
             name: subName,
             is_new: data.isNew,
+            ...(data.feeAmount !== undefined ? { fee_amount: data.feeAmount } : {}),
           });
         }
       } else {
         currentDomains[existingDomainIdx].is_new = data.isNew;
         currentDomains[existingDomainIdx].category = data.category;
+        if (data.feeAmount !== undefined) currentDomains[existingDomainIdx].fee_amount = data.feeAmount;
+        if (data.paymentAfterDays !== undefined) currentDomains[existingDomainIdx].payment_after_days = data.paymentAfterDays;
       }
     } else {
       // Create new domain
@@ -215,6 +273,8 @@ export const addOrUpdateCareerDomain = createServerFn({ method: "POST" })
         name: data.domainName.trim(),
         category: data.category,
         is_new: data.isNew,
+        ...(data.feeAmount !== undefined ? { fee_amount: data.feeAmount } : {}),
+        payment_after_days: data.paymentAfterDays ?? 14,
         subdomains: data.subdomainName?.trim()
           ? [
               {
@@ -237,6 +297,51 @@ export const addOrUpdateCareerDomain = createServerFn({ method: "POST" })
     });
 
     return { success: true, domains: currentDomains };
+  });
+
+export const updateDomainPricing = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: unknown) =>
+      z.object({
+        domainId: z.string(),
+        feeAmount: z.number().min(0).nullable(),
+        paymentAfterDays: z.number().min(1).max(365).default(14),
+        subdomainId: z.string().optional(),
+      }).parse(d)
+  )
+  .handler(async ({ data, context }) => {
+    if (!await checkIsAdmin(context.userId)) throw new Error("Forbidden");
+
+    const currentDomains: DomainItem[] = await listCareerDomains();
+    const updatedDomains = currentDomains.map((dom) => {
+      if (dom.id !== data.domainId) return dom;
+      if (data.subdomainId) {
+        return {
+          ...dom,
+          subdomains: (dom.subdomains || []).map((s) =>
+            s.id === data.subdomainId
+              ? { ...s, fee_amount: data.feeAmount === null ? undefined : data.feeAmount }
+              : s
+          ),
+        };
+      }
+      return {
+        ...dom,
+        fee_amount: data.feeAmount === null ? undefined : data.feeAmount,
+        payment_after_days: data.paymentAfterDays || 14,
+      };
+    });
+
+    await supabase.from("site_settings").upsert({
+      id: "career_domains_config",
+      value: updatedDomains,
+      enabled: true,
+      updated_at: new Date().toISOString(),
+      updated_by: context.userId,
+    });
+
+    return { success: true, domains: updatedDomains };
   });
 
 export const removeCareerDomainOrSubdomain = createServerFn({ method: "POST" })

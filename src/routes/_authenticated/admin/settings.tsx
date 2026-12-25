@@ -37,7 +37,7 @@ import {
 } from "@/lib/settings.functions";
 import { 
   listCareerDomains, addOrUpdateCareerDomain, removeCareerDomainOrSubdomain, 
-  saveCareerDomains, type DomainItem, DEFAULT_CAREER_DOMAINS 
+  saveCareerDomains, updateDomainPricing, type DomainItem, DEFAULT_CAREER_DOMAINS 
 } from "@/lib/domains.functions";
 import { 
   sendPaymentReminderEmail, sendBulkPaymentReminderEmails, 
@@ -110,6 +110,7 @@ export function AdminSettingsPage({ embedded = false, defaultTab = "referrals" }
   const fetchDomains = useServerFn(listCareerDomains);
   const doAddOrUpdateDomain = useServerFn(addOrUpdateCareerDomain);
   const doRemoveDomain = useServerFn(removeCareerDomainOrSubdomain);
+  const doUpdateDomainPricing = useServerFn(updateDomainPricing);
   const doSaveNocPdf = useServerFn(saveNocPdf);
   const doUpdateNocUrl = useServerFn(updateNocUrl);
   const doSendPaymentEmail = useServerFn(sendPaymentReminderEmail);
@@ -412,10 +413,16 @@ export function AdminSettingsPage({ embedded = false, defaultTab = "referrals" }
   const [domainNameInput, setDomainNameInput] = useState("");
   const [domainCategoryInput, setDomainCategoryInput] = useState<"Internship" | "Full Time Role" | "Both">("Both");
   const [domainIsNewInput, setDomainIsNewInput] = useState(true);
+  const [domainFeeInput, setDomainFeeInput] = useState("");
+  const [domainPayAfterDaysInput, setDomainPayAfterDaysInput] = useState("14");
   const [selectedParentDomain, setSelectedParentDomain] = useState("");
   const [subdomainNameInput, setSubdomainNameInput] = useState("");
   const [subdomainIsNewInput, setSubdomainIsNewInput] = useState(true);
   const [isSavingDomain, setIsSavingDomain] = useState(false);
+  const [editingPricingId, setEditingPricingId] = useState<string | null>(null);
+  const [editFeeVal, setEditFeeVal] = useState("");
+  const [editDaysVal, setEditDaysVal] = useState("14");
+  const [isSavingPricingId, setIsSavingPricingId] = useState<string | null>(null);
 
   async function handleSaveBranding(e: React.FormEvent) {
     e.preventDefault();
@@ -433,6 +440,11 @@ export function AdminSettingsPage({ embedded = false, defaultTab = "referrals" }
 
   async function handleAddDomain() {
     if (!domainNameInput.trim()) return toast.error("Please enter a domain name.");
+    const parsedFee = domainFeeInput.trim() !== "" ? Number(domainFeeInput) : undefined;
+    const parsedDays = domainPayAfterDaysInput.trim() !== "" ? Number(domainPayAfterDaysInput) : 14;
+    if (parsedFee !== undefined && (Number.isNaN(parsedFee) || parsedFee < 0)) {
+      return toast.error("Please enter a valid domain fee amount.");
+    }
     setIsSavingDomain(true);
     try {
       await doAddOrUpdateDomain({
@@ -440,15 +452,45 @@ export function AdminSettingsPage({ embedded = false, defaultTab = "referrals" }
           domainName: domainNameInput.trim(),
           category: domainCategoryInput,
           isNew: domainIsNewInput,
+          ...(parsedFee !== undefined ? { feeAmount: parsedFee } : {}),
+          paymentAfterDays: Number.isFinite(parsedDays) && parsedDays > 0 ? parsedDays : 14,
         },
       });
       toast.success(`Domain "${domainNameInput}" added successfully!`);
       setDomainNameInput("");
+      setDomainFeeInput("");
+      setDomainPayAfterDaysInput("14");
       qc.invalidateQueries({ queryKey: ["admin-career-domains"] });
     } catch (err: any) {
       toast.error(err.message || "Failed to add domain");
     } finally {
       setIsSavingDomain(false);
+    }
+  }
+
+  async function handleSaveDomainPricing(domainId: string) {
+    const trimmed = editFeeVal.trim();
+    const parsedFee = trimmed === "" ? null : Number(trimmed);
+    if (parsedFee !== null && (Number.isNaN(parsedFee) || parsedFee < 0)) {
+      return toast.error("Enter a valid non-negative fee amount (or leave blank to clear).");
+    }
+    const parsedDays = Number(editDaysVal) || 14;
+    setIsSavingPricingId(domainId);
+    try {
+      await doUpdateDomainPricing({
+        data: {
+          domainId,
+          feeAmount: parsedFee,
+          paymentAfterDays: Math.max(1, Math.min(365, parsedDays)),
+        },
+      });
+      toast.success("Domain pricing updated! It will now auto-display on registration and intern dashboards.");
+      setEditingPricingId(null);
+      qc.invalidateQueries({ queryKey: ["admin-career-domains"] });
+    } catch (err: any) {
+      toast.error(err.message || "Failed to update domain pricing");
+    } finally {
+      setIsSavingPricingId(null);
     }
   }
 
@@ -2633,6 +2675,25 @@ DO UPDATE SET updated_at = now();`}
                     onChange={(e) => setDomainNameInput(e.target.value)}
                     className="bg-white text-xs h-9"
                   />
+                  <div className="grid grid-cols-2 gap-2">
+                    <Input
+                      type="number"
+                      min={0}
+                      placeholder="Domain Fee ₹ (e.g. 799)"
+                      value={domainFeeInput}
+                      onChange={(e) => setDomainFeeInput(e.target.value)}
+                      className="bg-white text-xs h-9"
+                    />
+                    <Input
+                      type="number"
+                      min={1}
+                      max={365}
+                      placeholder="Pay after joining (Days: 14)"
+                      value={domainPayAfterDaysInput}
+                      onChange={(e) => setDomainPayAfterDaysInput(e.target.value)}
+                      className="bg-white text-xs h-9"
+                    />
+                  </div>
                   <div className="flex items-center justify-between gap-3">
                     <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
                       <input
@@ -2720,19 +2781,88 @@ DO UPDATE SET updated_at = now();`}
                               <Sparkles className="h-2.5 w-2.5" /> NEW
                             </span>
                           )}
+                          {dom.fee_amount !== undefined && dom.fee_amount !== null ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              ₹{dom.fee_amount} · Pay after {dom.payment_after_days || 14} days
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">
+                              No Pricing Set
+                            </span>
+                          )}
                         </div>
                         <span className="text-[10px] text-slate-400 font-mono">{dom.subdomains?.length || 0} tracks</span>
                       </div>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleDeleteDomainOrSubdomain(dom.id)}
-                        className="h-7 w-7 p-0 text-red-500 hover:text-red-700 hover:bg-red-50"
-                        title="Delete this domain"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            if (editingPricingId === dom.id) {
+                              setEditingPricingId(null);
+                            } else {
+                              setEditingPricingId(dom.id);
+                              setEditFeeVal(dom.fee_amount !== undefined && dom.fee_amount !== null ? String(dom.fee_amount) : "");
+                              setEditDaysVal(String(dom.payment_after_days || 14));
+                            }
+                          }}
+                          className="h-7 px-2 text-[11px] font-bold"
+                        >
+                          {editingPricingId === dom.id ? "Cancel" : "Edit Pricing"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleDeleteDomainOrSubdomain(dom.id)}
+                          className="h-7 w-7 p-0 text-red-500 hover:text-red-700 hover:bg-red-50"
+                          title="Delete this domain"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
                     </div>
+
+                    {editingPricingId === dom.id && (
+                      <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                          Super Admin Domain Pricing (Auto-shown on Registration &amp; Intern Dashboard)
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <div>
+                            <label className="text-[10px] font-semibold text-slate-500 block mb-0.5">Domain Fee (₹)</label>
+                            <Input
+                              type="number"
+                              min={0}
+                              placeholder="e.g. 799"
+                              value={editFeeVal}
+                              onChange={(e) => setEditFeeVal(e.target.value)}
+                              className="h-8 text-xs bg-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[10px] font-semibold text-slate-500 block mb-0.5">Pay After Joining (Days)</label>
+                            <Input
+                              type="number"
+                              min={1}
+                              max={365}
+                              value={editDaysVal}
+                              onChange={(e) => setEditDaysVal(e.target.value)}
+                              className="h-8 text-xs bg-white"
+                            />
+                          </div>
+                          <div className="flex items-end">
+                            <Button
+                              size="sm"
+                              disabled={isSavingPricingId === dom.id}
+                              onClick={() => handleSaveDomainPricing(dom.id)}
+                              className="w-full h-8 bg-slate-900 hover:bg-black text-white text-xs font-bold"
+                            >
+                              {isSavingPricingId === dom.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Save Pricing"}
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Subdomains list */}
                     <div className="flex flex-wrap gap-1.5">

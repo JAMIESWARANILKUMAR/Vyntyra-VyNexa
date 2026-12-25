@@ -224,6 +224,13 @@ export const submitApplication = createServerFn({ method: "POST" })
     }
 
     const appId = crypto.randomUUID();
+    let domainFeeAmount: number | null = null;
+    try {
+      const { listCareerDomains, resolveDomainPricing } = await import("./domains.functions");
+      const domains = await listCareerDomains();
+      domainFeeAmount = resolveDomainPricing(domains, data.domain, data.sub_domain).feeAmount;
+    } catch {}
+
     let resolvedPhotoUrl = data.profile_photo_url || null;
     if (resolvedPhotoUrl) {
       try {
@@ -264,6 +271,7 @@ export const submitApplication = createServerFn({ method: "POST" })
       agreement_accepted: true,
       status: 'new',
       referral_code_used: data.referral_code_used || null,
+      ...(domainFeeAmount !== null ? { exam_fee_amount: domainFeeAmount } : {}),
     };
 
     let { error: insertError } = await supabase
@@ -275,9 +283,9 @@ export const submitApplication = createServerFn({ method: "POST" })
       const {
         opportunity_type, domain, sub_domain, profile_photo_url, state, college, graduation_year,
         hod_name, hod_contact, hod_email, tp_officer_name, tp_officer_contact, tp_officer_email,
-        referral_code_used,
+        referral_code_used, exam_fee_amount,
         ...baseInsert
-      } = insert;
+      } = insert as any;
       
       const { error: fallbackErr } = await supabase.from("applications").insert([baseInsert]);
       if (fallbackErr) {
