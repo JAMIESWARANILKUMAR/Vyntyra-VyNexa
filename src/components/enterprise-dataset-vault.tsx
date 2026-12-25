@@ -91,7 +91,13 @@ const DATASET_CATEGORIES = [
   { id: "leads", label: "Leads & B2B", icon: Sparkles, color: "bg-slate-100 text-slate-800 border-slate-300 font-mono" },
 ];
 
-export function EnterpriseDatasetVaultView({ isSuperAdmin = false }: { isSuperAdmin?: boolean }) {
+export function EnterpriseDatasetVaultView({
+  isSuperAdmin = false,
+  initialCategory = "all",
+}: {
+  isSuperAdmin?: boolean;
+  initialCategory?: string;
+}) {
   const qc = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -106,7 +112,7 @@ export function EnterpriseDatasetVaultView({ isSuperAdmin = false }: { isSuperAd
   const logExportFn = useServerFn(logDatasetExportEvent);
 
   // States
-  const [activeCategory, setActiveCategory] = useState<string>("all");
+  const [activeCategory, setActiveCategory] = useState<string>(initialCategory);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedLocation, setSelectedLocation] = useState<string>("all");
   const [selectedIndustry, setSelectedIndustry] = useState<string>("all");
