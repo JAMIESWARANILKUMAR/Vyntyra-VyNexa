@@ -38,6 +38,7 @@ export const extractDocumentTextWithAiFn = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(async ({ data }) => {
     const gwConfig = getAiGatewayConfig();
+    let lastErr = "";
 
     // 1. OpenRouter Vision on rendered PDF page images (works for Canva / scanned PDFs)
     if (data.pageImages && data.pageImages.length > 0 && gwConfig.hasSecondary) {
@@ -47,7 +48,7 @@ export const extractDocumentTextWithAiFn = createServerFn({ method: "POST" })
             type: "text",
             text: `Extract ALL readable text, headings, tasks, instructions, bullet points, and tables from these pages of "${data.fileName}". Return clean plain text preserving all structure and details.`,
           },
-          ...data.pageImages.slice(0, 4).map((img) => ({
+          ...data.pageImages.slice(0, 6).map((img) => ({
             type: "image_url",
             image_url: { url: img },
           })),
@@ -72,32 +73,51 @@ export const extractDocumentTextWithAiFn = createServerFn({ method: "POST" })
           const json = await res.json();
           const txt = json?.choices?.[0]?.message?.content?.trim() || "";
           if (txt.length > 20) return { text: txt };
+        } else {
+          lastErr = `OpenRouter HTTP ${res.status}`;
         }
-      } catch (e) {
+      } catch (e: any) {
+        lastErr = e?.message || String(e);
         console.warn("[extractDocumentTextWithAiFn] OpenRouter vision notice:", e);
       }
     }
 
-    // 2. Gemini inlineData PDF OCR fallback if GEMINI_API_KEY is configured
-    if (data.fileBase64 && gwConfig.hasPrimary) {
-      try {
-        const ai = new GoogleGenAI({ apiKey: gwConfig.geminiKey });
+    // 2. Gemini inlineData PDF + Vision OCR fallback across multiple Gemini models
+    if (gwConfig.hasPrimary && (data.fileBase64 || (data.pageImages && data.pageImages.length > 0))) {
+      const ai = new GoogleGenAI({ apiKey: gwConfig.geminiKey });
+      const geminiModels = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest", "gemini-3-flash-preview"];
+      const parts: any[] = [
+        { text: `Extract ALL readable text, headings, tasks, instructions, bullet points, and tables from "${data.fileName}" cleanly. Preserve all details.` },
+      ];
+
+      if (data.fileBase64) {
         const cleanB64 = data.fileBase64.includes(",") ? data.fileBase64.split(",")[1] : data.fileBase64;
-        const resp = await ai.models.generateContent({
-          model: "gemini-2.5-flash",
-          contents: [
-            { text: `Extract all readable text, headings, tasks, and details from "${data.fileName}" cleanly.` },
-            { inlineData: { mimeType: "application/pdf", data: cleanB64 } },
-          ],
-        });
-        const txt = resp.text?.trim() || "";
-        if (txt.length > 20) return { text: txt };
-      } catch (e) {
-        console.warn("[extractDocumentTextWithAiFn] Gemini PDF OCR notice:", e);
+        if (cleanB64) {
+          parts.push({ inlineData: { mimeType: "application/pdf", data: cleanB64 } });
+        }
+      } else if (data.pageImages && data.pageImages.length > 0) {
+        for (const img of data.pageImages.slice(0, 6)) {
+          const imgB64 = img.includes(",") ? img.split(",")[1] : img;
+          if (imgB64) parts.push({ inlineData: { mimeType: "image/jpeg", data: imgB64 } });
+        }
+      }
+
+      for (const m of geminiModels) {
+        try {
+          const resp = await ai.models.generateContent({
+            model: m,
+            contents: parts,
+          });
+          const txt = resp.text?.trim() || "";
+          if (txt.length > 20) return { text: txt };
+        } catch (e: any) {
+          lastErr = e?.message || String(e);
+          console.warn(`[extractDocumentTextWithAiFn] Gemini (${m}) OCR notice:`, e);
+        }
       }
     }
 
-    return { text: "" };
+    return { text: "", error: lastErr || undefined };
   });
 
 export const matchHandbookAndReportForCbtFn = createServerFn({ method: "POST" })

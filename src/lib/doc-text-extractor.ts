@@ -3,9 +3,23 @@ import JSZip from "jszip";
 async function getPdfJs() {
   const pdfjsLib = await import("pdfjs-dist");
   if (pdfjsLib.GlobalWorkerOptions && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
-    pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
+    try {
+      const workerUrlMod = await import("pdfjs-dist/build/pdf.worker.min.js?url");
+      pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrlMod.default;
+    } catch {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
+    }
   }
   return pdfjsLib;
+}
+
+async function openPdfDocument(pdfjsLib: any, data: Uint8Array) {
+  try {
+    return await pdfjsLib.getDocument({ data: data.slice(), useWorkerFetch: false, isEvalSupported: false }).promise;
+  } catch (workerErr) {
+    console.warn("[doc-text-extractor] PDF worker failed, retrying with disableWorker:", workerErr);
+    return await pdfjsLib.getDocument({ data: data.slice(), disableWorker: true, isEvalSupported: false } as any).promise;
+  }
 }
 
 /**
@@ -44,7 +58,7 @@ export async function extractReadableTextFromFile(file: File, maxChars = 16000):
     if (lower.endsWith(".pdf") || file.type === "application/pdf") {
       const pdfjsLib = await getPdfJs();
       const data = new Uint8Array(await file.arrayBuffer());
-      const pdf = await pdfjsLib.getDocument({ data, useWorkerFetch: false, isEvalSupported: false }).promise;
+      const pdf = await openPdfDocument(pdfjsLib, data);
       const pages: string[] = [];
       const pageCount = Math.min(pdf.numPages, 25);
       for (let i = 1; i <= pageCount; i++) {
@@ -76,7 +90,7 @@ export async function renderPdfPagesToImages(file: File, maxPages = 4): Promise<
     if (!lower.endsWith(".pdf") && file.type !== "application/pdf") return [];
     const pdfjsLib = await getPdfJs();
     const data = new Uint8Array(await file.arrayBuffer());
-    const pdf = await pdfjsLib.getDocument({ data, useWorkerFetch: false, isEvalSupported: false }).promise;
+    const pdf = await openPdfDocument(pdfjsLib, data);
     const images: string[] = [];
     const count = Math.min(pdf.numPages, maxPages);
     for (let i = 1; i <= count; i++) {

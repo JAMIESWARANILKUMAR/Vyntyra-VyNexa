@@ -239,7 +239,7 @@ function AdminCbtGenerateView() {
     const lower = file.name.toLowerCase();
     if (lower.endsWith(".pdf") || file.type === "application/pdf") {
       toast.info(`Running AI Vision OCR on "${file.name}"...`);
-      const pageImages = await renderPdfPagesToImages(file, 4);
+      const pageImages = await renderPdfPagesToImages(file, 6);
       const fileBase64 = await new Promise<string>((resolve) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result || ""));
@@ -250,11 +250,14 @@ function AdminCbtGenerateView() {
         data: {
           fileName: file.name,
           pageImages: pageImages.length > 0 ? pageImages : undefined,
-          fileBase64: fileBase64 && fileBase64.length <= 4_500_000 ? fileBase64 : undefined,
+          fileBase64: fileBase64 && fileBase64.length <= 12_000_000 ? fileBase64 : undefined,
         },
       });
       if (aiRes?.text && aiRes.text.length >= 20) {
         return aiRes.text.slice(0, 16000);
+      }
+      if ((aiRes as any)?.error) {
+        toast.warning(`AI OCR note: ${String((aiRes as any).error).slice(0, 140)}`);
       }
     }
     return "";
