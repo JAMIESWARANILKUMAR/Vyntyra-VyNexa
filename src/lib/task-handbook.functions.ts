@@ -1192,3 +1192,130 @@ export const triggerMissedTaskRemindersFn = createServerFn({ method: "POST" })
   .handler(async () => {
     return await runMissedTaskRemindersJob();
   });
+
+export async function runInactiveAttendanceNoticesJob(): Promise<{
+  checkedInterns: number;
+  noticesSent: number;
+  todayIst: string;
+}> {
+  const todayIst = getTodayIstString();
+  const admin = getAdminClient();
+  const resendKey = getEnv("RESEND_API_KEY");
+  const resend = resendKey ? new Resend(resendKey) : null;
+  const portalUrl = getEnv("VITE_APP_URL") || "https://portal.vyntyraconsultancyservices.in/intern";
+
+  const { data: interns } = await admin
+    .from("profiles")
+    .select("id, full_name, email, intern_id, created_at, role")
+    .eq("role", "intern");
+
+  const { data: recentAttendance } = await admin
+    .from("attendance")
+    .select("user_id, clock_in")
+    .order("clock_in", { ascending: false })
+    .limit(2000);
+
+  const latestClockInByUser: Record<string, number> = {};
+  for (const rec of recentAttendance || []) {
+    if (!rec?.user_id || !rec?.clock_in) continue;
+    const ts = new Date(rec.clock_in).getTime();
+    if (!Number.isFinite(ts)) continue;
+    const uid = String(rec.user_id);
+    if (!latestClockInByUser[uid] || ts > latestClockInByUser[uid]) {
+      latestClockInByUser[uid] = ts;
+    }
+  }
+
+  const noticeLogKey = "attendance_absence_notices_sent";
+  const { data: noticeLogRow } = await admin
+    .from("site_settings")
+    .select("value")
+    .eq("id", noticeLogKey)
+    .maybeSingle();
+
+  let sentMap: Record<string, string> = {};
+  try {
+    if (noticeLogRow?.value) sentMap = JSON.parse(String(noticeLogRow.value));
+  } catch {
+    sentMap = {};
+  }
+
+  const nowMs = Date.now();
+  const twoDaysMs = 48 * 60 * 60 * 1000;
+  let checkedInterns = 0;
+  let noticesSent = 0;
+  let logDirty = false;
+
+  for (const intern of interns || []) {
+    if (!intern?.id || !intern?.email) continue;
+    checkedInterns++;
+    const uid = String(intern.id);
+    if (sentMap[uid] === todayIst) continue;
+
+    const lastClockInMs = latestClockInByUser[uid];
+    const fallbackCreatedMs = intern.created_at ? new Date(intern.created_at).getTime() : nowMs;
+    const referenceMs = lastClockInMs || fallbackCreatedMs;
+    const inactiveMs = nowMs - referenceMs;
+
+    if (inactiveMs < twoDaysMs) continue;
+    const daysAbsent = Math.max(2, Math.floor(inactiveMs / (24 * 60 * 60 * 1000)));
+
+    if (resend) {
+      const internName = intern.full_name || "Intern";
+      const internCode = intern.intern_id ? ` (${intern.intern_id})` : "";
+      const lastSeenText = lastClockInMs
+        ? new Date(lastClockInMs).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })
+        : "No attendance recorded yet";
+
+      const html = `
+      <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;color:#0f172a;">
+        <div style="background:#0f172a;padding:22px 26px;color:#ffffff;">
+          <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#94a3b8;font-weight:700;">Vyntyra Consultancy Services · Project VyNexa</div>
+          <h1 style="margin:6px 0 0;font-size:19px;font-weight:800;color:#ffffff;">Attendance &amp; Sign-In Compliance Notice</h1>
+        </div>
+        <div style="padding:24px 26px;font-size:14px;line-height:1.65;">
+          <p>Dear <strong>${internName}</strong>${internCode},</p>
+          <p>Our automated attendance monitor detected that you have not signed in or marked your daily attendance for <strong>${daysAbsent} day(s)</strong> (Last Attendance: <strong>${lastSeenText}</strong>).</p>
+          <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:14px 18px;margin:14px 0;color:#78350f;">
+            <div style="font-weight:800;margin-bottom:6px;font-size:13px;">Steps to Mark Your Daily Attendance:</div>
+            <ol style="margin:0;padding-left:18px;font-size:13px;line-height:1.7;">
+              <li>Sign in to the <strong>VyNexa Intern Portal</strong> using your registered email.</li>
+              <li>Locate the <strong>Shift Timecard</strong> widget at the top of your dashboard.</li>
+              <li>Click <strong>Clock In</strong> at the start of your shift and <strong>Clock Out</strong> upon completion.</li>
+              <li>Ensure your daily task updates are submitted in the <strong>Tasks &amp; LMS</strong> tab.</li>
+            </ol>
+          </div>
+          <p style="font-size:13px;color:#475569;">Consistent attendance is mandatory for internship completion certification and evaluation scoring. If you are on approved leave, please ensure your leave request is logged in the portal.</p>
+          <div style="margin:20px 0;">
+            <a href="${portalUrl}" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;padding:11px 20px;border-radius:8px;font-weight:700;font-size:13px;">Sign In &amp; Mark Attendance Now</a>
+          </div>
+          <p style="font-size:12px;color:#64748b;margin-top:20px;">Best regards,<br/><strong>Vyntyra HR &amp; Internship Operations</strong></p>
+        </div>
+      </div>`;
+
+      try {
+        await resend.emails.send({
+          from: "Vyntyra HR Operations <noreply@vyntyraconsultancyservices.in>",
+          to: [intern.email],
+          cc: ["hr@vyntyraconsultancyservices.in"],
+          subject: `⚠️ Attendance Notice (${daysAbsent} Days Inactive): Please Sign In & Mark Attendance`,
+          html,
+        });
+        noticesSent++;
+        sentMap[uid] = todayIst;
+        logDirty = true;
+      } catch (err) {
+        console.error("[AttendanceNoticeCron] Email failed for", intern.email, err);
+      }
+    }
+  }
+
+  if (logDirty) {
+    await admin.from("site_settings").upsert(
+      { id: noticeLogKey, enabled: true, value: JSON.stringify(sentMap), updated_at: new Date().toISOString() },
+      { onConflict: "id" }
+    );
+  }
+
+  return { checkedInterns, noticesSent, todayIst };
+}

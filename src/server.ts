@@ -105,9 +105,13 @@ export default {
     }
 
     const job = (async () => {
-      const { runMissedTaskRemindersJob } = await import("./lib/task-handbook.functions");
-      const res = await runMissedTaskRemindersJob();
-      console.log("[Cron 12:00 AM IST] Missed task reminders:", JSON.stringify(res));
+      const { runMissedTaskRemindersJob, runInactiveAttendanceNoticesJob } = await import("./lib/task-handbook.functions");
+      const [taskRes, attRes] = await Promise.all([
+        runMissedTaskRemindersJob(),
+        runInactiveAttendanceNoticesJob(),
+      ]);
+      console.log("[Cron 12:00 AM IST] Missed task reminders:", JSON.stringify(taskRes));
+      console.log("[Cron 12:00 AM IST] Inactive attendance notices:", JSON.stringify(attRes));
     })();
 
     if (ctx && typeof ctx.waitUntil === "function") {

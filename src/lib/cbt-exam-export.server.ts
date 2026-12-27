@@ -27,6 +27,8 @@ export async function generateCbtExamPdf({
   targetLabels: string[];
 }): Promise<Buffer> {
   const { jsPDF } = await import("jspdf");
+  const autoTableMod = await import("jspdf-autotable");
+  const autoTable = autoTableMod.default || (autoTableMod as any);
   const doc = new jsPDF({ format: "a4", unit: "mm" });
 
   // Corporate Color Palette
@@ -217,241 +219,86 @@ export async function generateCbtExamPdf({
 
   curY += 6;
 
-  // ── 3. Questions Loop with Exact Page-Fit ───────────────────────────
-  questions.forEach((q: any, idx: number) => {
+  // ── 3. Clean 4-Column Corporate Question Paper Table (Zero Overflow) ──
+  const tableRows = questions.map((q: any, idx: number) => {
     const qNum = idx + 1;
     const qTypeRaw = q.question_type || "mcq";
-    const qType = qTypeRaw.toUpperCase().replace("_", " ");
+    const qType = qTypeRaw.toUpperCase().replace(/_/g, " ");
     const qPoints = q.max_points || 10;
     const qTimer = q.time_limit_seconds || 60;
 
-    // Text & Line wrapping measurements
-    const qTextLines = doc.splitTextToSize(`${q.question_text || "No question statement."}`, TW - 12);
-
-    // Code snippet
-    const codeRaw = q.reference_code || q.code_snippet || "";
-    const codeLines = codeRaw ? doc.splitTextToSize(String(codeRaw).trim(), TW - 18) : [];
-
-    // Options
     const rawOptions = Array.isArray(q.options)
       ? q.options
       : typeof q.options === "object" && q.options !== null
       ? Object.entries(q.options).map(([id, text]) => ({ id, text }))
       : [];
 
-    const correctRaw = typeof q.correct_answer === "object" 
-      ? String(q.correct_answer?.id || "") 
-      : String(q.correct_answer || "");
+    const correctRaw =
+      typeof q.correct_answer === "object"
+        ? String(q.correct_answer?.id || q.correct_answer?.text || "")
+        : String(q.correct_answer || "");
 
-    const measuredOptions = rawOptions.map((opt: any, optIdx: number) => {
-      const optId = String(opt.id || String.fromCharCode(65 + optIdx)).toUpperCase();
-      const isCorrect = optId === correctRaw.toUpperCase() || String(opt.text || "").trim() === correctRaw.trim();
-      const optTextLines = doc.splitTextToSize(String(opt.text || ""), TW - 32);
-      const boxHeight = Math.max(6.5, optTextLines.length * 3.8 + 3.5);
-      return {
-        id: optId,
-        textLines: optTextLines,
-        isCorrect,
-        boxHeight
-      };
+    const optionLines = rawOptions.map((o: any, oIdx: number) => {
+      const optId = String(o.id || String.fromCharCode(65 + oIdx)).toUpperCase();
+      return `${optId}. ${String(o.text || "")}`;
     });
 
-    // Subjective model answer / grading rubric
-    const isSubjective = rawOptions.length === 0 && Boolean(q.correct_answer);
-    const rubricLines = isSubjective
-      ? doc.splitTextToSize(typeof q.correct_answer === "string" ? q.correct_answer : JSON.stringify(q.correct_answer), TW - 16)
-      : [];
+    const codeRaw = q.reference_code || q.code_snippet || "";
+    const questionBodyParts = [
+      String(q.question_text || "No question statement.").trim(),
+      codeRaw ? `\n[Code / Reference]\n${String(codeRaw).trim()}` : "",
+      optionLines.length > 0 ? `\n${optionLines.join("\n")}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
 
-    // Explanation / Solution Key
-    const expLines = q.explanation
-      ? doc.splitTextToSize(String(q.explanation), TW - 16)
-      : [];
+    const answerParts = [
+      correctRaw ? `Key: ${correctRaw}` : "Rubric-Graded",
+      q.explanation ? `Rationale: ${String(q.explanation).trim()}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
 
-    // Compute Exact Needed Height for this question card
-    let neededHeight = 11; // Header bar & separator
-    neededHeight += qTextLines.length * 4.1 + 3; // Question statement
-
-    if (codeLines.length > 0) {
-      neededHeight += codeLines.length * 3.4 + 7; // Code block
-    }
-
-    if (measuredOptions.length > 0) {
-      for (const opt of measuredOptions) {
-        neededHeight += opt.boxHeight + 1.8; // Options with small gap
-      }
-      neededHeight += 2;
-    }
-
-    if (rubricLines.length > 0) {
-      neededHeight += rubricLines.length * 3.6 + 9;
-    }
-
-    if (expLines.length > 0) {
-      neededHeight += expLines.length * 3.6 + 9;
-    }
-
-    neededHeight += 3; // Card bottom padding
-
-    // Smart Pagination & Fit Check
-    const spaceRemaining = BOTTOM_LIMIT_Y - curY;
-    if (neededHeight <= (BOTTOM_LIMIT_Y - TOP_CONTENT_Y)) {
-      if (neededHeight > spaceRemaining) {
-        doc.addPage();
-        curY = TOP_CONTENT_Y;
-      }
-    } else {
-      // Very tall question
-      if (spaceRemaining < 50) {
-        doc.addPage();
-        curY = TOP_CONTENT_Y;
-      }
-    }
-
-    // Outer Question Card Box
-    doc.setFillColor(bgLight[0], bgLight[1], bgLight[2]);
-    doc.setDrawColor(borderLight[0], borderLight[1], borderLight[2]);
-    doc.setLineWidth(0.35);
-    doc.roundedRect(ML, curY, TW, neededHeight, 2, 2, "FD");
-
-    // Header badge inside card
-    doc.setFillColor(navy[0], navy[1], navy[2]);
-    doc.roundedRect(ML + 3.5, curY + 3, 25, 5, 1, 1, "F");
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.5);
-    doc.setTextColor(255, 255, 255);
-    doc.text(`QUESTION ${qNum}`, ML + 16, curY + 6.6, { align: "center" });
-
-    // Question Type pill
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(7);
-    doc.setTextColor(slate[0], slate[1], slate[2]);
-    doc.text(`[${qType}]`, ML + 31, curY + 6.6);
-
-    // Points & Timer on the right
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.2);
-    doc.setTextColor(navy[0], navy[1], navy[2]);
-    doc.text(`POINTS: ${qPoints}  •  TIME: ${qTimer}s`, MR - 4, curY + 6.6, { align: "right" });
-
-    // Divider Line inside card
-    doc.setDrawColor(borderLight[0], borderLight[1], borderLight[2]);
-    doc.setLineWidth(0.3);
-    doc.line(ML + 3.5, curY + 9.5, MR - 3.5, curY + 9.5);
-
-    // Question statement text
-    let innerY = curY + 14;
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8.5);
-    doc.setTextColor(ink[0], ink[1], ink[2]);
-    doc.text(qTextLines, ML + 5, innerY);
-    innerY += qTextLines.length * 4.1 + 3;
-
-    // Code Snippet (if available)
-    if (codeLines.length > 0) {
-      const codeH = codeLines.length * 3.4 + 6;
-      doc.setFillColor(241, 245, 249);
-      doc.setDrawColor(203, 213, 225);
-      doc.roundedRect(ML + 4.5, innerY, TW - 9, codeH, 1.5, 1.5, "FD");
-
-      doc.setFont("courier", "bold");
-      doc.setFontSize(7.2);
-      doc.setTextColor(15, 23, 42);
-      doc.text(codeLines, ML + 7, innerY + 4.2);
-      innerY += codeH + 3;
-    }
-
-    // Options Rendering
-    if (measuredOptions.length > 0) {
-      measuredOptions.forEach((opt: any) => {
-        if (opt.isCorrect) {
-          doc.setFillColor(236, 253, 245); // light emerald
-          doc.setDrawColor(green[0], green[1], green[2]);
-          doc.roundedRect(ML + 4.5, innerY, TW - 9, opt.boxHeight, 1.5, 1.5, "FD");
-
-          // Option ID Badge (Emerald circle)
-          doc.setFillColor(green[0], green[1], green[2]);
-          doc.roundedRect(ML + 6, innerY + 1.2, 5, opt.boxHeight - 2.4, 1, 1, "F");
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(6.8);
-          doc.setTextColor(255, 255, 255);
-          doc.text(opt.id, ML + 8.5, innerY + (opt.boxHeight / 2) + 0.8, { align: "center" });
-
-          // Option text
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(7.8);
-          doc.setTextColor(6, 95, 70);
-          doc.text(opt.textLines, ML + 13, innerY + 4.0);
-
-          // Correct Solution Indicator badge
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(6.5);
-          doc.setTextColor(green[0], green[1], green[2]);
-          doc.text("[✓ CORRECT SOLUTION]", MR - 6, innerY + 4.0, { align: "right" });
-        } else {
-          doc.setFillColor(255, 255, 255);
-          doc.setDrawColor(borderLight[0], borderLight[1], borderLight[2]);
-          doc.roundedRect(ML + 4.5, innerY, TW - 9, opt.boxHeight, 1.5, 1.5, "FD");
-
-          // Option ID Badge (Slate circle)
-          doc.setFillColor(241, 245, 249);
-          doc.roundedRect(ML + 6, innerY + 1.2, 5, opt.boxHeight - 2.4, 1, 1, "F");
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(6.8);
-          doc.setTextColor(slate[0], slate[1], slate[2]);
-          doc.text(opt.id, ML + 8.5, innerY + (opt.boxHeight / 2) + 0.8, { align: "center" });
-
-          // Option text
-          doc.setFont("helvetica", "normal");
-          doc.setFontSize(7.8);
-          doc.setTextColor(slate[0], slate[1], slate[2]);
-          doc.text(opt.textLines, ML + 13, innerY + 4.0);
-        }
-        innerY += opt.boxHeight + 1.8;
-      });
-      innerY += 1.5;
-    }
-
-    // Subjective model answer / grading rubric
-    if (rubricLines.length > 0) {
-      const rubricH = rubricLines.length * 3.6 + 7.5;
-      doc.setFillColor(248, 250, 252);
-      doc.setDrawColor(borderLight[0], borderLight[1], borderLight[2]);
-      doc.roundedRect(ML + 4.5, innerY, TW - 9, rubricH, 1.5, 1.5, "FD");
-
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(6.8);
-      doc.setTextColor(slate[0], slate[1], slate[2]);
-      doc.text("BENCHMARK MODEL ANSWER & GRADING RUBRIC:", ML + 7, innerY + 3.8);
-
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.4);
-      doc.setTextColor(navy[0], navy[1], navy[2]);
-      doc.text(rubricLines, ML + 7, innerY + 7.2);
-      innerY += rubricH + 2;
-    }
-
-    // Explanation / Solution Key Block
-    if (expLines.length > 0) {
-      const expH = expLines.length * 3.6 + 7.5;
-      doc.setFillColor(254, 252, 232); // soft yellow tint
-      doc.setDrawColor(253, 224, 71);
-      doc.roundedRect(ML + 4.5, innerY, TW - 9, expH, 1.5, 1.5, "FD");
-
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(6.8);
-      doc.setTextColor(161, 98, 7);
-      doc.text("💡 OFFICIAL SOLUTION RATIONALE & KEY TAKEAWAYS:", ML + 7, innerY + 3.8);
-
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.4);
-      doc.setTextColor(113, 63, 18);
-      doc.text(expLines, ML + 7, innerY + 7.2);
-      innerY += expH + 2;
-    }
-
-    // Advance to next question with clean gap
-    curY += neededHeight + 3.5;
+    return [
+      `Q${qNum}`,
+      `${qType}\n${qPoints} Pts\n${qTimer}s`,
+      questionBodyParts,
+      answerParts,
+    ];
   });
+
+  autoTable(doc, {
+    startY: curY,
+    head: [["Q#", "META", "QUESTION & OPTIONS", "BENCHMARK KEY"]],
+    body: tableRows,
+    theme: "grid",
+    headStyles: {
+      fillColor: [15, 23, 42],
+      textColor: [255, 255, 255],
+      fontStyle: "bold",
+      fontSize: 7.5,
+      halign: "left",
+      cellPadding: 2.5,
+    },
+    bodyStyles: {
+      fillColor: [255, 255, 255],
+      fontSize: 7.4,
+      cellPadding: 2.6,
+      lineColor: [203, 213, 225],
+      lineWidth: 0.25,
+      valign: "top",
+      overflow: "linebreak",
+    },
+    columnStyles: {
+      0: { cellWidth: 12, halign: "center", fontStyle: "bold", textColor: [15, 23, 42] },
+      1: { cellWidth: 26, halign: "center", fontStyle: "bold", fontSize: 6.8, textColor: [71, 85, 105] },
+      2: { cellWidth: TW - 82, textColor: [185, 28, 28] },
+      3: { cellWidth: 44, fontStyle: "bold", textColor: [4, 120, 87], fontSize: 7.1 },
+    },
+    margin: { left: ML, right: ML, top: 28, bottom: 24 },
+  });
+
+  curY = ((doc as any).lastAutoTable?.finalY || curY + 40) + 6;
 
   // ── 4. Founder Signature & Corporate Verification Block ───────────
   if (curY + 38 > BOTTOM_LIMIT_Y) {

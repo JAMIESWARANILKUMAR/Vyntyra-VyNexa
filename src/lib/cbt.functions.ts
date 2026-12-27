@@ -1640,13 +1640,34 @@ export const getInternTestSessionFn = createServerFn({ method: "POST" })
       if (metaRow?.value) metaMaxAttempts = Number(JSON.parse(String(metaRow.value)).max_attempts) || null;
     } catch {}
 
-    const attemptsUsed = userSubmissions?.length || 0;
+    const completedSubmissions = (userSubmissions || []).filter(
+      (s: any) => Boolean(s.submitted_at) || s.status === "submitted" || s.status === "graded"
+    );
+    const attemptsUsed = completedSubmissions.length;
     const maxAttempts = metaMaxAttempts ?? (Number(test.max_attempts) || 1);
     const isUnlimited = maxAttempts >= 999 || maxAttempts === 0;
     const canAttempt = isUnlimited || attemptsUsed < maxAttempts;
 
     if (!canAttempt) {
       throw new Error(`Maximum attempt limit reached. You have completed all ${maxAttempts} allowed attempt(s) for this assessment.`);
+    }
+
+    // Track live "Taking Exam" status immediately in cbt_submissions
+    try {
+      const existingInProgress = (userSubmissions || []).find(
+        (s: any) => !s.submitted_at && s.status !== "submitted" && s.status !== "graded"
+      );
+      if (!existingInProgress) {
+        await adminClient.from("cbt_submissions").insert({
+          exam_id: args.testId,
+          intern_id: context.user.id,
+          status: "in_progress",
+          started_at: new Date().toISOString(),
+        });
+        invalidateCache("admin_cbt_tests");
+      }
+    } catch (liveErr) {
+      console.warn("[startInternTestFn] in_progress tracking notice:", liveErr);
     }
     
     let questionsData = questions;
@@ -1680,14 +1701,16 @@ export const getInternTestSessionFn = createServerFn({ method: "POST" })
       safeQuestions = [...safeQuestions].sort(() => Math.random() - 0.5);
     }
 
-    const candidateId = profile?.intern_id || profile?.employee_id || (test.intern_ids && test.intern_ids[0]) || context.user.id.slice(0, 8).toUpperCase();
+    const candidateId = profile?.intern_id || profile?.employee_id || "INT-PENDING";
+    const candidateEmail = profile?.email || context.user.email || "";
     const resolvedProctoringMode = test.proctoring_mode || (test.enable_camera !== false ? (test.camera_strictness === "monitoring" ? "camera_monitoring" : "camera_malpractice") : "focus_only");
 
     return { 
       test: {
         ...test,
         internId: candidateId,
-        internName: profile?.full_name || profile?.email || "Candidate",
+        internEmail: candidateEmail,
+        internName: profile?.full_name || candidateEmail || "Candidate",
         attemptsUsed,
         maxAttempts,
         isUnlimited,
@@ -1697,7 +1720,8 @@ export const getInternTestSessionFn = createServerFn({ method: "POST" })
         allow_screen_share: Boolean(test.allow_screen_share)
       }, 
       questions: safeQuestions,
-      internId: candidateId
+      internId: candidateId,
+      internEmail: candidateEmail
     };
   });
 
@@ -1711,15 +1735,44 @@ export const submitCbtExamFn = createServerFn({ method: "POST" })
   .handler(async ({ data: args, context }) => {
     const adminClient = getAdminClient();
     const userId = context.user.id;
-    
-    const { data: sub, error: subErr } = await adminClient.from('cbt_submissions').insert({
-      exam_id: args.testId,
-      intern_id: userId,
-      status: "submitted",
-      submitted_at: new Date().toISOString()
-    }).select().single();
-      
-    if (subErr || !sub) throw new Error("Failed to save submission");
+
+    let sub: any = null;
+    const { data: inProg } = await adminClient
+      .from('cbt_submissions')
+      .select('id')
+      .eq('exam_id', args.testId)
+      .eq('intern_id', userId)
+      .is('submitted_at', null)
+      .limit(1)
+      .maybeSingle();
+
+    if (inProg?.id) {
+      const { data: updatedSub } = await adminClient
+        .from('cbt_submissions')
+        .update({
+          status: "submitted",
+          submitted_at: new Date().toISOString(),
+        })
+        .eq('id', inProg.id)
+        .select()
+        .single();
+      sub = updatedSub;
+    } else {
+      const { data: insertedSub } = await adminClient
+        .from('cbt_submissions')
+        .insert({
+          exam_id: args.testId,
+          intern_id: userId,
+          status: "submitted",
+          submitted_at: new Date().toISOString(),
+        })
+        .select()
+        .single();
+      sub = insertedSub;
+    }
+
+    invalidateCache("admin_cbt_tests");
+    if (!sub) throw new Error("Failed to save submission");
 
     const subId = sub.id;
 
@@ -2070,23 +2123,13 @@ export const deleteAdminTestFn = createServerFn({ method: "POST" })
         throw new Error(`Database error while deleting exam: ${examDelErr.message}`);
       }
 
-      // 6. Immediately invalidate server caches
-      if (max_attempts !== undefined) {
+      // 6. Clean up metadata & immediately invalidate server caches
       try {
-        await adminClient.from('site_settings').upsert(
-          {
-            id: `cbt_exam_meta_${testId}`,
-            enabled: true,
-            value: JSON.stringify({ max_attempts: Number(max_attempts) || 1, updated_at: new Date().toISOString() }),
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'id' }
-        );
+        await adminClient.from('site_settings').delete().eq('id', `cbt_exam_meta_${testId}`);
       } catch {}
-    }
 
-    invalidateCache("admin_cbt_tests");
-      invalidateCache("cbt_targets");
+      invalidateCache("admin_cbt_tests");
+      invalidateCache("cbt_targets_v2");
 
       return { success: true, testId };
     } catch (err: any) {

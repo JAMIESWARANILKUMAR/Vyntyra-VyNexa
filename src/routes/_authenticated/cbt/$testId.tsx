@@ -125,6 +125,9 @@ function CbtExamInterface() {
   const [warningLeft, setWarningLeft] = useState(20);
   const [submissionResult, setSubmissionResult] = useState<any>(null);
   const [isSubmittingExam, setIsSubmittingExam] = useState(false);
+  const [showMissedQuestionsModal, setShowMissedQuestionsModal] = useState(false);
+  const [missedQuestionIndices, setMissedQuestionIndices] = useState<number[]>([]);
+  const [showConfirmSubmitModal, setShowConfirmSubmitModal] = useState(false);
 
   // WebRTC / Live Streaming hook
   const rtcConnection = useRef<RTCPeerConnection | null>(null);
@@ -294,6 +297,35 @@ function CbtExamInterface() {
     setActiveQ(newIndex);
   };
 
+  const getUnansweredIndices = () => {
+    return questions
+      .map((item, idx) => {
+        const ans = answers[item.id];
+        const hasVal = ans !== undefined && ans !== null && String(ans).trim() !== "";
+        return hasVal ? -1 : idx;
+      })
+      .filter((idx) => idx !== -1);
+  };
+
+  const triggerExamSubmitFlow = () => {
+    const currQ = questions[activeQ];
+    if (currQ) {
+      const allocated = Number(currQ.time_limit_seconds) || 60;
+      const remaining = timeLeft !== null ? timeLeft : allocated;
+      questionTimeSpentRef.current[currQ.id] = Math.max(0, allocated - remaining);
+    }
+    try {
+      localStorage.setItem(`cbt_autosave_${testId}`, JSON.stringify(answers));
+    } catch {}
+    const missed = getUnansweredIndices();
+    if (missed.length > 0) {
+      setMissedQuestionIndices(missed);
+      setShowMissedQuestionsModal(true);
+    } else {
+      setShowConfirmSubmitModal(true);
+    }
+  };
+
   const submitAndAdvanceQuestion = () => {
     const currQ = questions[activeQ];
     if (!currQ) return;
@@ -302,11 +334,15 @@ function CbtExamInterface() {
     const spent = Math.max(0, allocated - remaining);
     questionTimeSpentRef.current[currQ.id] = spent;
 
-    // Close remaining time for current question and lock it
-    questionTimersRef.current[activeQ] = 0;
+    // Only lock if answered so candidates can revisit skipped questions via Answer Now
+    const ans = answers[currQ.id];
+    const hasAnswer = ans !== undefined && ans !== null && String(ans).trim() !== "";
     const nextLocked = new Set(lockedQuestions);
-    nextLocked.add(activeQ);
-    setLockedQuestions(nextLocked);
+    if (hasAnswer) {
+      questionTimersRef.current[activeQ] = 0;
+      nextLocked.add(activeQ);
+      setLockedQuestions(nextLocked);
+    }
 
     try {
       localStorage.setItem(`cbt_autosave_${testId}`, JSON.stringify(answers));
@@ -322,7 +358,7 @@ function CbtExamInterface() {
     }
     if (nextIdx === -1) {
       for (let i = 0; i < questions.length; i++) {
-        if (!nextLocked.has(i)) {
+        if (!nextLocked.has(i) && i !== activeQ) {
           nextIdx = i;
           break;
         }
@@ -335,7 +371,7 @@ function CbtExamInterface() {
       setTimeLeft(freshNextTime);
       setActiveQ(nextIdx);
     } else {
-      handleFinalize(false);
+      triggerExamSubmitFlow();
     }
   };
 
@@ -1104,7 +1140,7 @@ function CbtExamInterface() {
           <img src="/icon-512.png" alt="Vyntyra" className="h-8 w-8 rounded border border-slate-700 bg-white" />
           <div>
             <h1 className="font-bold text-base uppercase tracking-wider leading-none">Vyntyra Secure Assessment</h1>
-            <div className="text-[10px] text-slate-400 font-mono mt-1">INTERN ID: {test.internId || "UNKNOWN"} | IP: {ipAddress}</div>
+            <div className="text-[10px] text-slate-400 font-mono mt-1">INTERN ID: {test.internId || "INT-PENDING"} | EMAIL: {test.internEmail || "N/A"}</div>
           </div>
         </div>
         
@@ -1236,7 +1272,7 @@ function CbtExamInterface() {
             </div>
 
             {/* Persistent Instructions sidebar */}
-            <div className="mt-auto border-t border-slate-200 pt-4">
+            <div className="border-t border-slate-200 pt-4 mt-4">
               <h3 className="font-bold text-slate-500 text-[10px] uppercase tracking-widest mb-3 flex items-center gap-1">
                 <ShieldAlert className="h-3 w-3" /> Exam Instructions
               </h3>
@@ -1556,17 +1592,118 @@ function CbtExamInterface() {
               Clear Response
             </Button>
 
-            <Button 
-              onClick={submitAndAdvanceQuestion}
-              disabled={isSubmittingExam}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-sm uppercase text-xs tracking-wider h-10 px-8 disabled:opacity-50"
-            >
-              {activeQ === questions.length - 1 ? "Submit Answer & Finish Exam" : "Save & Next Question"} <ChevronRight className="h-4 w-4 ml-2" />
-            </Button>
+            <div className="flex items-center gap-3">
+              {activeQ < questions.length - 1 && (
+                <Button
+                  variant="outline"
+                  onClick={triggerExamSubmitFlow}
+                  disabled={isSubmittingExam}
+                  className="font-bold border-slate-300 text-slate-700 bg-white rounded-sm hover:bg-slate-50 uppercase text-xs tracking-wider h-10 px-5"
+                >
+                  Submit Exam
+                </Button>
+              )}
+              <Button 
+                onClick={activeQ === questions.length - 1 ? triggerExamSubmitFlow : submitAndAdvanceQuestion}
+                disabled={isSubmittingExam}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-sm uppercase text-xs tracking-wider h-10 px-8 disabled:opacity-50"
+              >
+                {activeQ === questions.length - 1 ? "Review & Submit Exam" : "Save & Next Question"} <ChevronRight className="h-4 w-4 ml-2" />
+              </Button>
+            </div>
           </div>
 
         </div>
       </div>
+
+      {/* Unanswered Questions Prompt Modal */}
+      {showMissedQuestionsModal && (
+        <div className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-900 text-base">Unanswered Questions ({missedQuestionIndices.length})</h3>
+                <p className="text-xs text-slate-500">Some questions have not been answered yet.</p>
+              </div>
+            </div>
+            <p className="text-sm text-slate-700 leading-relaxed">
+              You missed question(s):{" "}
+              <span className="font-bold text-slate-900">
+                {missedQuestionIndices.slice(0, 8).map((idx) => `Q${idx + 1}`).join(", ")}
+                {missedQuestionIndices.length > 8 ? ` +${missedQuestionIndices.length - 8} more` : ""}
+              </span>
+              . Would you like to skip permanently or answer the question now?
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2.5 pt-2 justify-end">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowMissedQuestionsModal(false);
+                  setShowConfirmSubmitModal(true);
+                }}
+                className="font-bold text-xs uppercase tracking-wider border-slate-300 text-slate-700"
+              >
+                Skip Permanently
+              </Button>
+              <Button
+                onClick={() => {
+                  const firstMissed = missedQuestionIndices[0];
+                  setShowMissedQuestionsModal(false);
+                  if (typeof firstMissed === "number") {
+                    switchQuestion(firstMissed);
+                  }
+                }}
+                className="bg-slate-900 hover:bg-black text-white font-bold text-xs uppercase tracking-wider"
+              >
+                Answer Now (Go to Q{(missedQuestionIndices[0] ?? 0) + 1})
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Final Submit Confirmation Modal */}
+      {showConfirmSubmitModal && (
+        <div className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-xl shadow-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-900 text-base">Confirm Exam Submission</h3>
+                <p className="text-xs text-slate-500">Final step before grading</p>
+              </div>
+            </div>
+            <p className="text-sm text-slate-700 leading-relaxed">
+              Are you sure you want to submit the exam? Once submitted, your responses will be locked and your scorecard will be generated.
+            </p>
+            <div className="flex gap-2.5 pt-2 justify-end">
+              <Button
+                variant="outline"
+                onClick={() => setShowConfirmSubmitModal(false)}
+                disabled={isSubmittingExam}
+                className="font-bold text-xs uppercase tracking-wider border-slate-300 text-slate-700"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={() => {
+                  setShowConfirmSubmitModal(false);
+                  handleFinalize(false);
+                }}
+                disabled={isSubmittingExam}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider"
+              >
+                {isSubmittingExam ? "Submitting..." : "Yes, Submit Exam"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

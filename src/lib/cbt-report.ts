@@ -43,6 +43,7 @@ export interface CbtReportData {
   malpracticeLogs?: any[];
   questions: CbtQuestionAudit[];
   suggestions: CbtNextAttemptSuggestion[];
+  reportMode?: "intern" | "admin";
 }
 
 export function generateNextAttemptSuggestions(
@@ -488,8 +489,76 @@ export async function downloadCbtDetailedReportPdf(data: CbtReportData): Promise
     y = (doc.lastAutoTable?.finalY || y + 20) + 6;
   }
 
+  // ── SUPER ADMIN ONLY: PROCTORING TELEMETRY & DETAILED RUBRIC FEEDBACK ──
+  if (data.reportMode === "admin") {
+    if (y > PH - 55) {
+      doc.addPage();
+      paintWhitePage();
+      y = 26;
+    }
+
+    const logs = Array.isArray(data.malpracticeLogs) ? data.malpracticeLogs : [];
+    const logRows = logs.length > 0
+      ? logs.slice(0, 20).map((log: any, idx: number) => [
+          `#${idx + 1}`,
+          String(log.infraction_type || log.type || "PROCTOR_EVENT").toUpperCase(),
+          log.created_at ? new Date(log.created_at).toLocaleString() : "Recorded",
+          String(log.details || log.reason || "Flagged by CBT proctoring monitor"),
+        ])
+      : [["—", "CLEAN SESSION", "0 Infractions", "No tab-switch, clipboard, or camera anomalies detected."]];
+
+    autoTable(doc, {
+      startY: y,
+      head: [["#", "PROCTORING EVENT", "TIMESTAMP", "ADMIN TELEMETRY DETAILS"]],
+      body: logRows,
+      theme: "grid",
+      headStyles: { fillColor: [248, 250, 252], textColor: black, fontStyle: "bold", fontSize: 7, lineColor: [203, 213, 225], lineWidth: 0.25 },
+      bodyStyles: { fillColor: [255, 255, 255], fontSize: 6.8, textColor: slate, cellPadding: 2.2, lineColor: [226, 232, 240], lineWidth: 0.2 },
+      columnStyles: {
+        0: { cellWidth: 10, halign: "center", fontStyle: "bold" },
+        1: { cellWidth: 34, fontStyle: "bold", textColor: logs.length > 0 ? redQ : greenA },
+        2: { cellWidth: 34 },
+        3: { cellWidth: TW - 78 },
+      },
+      margin: { left: ML, right: ML, top: 24, bottom: 26 },
+    });
+
+    // @ts-ignore
+    y = (doc.lastAutoTable?.finalY || y + 24) + 6;
+
+    if (y > PH - 55) {
+      doc.addPage();
+      paintWhitePage();
+      y = 26;
+    }
+
+    autoTable(doc, {
+      startY: y,
+      head: [["Q#", "SCORE", "ADMIN RUBRIC FEEDBACK & EVALUATION NOTES"]],
+      body: data.questions.map((q) => [
+        `Q${q.question_number}`,
+        `${q.awarded_score}/${q.max_points}`,
+        [q.feedback ? `Examiner Feedback: ${q.feedback}` : "", q.explanation ? `Reference Note: ${q.explanation}` : "", `Candidate: ${q.candidate_answer} | Expected: ${q.correct_answer}`]
+          .filter(Boolean)
+          .join("\n"),
+      ]),
+      theme: "grid",
+      headStyles: { fillColor: [248, 250, 252], textColor: black, fontStyle: "bold", fontSize: 7, lineColor: [203, 213, 225], lineWidth: 0.25 },
+      bodyStyles: { fillColor: [255, 255, 255], fontSize: 6.8, textColor: slate, cellPadding: 2.2, lineColor: [226, 232, 240], lineWidth: 0.2 },
+      columnStyles: {
+        0: { cellWidth: 12, halign: "center", fontStyle: "bold", textColor: black },
+        1: { cellWidth: 18, halign: "center", fontStyle: "bold", textColor: greenA },
+        2: { cellWidth: TW - 30 },
+      },
+      margin: { left: ML, right: ML, top: 24, bottom: 26 },
+    });
+
+    // @ts-ignore
+    y = (doc.lastAutoTable?.finalY || y + 24) + 6;
+  }
+
   // ── FINAL AUTHENTICATION BLOCK: FOUNDER SIGNATURE + 64-BIT SECRET KEY + BOTTOM BARCODE ──
-  if (y > PH - 56) {
+  if (y > PH - 62) {
     doc.addPage();
     paintWhitePage();
     y = 28;
@@ -497,7 +566,7 @@ export async function downloadCbtDetailedReportPdf(data: CbtReportData): Promise
 
   doc.setDrawColor(203, 213, 225);
   doc.setLineWidth(0.35);
-  doc.roundedRect(ML, y, TW, 28, 1.5, 1.5, "S");
+  doc.roundedRect(ML, y, TW, 32, 1.5, 1.5, "S");
 
   // Left: 64-bit Encrypted Secret Key & Exam Verification
   doc.setFont("helvetica", "bold");
@@ -506,33 +575,33 @@ export async function downloadCbtDetailedReportPdf(data: CbtReportData): Promise
   doc.text("CRYPTOGRAPHIC VERIFICATION & 64-BIT SECRET KEY", ML + 4, y + 6);
 
   doc.setFont("courier", "bold");
-  doc.setFontSize(8);
+  doc.setFontSize(7.5);
   doc.setTextColor(...greenA);
-  doc.text(`KEY-64: ${secretKey64}`, ML + 4, y + 11.5);
+  doc.text(`KEY-64: ${secretKey64}`, ML + 4, y + 11);
 
   doc.setFont("courier", "normal");
-  doc.setFontSize(6.5);
+  doc.setFontSize(6.3);
   doc.setTextColor(...slate);
-  doc.text(`Exam Code: ${examCode} | Intern: ${data.internId}`, ML + 4, y + 16);
-  drawVectorBarcode(doc, `${secretKey64}-${examCode}`, ML + 4, y + 17.5, 56, 6, secretKey64);
+  doc.text(`Exam Code: ${examCode} | Intern: ${data.internId}`, ML + 4, y + 15.5);
+  drawVectorBarcode(doc, `${secretKey64}-${examCode}`, ML + 4, y + 18, 60, 5.5, "");
 
   // Right: Founder Signature
   const sigX = MR - 56;
   if (sigDataUrl) {
     try {
-      doc.addImage(sigDataUrl, "PNG", sigX + 6, y + 2, 38, 13);
+      doc.addImage(sigDataUrl, "PNG", sigX + 6, y + 3, 38, 13);
     } catch {}
   }
   doc.setDrawColor(148, 163, 184);
-  doc.line(sigX, y + 17, MR - 4, y + 17);
+  doc.line(sigX, y + 19, MR - 4, y + 19);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7);
   doc.setTextColor(...black);
-  doc.text("Founder & Managing Director", sigX + 26, y + 21, { align: "center" });
+  doc.text("Founder & Managing Director", sigX + 26, y + 23.5, { align: "center" });
   doc.setFont("helvetica", "normal");
   doc.setFontSize(6.2);
   doc.setTextColor(...slate);
-  doc.text("Vyntyra Consultancy Services Pvt. Ltd.", sigX + 26, y + 24.5, { align: "center" });
+  doc.text("Vyntyra Consultancy Services Pvt. Ltd.", sigX + 26, y + 27, { align: "center" });
 
   // ── PER-PAGE HEADER (PAGES 2+) & PER-PAGE FOOTER (ALL PAGES) ──
   // @ts-ignore
@@ -569,17 +638,17 @@ export async function downloadCbtDetailedReportPdf(data: CbtReportData): Promise
     doc.setLineWidth(0.3);
     doc.line(ML, PH - 20, MR, PH - 20);
 
-    drawVectorBarcode(doc, pageCode, ML, PH - 18, 42, 6, pageCode);
+    drawVectorBarcode(doc, pageCode, ML, PH - 18, 36, 5.5, "");
 
     doc.setFont("courier", "bold");
-    doc.setFontSize(6.5);
+    doc.setFontSize(6.3);
     doc.setTextColor(...black);
-    doc.text(`64-BIT SECRET KEY: ${secretKey64}   |   TEST: ${examCode}`, ML + 46, PH - 14);
+    doc.text(`KEY-64: ${secretKey64}  |  TEST: ${examCode}`, ML + 40, PH - 14.5);
 
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(6.3);
+    doc.setFontSize(6.2);
     doc.setTextColor(...slate);
-    doc.text(`Vyntyra VyNexa Official Marksheet • Candidate: ${data.candidateName} (${data.internId})`, ML + 46, PH - 10);
+    doc.text(`Vyntyra VyNexa ${data.reportMode === "admin" ? "Admin Audit" : "Official Marksheet"} • ${data.candidateName} (${data.internId}) • ${pageCode}`, ML + 40, PH - 10);
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.5);
@@ -589,5 +658,6 @@ export async function downloadCbtDetailedReportPdf(data: CbtReportData): Promise
 
   const safeCandidate = data.candidateName.replace(/[^a-zA-Z0-9_-]/g, "_") || "Candidate";
   const safeExam = data.examTitle.replace(/[^a-zA-Z0-9_-]/g, "_") || "CBT_Exam";
-  doc.save(`VCS_CBT_Marksheet_${safeCandidate}_${safeExam}.pdf`);
+  const prefix = data.reportMode === "admin" ? "VCS_Admin_Audit_Marksheet" : "VCS_CBT_Marksheet";
+  doc.save(`${prefix}_${safeCandidate}_${safeExam}.pdf`);
 }

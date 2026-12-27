@@ -2224,6 +2224,7 @@ function AdminCbtSubmissionsView() {
   const { data: tests = [], isLoading: isLoadingTests } = useQuery({
     queryKey: ["admin-cbt-tests"],
     queryFn: () => fetchTests(),
+    refetchInterval: 5000,
   });
   
   const { data: targets } = useQuery({
@@ -2336,7 +2337,7 @@ function AdminCbtSubmissionsView() {
                           {(t.in_progress_count || 0) > 0 ? (
                             <span className="text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded inline-flex items-center gap-1">
                               <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-ping" />
-                              {t.in_progress_count} Taking Live
+                              {t.in_progress_count} Taking Exam
                             </span>
                           ) : (t.submitted_count || 0) > 0 ? (
                             <span className="text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200 px-1.5 py-0.5 rounded">
@@ -2344,7 +2345,7 @@ function AdminCbtSubmissionsView() {
                             </span>
                           ) : (
                             <span className="text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded">
-                              Awaiting Attempt
+                              Need to Take Exam
                             </span>
                           )}
                         </div>
@@ -2712,10 +2713,10 @@ function AdminCbtSubmissionsView() {
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-rose-600">
                 <AlertTriangle className="h-5 w-5 text-rose-600" />
-                Permanently Delete Assessment
+                Do you want to delete the exam?
               </DialogTitle>
               <DialogDescription className="text-slate-600 pt-2 leading-relaxed">
-                Are you sure you want to delete <strong className="text-slate-900 font-bold">{deletingExam.title}</strong>?
+                Do you want to delete <strong className="text-slate-900 font-bold">{deletingExam.title}</strong>?
                 <br /><br />
                 <span className="text-rose-700 font-semibold bg-slate-50 p-2.5 rounded-lg border border-slate-200 block text-xs">
                   ⚠️ This action is irreversible. All generated questions, candidate submissions, answer sheets, and malpractice proctoring logs for this test will be permanently erased.
@@ -2743,7 +2744,7 @@ function AdminCbtSubmissionsView() {
                 {deleteMut.isPending ? (
                   <><Loader2 className="h-4 w-4 animate-spin" /> Deleting...</>
                 ) : (
-                  <><Trash2 className="h-4 w-4" /> Yes, Permanently Delete Test</>
+                  <><Trash2 className="h-4 w-4" /> Agree</>
                 )}
               </Button>
             </DialogFooter>
@@ -3462,7 +3463,8 @@ function AdminCbtTestReviewView({ testId, test, onBack }: { testId: string, test
             infractionsCount: activeSubmissionDetail.malpracticeLogs?.length || 0,
             malpracticeLogs: activeSubmissionDetail.malpracticeLogs,
             questions: questionAudits,
-            suggestions
+            suggestions,
+            reportMode: "admin"
           });
         };
 
