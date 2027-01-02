@@ -144,6 +144,17 @@ export function Header({ live = true }: HeaderProps) {
                 Careers
               </Link>
 
+              <Link 
+                to="/ats-checker" 
+                className={`px-3 py-2 rounded-sm transition-colors flex items-center gap-1 ${
+                  isActive("/ats-checker") 
+                    ? "text-primary font-semibold bg-surface" 
+                    : "text-muted-foreground hover:text-primary hover:bg-surface"
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5 text-amber-500" /> ATS Score
+              </Link>
+
               {/* Ambassador Link in Desktop Nav */}
               <Link 
                 to="/campus-ambassador" 

@@ -19,6 +19,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as CareersRouteImport } from './routes/careers'
 import { Route as CampusAmbassadorRouteImport } from './routes/campus-ambassador'
+import { Route as AtsCheckerRouteImport } from './routes/ats-checker'
 import { Route as ApplyRouteImport } from './routes/apply'
 import { Route as AgreementRouteImport } from './routes/agreement'
 import { Route as AboutRouteImport } from './routes/about'
@@ -104,6 +105,11 @@ const CareersRoute = CareersRouteImport.update({
 const CampusAmbassadorRoute = CampusAmbassadorRouteImport.update({
   id: '/campus-ambassador',
   path: '/campus-ambassador',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AtsCheckerRoute = AtsCheckerRouteImport.update({
+  id: '/ats-checker',
+  path: '/ats-checker',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApplyRoute = ApplyRouteImport.update({
@@ -304,6 +310,7 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/agreement': typeof AgreementRoute
   '/apply': typeof ApplyRoute
+  '/ats-checker': typeof AtsCheckerRoute
   '/campus-ambassador': typeof CampusAmbassadorRoute
   '/careers': typeof CareersRoute
   '/login': typeof LoginRoute
@@ -351,6 +358,7 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/agreement': typeof AgreementRoute
   '/apply': typeof ApplyRoute
+  '/ats-checker': typeof AtsCheckerRoute
   '/campus-ambassador': typeof CampusAmbassadorRoute
   '/careers': typeof CareersRoute
   '/login': typeof LoginRoute
@@ -400,6 +408,7 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/agreement': typeof AgreementRoute
   '/apply': typeof ApplyRoute
+  '/ats-checker': typeof AtsCheckerRoute
   '/campus-ambassador': typeof CampusAmbassadorRoute
   '/careers': typeof CareersRoute
   '/login': typeof LoginRoute
@@ -449,6 +458,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/agreement'
     | '/apply'
+    | '/ats-checker'
     | '/campus-ambassador'
     | '/careers'
     | '/login'
@@ -496,6 +506,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/agreement'
     | '/apply'
+    | '/ats-checker'
     | '/campus-ambassador'
     | '/careers'
     | '/login'
@@ -544,6 +555,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/agreement'
     | '/apply'
+    | '/ats-checker'
     | '/campus-ambassador'
     | '/careers'
     | '/login'
@@ -593,6 +605,7 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AgreementRoute: typeof AgreementRoute
   ApplyRoute: typeof ApplyRoute
+  AtsCheckerRoute: typeof AtsCheckerRoute
   CampusAmbassadorRoute: typeof CampusAmbassadorRoute
   CareersRoute: typeof CareersRoute
   LoginRoute: typeof LoginRoute
@@ -686,6 +699,13 @@ declare module '@tanstack/react-router' {
       path: '/campus-ambassador'
       fullPath: '/campus-ambassador'
       preLoaderRoute: typeof CampusAmbassadorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ats-checker': {
+      id: '/ats-checker'
+      path: '/ats-checker'
+      fullPath: '/ats-checker'
+      preLoaderRoute: typeof AtsCheckerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/apply': {
@@ -1018,6 +1038,7 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   AgreementRoute: AgreementRoute,
   ApplyRoute: ApplyRoute,
+  AtsCheckerRoute: AtsCheckerRoute,
   CampusAmbassadorRoute: CampusAmbassadorRoute,
   CareersRoute: CareersRoute,
   LoginRoute: LoginRoute,

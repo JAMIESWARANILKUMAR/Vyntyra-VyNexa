@@ -41,6 +41,7 @@ import { AccreditationsRouteMap } from "@/components/accreditations-route-map";
 import { CareerJourneyRouteMap } from "@/components/career-journey-route-map";
 import { HiringCompaniesMarquee } from "@/components/hiring-companies-marquee";
 import { InternReviewsMarquee } from "@/components/intern-reviews-marquee";
+import { AtsResumeChecker } from "@/components/ats-resume-checker";
 import { getHomeTeamMembersFn } from "@/lib/operations.functions";
 import { useQuery } from "@tanstack/react-query";
 import { GLOBAL_SEO_META_TAGS } from "@/lib/seo-metadata";
@@ -272,6 +273,12 @@ function HomePage() {
                   Explore Careers & Internships <ArrowRight className="h-4 w-4" />
                 </a>
                 <a
+                  href="#ats-checker"
+                  className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-6 py-3 rounded-full text-sm shadow-md transition-all hover:scale-[1.02]"
+                >
+                  <Sparkles className="h-4 w-4" /> Free AI ATS Score Checker
+                </a>
+                <a
                   href="/about"
                   className="inline-flex items-center gap-2 border border-primary-foreground/20 bg-primary-foreground/5 hover:bg-primary-foreground/10 text-primary-foreground font-medium px-6 py-3 rounded-full text-sm transition-all backdrop-blur-sm"
                 >
@@ -335,6 +342,11 @@ function HomePage() {
       <main className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 sm:py-20 space-y-20">
         {/* Clocks Component */}
         <WorldClocks />
+
+        {/* ── AI ATS Resume Score Checker & Suggestions Showcase ── */}
+        <section id="ats-checker" className="scroll-mt-20">
+          <AtsResumeChecker compact />
+        </section>
 
         {/* ── Corporate Mission & Snapshot ── */}
         <section className="grid lg:grid-cols-[1.3fr_1fr] gap-8 lg:gap-12 items-start">
